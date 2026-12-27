@@ -1,18 +1,22 @@
 /* Shared product accent roles. Keep these on the root so classroom and
-   workbench surfaces can be themed even when rendered in separate portals. */
+   workbench surfaces can be themed even when rendered in separate portals.
+   The accent is ink (see notion-theme.css): color is kept for meaning. */
 :root {
-  --om-accent: #7c3aed;
-  --om-accent-solid: #7c3aed;
-  --om-accent-solid-hover: #6d28d9;
-  --om-accent-soft: #f3efff;
-  --om-accent-border: #ddd6ff;
-  --om-accent-border-hover: #cfc5ff;
-  --om-accent-ink: #6d28d9;
-  --om-accent-2: #8b5cf6;
+  --om-accent: #37352f;
+  --om-accent-solid: #37352f;
+  --om-accent-solid-hover: #2f2d29;
+  --om-accent-soft: #f1f1ef;
+  --om-accent-border: #e9e9e7;
+  --om-accent-border-hover: #d3d1cb;
+  --om-accent-ink: #37352f;
+  --om-accent-2: #787774;
 }
 .dark {
-  --om-accent: #a78bfa;
-  --om-accent-soft: color-mix(in srgb, var(--om-accent-2) 20%, transparent);
-  --om-accent-border: color-mix(in srgb, var(--om-accent) 28%, transparent);
-  --om-accent-ink: color-mix(in srgb, var(--om-accent) 67%, white);
+  --om-accent: #e3e2e0;
+  --om-accent-solid: #e3e2e0;
+  --om-accent-solid-hover: #ffffff;
+  --om-accent-soft: #2f2f2f;
+  --om-accent-border: #373737;
+  --om-accent-border-hover: #474747;
+  --om-accent-ink: #e3e2e0;
 }
