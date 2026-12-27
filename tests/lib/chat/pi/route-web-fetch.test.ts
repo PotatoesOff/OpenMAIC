@@ -5,7 +5,6 @@ import {
   setDeploymentConfigForTests,
   setWorkspaceLayerLoaderForTests,
 } from '@/lib/server/model-config/runtime';
-import * as webFetchConfig from '@/lib/server/web-fetch-config';
 import { kimi } from '@/lib/web-fetch/providers/kimi';
 
 const mocks = vi.hoisted(() => ({ streamLLM: vi.fn(), searchWeb: vi.fn(), resolveModel: vi.fn() }));
@@ -54,8 +53,6 @@ function toolTurn(...calls: ReturnType<typeof call>[]) {
 
 beforeEach(() => {
   vi.stubEnv('NEXT_PUBLIC_PI_CHAT_ENABLED', 'true');
-  vi.stubEnv('OPENMAIC_ENABLE_PI_NATIVE_CHILD_RUNTIME', 'true');
-  vi.stubEnv('OPENMAIC_ENABLE_PI_NATIVE_CHILD_SPOTLIGHT', 'false');
   vi.stubEnv('DATABASE_URL', '');
   mocks.streamLLM.mockReset();
   mocks.searchWeb.mockReset();
@@ -300,18 +297,5 @@ describe('POST /api/chat/pi classroom fetch_url (#1925)', () => {
     expect(
       events.filter((event) => event.type === 'action').map((event) => event.data.actionId),
     ).toEqual(['f1', 'f2', 'f3']);
-  }, 15_000);
-
-  it('skips webFetch resolution and registration for Legacy Children', async () => {
-    vi.stubEnv('OPENMAIC_ENABLE_PI_NATIVE_CHILD_RUNTIME', 'false');
-    const resolveFetch = vi.spyOn(webFetchConfig, 'resolveWebFetchCapability');
-    childResponses = [speech('[{"type":"text","content":"Legacy response."}]')];
-    const { events } = await run('Explain the measurement procedure.');
-    expect(resolveFetch).not.toHaveBeenCalled();
-    const legacy = transportRecords.find((record) => record.source === 'pi-chat-child');
-    expect(legacy).toBeDefined();
-    expect(legacy!.tools).not.toContain('fetch_url');
-    expect(legacy!.system).not.toContain('# Reading web evidence');
-    expect(events.filter((event) => event.type === 'action')).toHaveLength(0);
   }, 15_000);
 });

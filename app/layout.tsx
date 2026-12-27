@@ -24,8 +24,6 @@ import {
 } from '@/host/web';
 import { loadLocaleResource } from '@/lib/i18n/load-resource';
 import { LOCALE_COOKIE, resolveRequestLocale } from '@/lib/i18n/resolve-locale';
-import { NativeChatContext } from '@/components/classroom/native-chat-context';
-import { isPiNativeChildRuntimeEnabled } from '@/lib/config/feature-flags';
 
 // The UI font is loaded from @fontsource's stylesheet rather than next/font,
 // because only the stylesheet carries the per-subset `unicode-range`
@@ -114,12 +112,10 @@ export default async function RootLayout({
               <HostProviders>
                 <ModelSettingsInit />
                 <AgentRegistryInit />
-                <NativeChatContext value={isPiNativeChildRuntimeEnabled()}>
-                  <AccessCodeGuard>
-                    <OwnerSettingsInit />
-                    {children}
-                  </AccessCodeGuard>
-                </NativeChatContext>
+                <AccessCodeGuard>
+                  <OwnerSettingsInit />
+                  {children}
+                </AccessCodeGuard>
                 <Toaster position="top-center" />
                 {/* After the Toaster: this one raises a toast on mount when
                   persistence is already broken, and a toast raised before its

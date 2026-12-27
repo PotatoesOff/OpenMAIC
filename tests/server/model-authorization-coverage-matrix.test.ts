@@ -418,7 +418,6 @@ describe('server model authorization coverage matrix', () => {
     },
   );
   it('chat/pi refuses an unauthorized search model before starting the LLM stream', async () => {
-    vi.stubEnv('OPENMAIC_ENABLE_PI_NATIVE_CHILD_RUNTIME', 'true');
     mocks.model = 'allowed';
     runtime.setWorkspaceLayerLoaderForTests(async () => ({
       source: 'workspace',

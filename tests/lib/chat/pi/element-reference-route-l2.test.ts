@@ -273,17 +273,13 @@ function installAgentShell(
 
 describe('PPT element reference Route → Director → real call_agent L2', () => {
   const coursewareReferenceFlag = 'NEXT_PUBLIC_COURSEWARE_REFERENCE_ENABLED';
-  const nativeFlag = 'OPENMAIC_ENABLE_PI_NATIVE_CHILD_RUNTIME';
   let originalCoursewareReferenceFlag: string | undefined;
-  let originalNativeFlag: string | undefined;
 
   let POST: typeof import('@/app/api/chat/pi/route').POST;
 
   beforeEach(async () => {
     originalCoursewareReferenceFlag = process.env[coursewareReferenceFlag];
-    originalNativeFlag = process.env[nativeFlag];
     process.env[coursewareReferenceFlag] = 'true';
-    delete process.env[nativeFlag];
     vi.resetModules();
     vi.stubEnv('DATABASE_URL', '');
     mocks.persistenceProvider.mockReset().mockResolvedValue({ runtimeStore: {} });
@@ -310,8 +306,6 @@ describe('PPT element reference Route → Director → real call_agent L2', () =
     vi.unstubAllEnvs();
     if (originalCoursewareReferenceFlag === undefined) delete process.env[coursewareReferenceFlag];
     else process.env[coursewareReferenceFlag] = originalCoursewareReferenceFlag;
-    if (originalNativeFlag === undefined) delete process.env[nativeFlag];
-    else process.env[nativeFlag] = originalNativeFlag;
   });
 
   function runtimeBody() {
@@ -346,17 +340,14 @@ describe('PPT element reference Route → Director → real call_agent L2', () =
     };
   }
 
-  it.each(['Legacy', 'Native'] as const)(
+  it.each(['Native'] as const)(
     'passes frozen current/rendered evidence through real route and %s child without extending static identity',
-    async (mode) => {
-      if (mode === 'Native') process.env[nativeFlag] = 'true';
+    async (_mode) => {
       installAgentShell('Mock state answer.');
       const response = await POST(makeRequest(runtimeBody()));
       await response.text();
       expect(response.status).toBe(200);
-      const prompts = (
-        mode === 'Native' ? mocks.nativeChildPrompts : mocks.legacyChildPrompts
-      ).join('\n');
+      const prompts = mocks.nativeChildPrompts.join('\n');
       expect(prompts).toContain('"density":1400');
       expect(prompts).toContain('"density":1000');
       expect(prompts).toContain('grants no Spotlight or other tool permissions');
@@ -374,7 +365,7 @@ describe('PPT element reference Route → Director → real call_agent L2', () =
     expect(response.status).toBe(200);
     expect(response.headers.get('X-OpenMAIC-Element-Reference-Accepted')).toBe('1');
     await response.text();
-    for (const prompt of [mocks.directorPrompts.join('\n'), mocks.legacyChildPrompts.join('\n')]) {
+    for (const prompt of [mocks.directorPrompts.join('\n'), mocks.nativeChildPrompts.join('\n')]) {
       const packet = JSON.parse(
         prompt.match(/<page_reported_state>\n([\s\S]*?)\n<\/page_reported_state>/)![1],
       );
@@ -395,7 +386,7 @@ describe('PPT element reference Route → Director → real call_agent L2', () =
     expect(response.status).toBe(200);
     expect(response.headers.get('X-OpenMAIC-Element-Reference-Accepted')).toBeNull();
     await response.text();
-    for (const prompt of [mocks.directorPrompts.join('\n'), mocks.legacyChildPrompts.join('\n')]) {
+    for (const prompt of [mocks.directorPrompts.join('\n'), mocks.nativeChildPrompts.join('\n')]) {
       expect(prompt).toContain('PAGE-REPORTED STATE');
       expect(prompt).toContain('No component is referenced this turn');
       expect(prompt).toContain(
@@ -423,7 +414,7 @@ describe('PPT element reference Route → Director → real call_agent L2', () =
     const response = await POST(makeRequest(body));
     expect(response.status).toBe(200);
     await response.text();
-    const prompts = [mocks.directorPrompts.join('\n'), mocks.legacyChildPrompts.join('\n')];
+    const prompts = [mocks.directorPrompts.join('\n'), mocks.nativeChildPrompts.join('\n')];
     for (const prompt of prompts) {
       if (unreferenced) {
         expect(prompt).not.toContain('PAGE-REPORTED STATE');
@@ -444,14 +435,13 @@ describe('PPT element reference Route → Director → real call_agent L2', () =
     const response = await POST(makeRequest(body));
     await response.text();
     expect(response.status).toBe(200);
-    expect(mocks.legacyChildPrompts.join('\n')).toContain('stale-sample');
-    expect(mocks.legacyChildPrompts.join('\n')).not.toContain('"density":1400');
+    expect(mocks.nativeChildPrompts.join('\n')).toContain('stale-sample');
+    expect(mocks.nativeChildPrompts.join('\n')).not.toContain('"density":1400');
   });
 
-  it.each(['Legacy', 'Native'] as const)(
+  it.each(['Native'] as const)(
     'keeps component identity while attaching declared area state for %s Child',
-    async (mode) => {
-      if (mode === 'Native') process.env[nativeFlag] = 'true';
+    async (_mode) => {
       installAgentShell('Mock component answer.');
       const body = runtimeBody();
       // The student picked one component; the declared scope is still the whole area.
@@ -460,9 +450,7 @@ describe('PPT element reference Route → Director → real call_agent L2', () =
       await response.text();
 
       expect(response.status).toBe(200);
-      const child = (mode === 'Native' ? mocks.nativeChildPrompts : mocks.legacyChildPrompts).join(
-        '\n',
-      );
+      const child = mocks.nativeChildPrompts.join('\n');
       for (const prompt of [mocks.directorPrompts.join('\n'), child]) {
         // Area facts still arrive for a component reference.
         expect(prompt).toContain('"density":1400');
@@ -477,10 +465,9 @@ describe('PPT element reference Route → Director → real call_agent L2', () =
     },
   );
 
-  it.each(['Legacy', 'Native'] as const)(
+  it.each(['Native'] as const)(
     'grounds an unreferenced follow-up on freshly sampled area state for %s Child',
-    async (mode) => {
-      if (mode === 'Native') process.env[nativeFlag] = 'true';
+    async (_mode) => {
       installAgentShell('Mock follow-up answer.');
       const body = runtimeBody() as Record<string, unknown>;
       // The follow-up carries no reference at all, exactly like the observed failure.
@@ -491,9 +478,7 @@ describe('PPT element reference Route → Director → real call_agent L2', () =
       expect(response.status).toBe(200);
       // Auto-sampling must not look like an accepted component reference.
       expect(response.headers.get('X-OpenMAIC-Element-Reference-Accepted')).toBeNull();
-      const child = (mode === 'Native' ? mocks.nativeChildPrompts : mocks.legacyChildPrompts).join(
-        '\n',
-      );
+      const child = mocks.nativeChildPrompts.join('\n');
       for (const prompt of [mocks.directorPrompts.join('\n'), child]) {
         expect(prompt).toContain('"density":1400');
         expect(prompt).toContain('No component is referenced this turn');
@@ -524,7 +509,7 @@ describe('PPT element reference Route → Director → real call_agent L2', () =
     await response.text();
 
     expect(response.status).toBe(200);
-    for (const prompt of [mocks.directorPrompts.join('\n'), mocks.legacyChildPrompts.join('\n')]) {
+    for (const prompt of [mocks.directorPrompts.join('\n'), mocks.nativeChildPrompts.join('\n')]) {
       expect(prompt).toContain('"reason":"timeout"');
       // No value may be supplied from defaults, history or general expectation.
       expect(prompt).not.toContain('"density":1400');
@@ -564,7 +549,7 @@ describe('PPT element reference Route → Director → real call_agent L2', () =
     const response = await POST(makeRequest(body));
     await response.text();
     expect(response.status).toBe(200);
-    const prompts = mocks.legacyChildPrompts.join('\n');
+    const prompts = mocks.nativeChildPrompts.join('\n');
     expect(prompts).not.toContain('stale-sample');
     expect(prompts).toContain('"density":1400');
     // Both identities must stay legible once the two can disagree on Scene.
@@ -598,7 +583,7 @@ describe('PPT element reference Route → Director → real call_agent L2', () =
     const response = await POST(makeRequest(body));
     await response.text();
     expect(response.status).toBe(200);
-    const prompts = mocks.legacyChildPrompts.join('\n');
+    const prompts = mocks.nativeChildPrompts.join('\n');
     expect(prompts).toContain('too-large');
     // Not truncated: no fragment of the oversized body survives.
     expect(prompts).not.toContain('object-17');
@@ -607,10 +592,9 @@ describe('PPT element reference Route → Director → real call_agent L2', () =
     expect(prompts).toContain('the current state cannot be determined');
   });
 
-  it.each(['Legacy', 'Native'] as const)(
+  it.each(['Native'] as const)(
     'keeps a slide reference independent of current activity state for %s Child',
-    async (mode) => {
-      if (mode === 'Native') process.env[nativeFlag] = 'true';
+    async (_mode) => {
       installAgentShell('Mock mixed-scene answer.', 'Mock mixed-scene answer.');
       const activity = runtimeBody();
       const slide = makeBody();
@@ -627,9 +611,7 @@ describe('PPT element reference Route → Director → real call_agent L2', () =
       expect(response.status).toBe(200);
       expect(response.headers.get('X-OpenMAIC-Element-Reference-Accepted')).toBe('1');
       expect(stream).toContain('Mock mixed-scene answer.');
-      const child = (mode === 'Native' ? mocks.nativeChildPrompts : mocks.legacyChildPrompts).join(
-        '\n',
-      );
+      const child = mocks.nativeChildPrompts.join('\n');
       for (const prompt of [mocks.directorPrompts.join('\n'), child]) {
         expect(prompt).toContain('Evaporation removes heat.');
         expect(prompt).toContain('"density":1400');
@@ -669,7 +651,7 @@ describe('PPT element reference Route → Director → real call_agent L2', () =
       const response = await POST(makeRequest(body));
       expect(response.status).toBe(200);
       await response.text();
-      for (const prompt of [mocks.directorPrompts.join('\n'), mocks.legacyChildPrompts.join('\n')])
+      for (const prompt of [mocks.directorPrompts.join('\n'), mocks.nativeChildPrompts.join('\n')])
         expect(prompt).not.toContain('PAGE-REPORTED STATE');
     },
   );
@@ -704,7 +686,7 @@ describe('PPT element reference Route → Director → real call_agent L2', () =
     const response = await POST(makeRequest(body));
     expect(response.status).toBe(200);
     await response.text();
-    for (const prompt of [mocks.directorPrompts.join('\n'), mocks.legacyChildPrompts.join('\n')]) {
+    for (const prompt of [mocks.directorPrompts.join('\n'), mocks.nativeChildPrompts.join('\n')]) {
       expect(prompt).not.toContain('PAGE-REPORTED STATE');
       expect(prompt).not.toContain('page_reported_state');
       expect(prompt).not.toContain('No component is referenced this turn');
@@ -875,8 +857,7 @@ describe('PPT element reference Route → Director → real call_agent L2', () =
     ['ordinary chat', 'last', false],
   ] as const)(
     'rejects a %s request with a null scene %s (native child=%s) with 400 before any model call',
-    async (kind, position, nativeChild) => {
-      if (nativeChild) process.env.OPENMAIC_ENABLE_PI_NATIVE_CHILD_RUNTIME = 'true';
+    async (kind, position, _nativeChild) => {
       const body = kind === 'interactive reference' ? makeInteractiveBody() : makeBody();
       if (kind === 'ordinary chat') {
         delete (body as { elementReference?: unknown }).elementReference;
@@ -983,21 +964,20 @@ describe('PPT element reference Route → Director → real call_agent L2', () =
     await response.text();
     expect(response.status).toBe(200);
     expect(response.headers.get('X-OpenMAIC-Element-Reference-Accepted')).toBe('1');
-    const prompts = mocks.legacyChildPrompts.join('\n');
+    const prompts = mocks.nativeChildPrompts.join('\n');
     expect(prompts).toContain('Whiteboard-only fact.');
     expect(prompts).toContain('"density":1400');
   });
 
-  it.each(['Legacy', 'Native'] as const)(
+  it.each(['Native'] as const)(
     'passes whiteboard evidence through the real route and call_agent to %s Teacher',
-    async (mode) => {
-      if (mode === 'Native') process.env[nativeFlag] = 'true';
+    async (_mode) => {
       installAgentShell('Whiteboard answer.');
       const response = await POST(makeRequest(whiteboardBody()));
       await response.text();
       expect(response.status).toBe(200);
       expect(response.headers.get('X-OpenMAIC-Element-Reference-Accepted')).toBe('1');
-      const prompts = mode === 'Native' ? mocks.nativeChildPrompts : mocks.legacyChildPrompts;
+      const prompts = mocks.nativeChildPrompts;
       expect(prompts.join('\n')).toContain('Whiteboard-only fact.');
       expect(prompts.join('\n')).toContain('Selected whiteboard element evidence');
       expect(mocks.directorPrompts.join('\n')).toContain('Selected whiteboard reference');
@@ -1012,8 +992,8 @@ describe('PPT element reference Route → Director → real call_agent L2', () =
     await response.text();
     expect(response.status).toBe(200);
     expect(response.headers.get('X-OpenMAIC-Element-Reference-Accepted')).toBe('1');
-    expect(mocks.legacyChildPrompts.join('\n')).toContain('Whiteboard-only fact.');
-    expect(mocks.legacyChildPrompts.join('\n')).toContain('request_start_snapshot');
+    expect(mocks.nativeChildPrompts.join('\n')).toContain('Whiteboard-only fact.');
+    expect(mocks.nativeChildPrompts.join('\n')).toContain('request_start_snapshot');
     expect(mocks.persistenceProvider).not.toHaveBeenCalled();
   });
 
@@ -1040,27 +1020,8 @@ describe('PPT element reference Route → Director → real call_agent L2', () =
     },
   );
 
-  it('grounds the Legacy Child through the full server orchestration chain', async () => {
-    installAgentShell('Legacy grounded answer.');
-
-    const response = await POST(makeRequest(makeBody()));
-    const stream = await response.text();
-
-    expect(response.status).toBe(200);
-    expect(response.headers.get('X-OpenMAIC-Element-Reference-Accepted')).toBe('1');
-    expect(mocks.callAgentExecutions).toBe(1);
-    expect(mocks.directorPrompts.join('\n')).toContain('Evaporation removes heat.');
-    expect(mocks.legacyChildPrompts.join('\n')).toContain('Evaporation removes heat.');
-    expect(stream).toContain('Legacy grounded answer.');
-    expect(stream).toContain('"type":"done"');
-    expect(stream).not.toContain('"type":"error"');
-  }, 15_000);
-
   it('grounds the Native Child through the same full server orchestration chain', async () => {
-    process.env[nativeFlag] = 'true';
     installAgentShell('unused legacy answer');
-    const { isPiNativeChildRuntimeEnabled } = await import('@/lib/config/feature-flags');
-    expect(isPiNativeChildRuntimeEnabled()).toBe(true);
 
     const response = await POST(makeRequest(makeBody()));
     const stream = await response.text();
@@ -1074,28 +1035,7 @@ describe('PPT element reference Route → Director → real call_agent L2', () =
     expect(stream).not.toContain('"type":"error"');
   }, 15_000);
 
-  it('keeps request-scoped evidence across a failed Legacy Child and retry', async () => {
-    installAgentShell('Legacy grounded retry answer.', 'unused native answer', {
-      delegations: 2,
-      failFirstLegacy: true,
-    });
-
-    const response = await POST(makeRequest(makeBody()));
-    const stream = await response.text();
-
-    expect(response.status).toBe(200);
-    expect(response.headers.get('X-OpenMAIC-Element-Reference-Accepted')).toBe('1');
-    expect(mocks.callAgentExecutions).toBe(2);
-    expect(mocks.legacyChildPrompts).toHaveLength(2);
-    expect(mocks.legacyChildPrompts[0]).toContain('Evaporation removes heat.');
-    expect(mocks.legacyChildPrompts[1]).toContain('Evaporation removes heat.');
-    expect(stream).toContain('Legacy grounded retry answer.');
-    expect(stream).toContain('"type":"done"');
-    expect(stream).not.toContain('"type":"error"');
-  }, 15_000);
-
   it('shares request-scoped evidence with every Native Child delegation', async () => {
-    process.env[nativeFlag] = 'true';
     installAgentShell('unused legacy answer', 'Native grounded answer.', { delegations: 2 });
 
     const response = await POST(makeRequest(makeBody()));
@@ -1112,19 +1052,15 @@ describe('PPT element reference Route → Director → real call_agent L2', () =
     expect(stream).not.toContain('"type":"error"');
   }, 15_000);
 
-  it.each([
-    { runtime: 'Legacy', native: false },
-    { runtime: 'Native', native: true },
-  ])(
+  it.each([{ runtime: 'Native' }])(
     'grounds one source-static Interactive component across repeated $runtime Child delegations',
-    async ({ native }) => {
-      if (native) process.env[nativeFlag] = 'true';
+    async () => {
       const answer = 'The slider source default is 45 degrees; current runtime state is unknown.';
       installAgentShell(answer, answer, { delegations: 2 });
 
       const response = await POST(makeRequest(makeInteractiveBody()));
       const stream = await response.text();
-      const childPrompts = native ? mocks.nativeChildPrompts : mocks.legacyChildPrompts;
+      const childPrompts = mocks.nativeChildPrompts;
 
       expect(response.status).toBe(200);
       expect(response.headers.get('X-OpenMAIC-Element-Reference-Accepted')).toBe('1');
@@ -1146,7 +1082,7 @@ describe('PPT element reference Route → Director → real call_agent L2', () =
   );
 
   it('routes Chart series values through the Director summary and real Child evidence', async () => {
-    installAgentShell('The values decrease from 180 to 88.');
+    installAgentShell('unused legacy answer', 'The values decrease from 180 to 88.');
     const chart = {
       id: 'chart-1',
       type: 'chart',
@@ -1175,7 +1111,7 @@ describe('PPT element reference Route → Director → real call_agent L2', () =
     expect(mocks.callAgentExecutions).toBe(1);
     expect(mocks.directorPrompts.join('\n')).toContain('180');
     expect(mocks.directorPrompts.join('\n')).toContain('88');
-    expect(mocks.legacyChildPrompts.join('\n')).toContain('"series":[[180,145,112,88]]');
+    expect(mocks.nativeChildPrompts.join('\n')).toContain('"series":[[180,145,112,88]]');
     expect(stream).toContain('The values decrease from 180 to 88.');
   }, 15_000);
 });

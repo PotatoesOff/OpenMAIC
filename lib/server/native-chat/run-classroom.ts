@@ -1,4 +1,3 @@
-import { isPiNativeChildSpotlightEnabled } from '@/lib/config/feature-flags';
 import { SLIDE_ACTIONS } from '@/lib/orchestration/registry/types';
 import type { AcceptedCommand } from '@/lib/persistence/runtime-commands';
 import { authorizeCourseRead } from '@/lib/server/courses/access';
@@ -42,7 +41,6 @@ async function resources(workspaceId: string | null) {
     nativeWebFetch: connection
       ? { mode: 'classroom' as const, connection, workspaceId }
       : undefined,
-    enableNativeChildSpotlight: isPiNativeChildSpotlightEnabled(),
   };
 }
 

@@ -92,19 +92,11 @@ The cheapest feedback loop is the template smoke suite:
 pnpm test tests/prompts
 ```
 
-For end-to-end classroom behaviour, use the whiteboard eval harness on one
-scenario. It sends each scripted user turn to `/api/chat/pi`, which runs the Pi
-director with the default legacy child, so start the server with the native
-child runtime explicitly off:
-
-The runner uses the server's `chat-adapter` slot for chat and thinking. `EVAL_CHAT_MODEL` is an optional operator-supplied report label that the runner does not verify. Set `EVAL_SCORER_MODEL` to a provider and model declared in `openmaic.yml` for the eval process.
-
-```bash
-OPENMAIC_ENABLE_PI_NATIVE_CHILD_RUNTIME=false PORT=3100 pnpm dev &
-EVAL_SCORER_MODEL=<configured-provider:model> \
-  pnpm eval:whiteboard --base-url http://localhost:3100 \
-  --scenario econ-tech-innovation
-```
+For end-to-end classroom behaviour, the whiteboard eval harness sends each
+scripted user turn to `/api/chat/pi`. It scored the whiteboard actions that the
+removed JSON-action children sent to the browser; the classroom children now draw
+on the server whiteboard, which the harness does not read yet, so it stops at the
+first drawing. It needs a reader for the server board before it is useful again.
 
 ## Loading
 
