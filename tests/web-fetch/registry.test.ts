@@ -305,26 +305,3 @@ it('lets an existing workspace kimi provider rotate or clear its key, edit model
     setDeploymentConfigForTests();
   }
 });
-
-it('keeps a legacy browser kimi provider and its assignments on import', async () => {
-  const { buildModelSettingsProposal } = await import('@/lib/legacy-browser-import/model-settings');
-  const { importModelSettings } = await import('@/lib/server/model-config/settings');
-  setDeploymentConfigForTests({ layer: null, legacy: false, notices: [] });
-  try {
-    const proposal = buildModelSettingsProposal({
-      providerId: 'kimi',
-      modelId: 'kimi-k2.6',
-      providersConfig: { kimi: { apiKey: 'legacy-key', baseUrl: '' } },
-    })!;
-    const result = await importModelSettings(null, proposal);
-    expect(result.skipped).toEqual([]);
-    expect(result.config.providers?.kimi).toEqual({ preset: 'kimi', apiKey: 'legacy-key' });
-    expect(result.config.slots?.llm).toBe('kimi:kimi-k2.6');
-    expect(result.imported).toEqual([
-      { kind: 'provider', id: 'kimi' },
-      { kind: 'slot', id: 'llm' },
-    ]);
-  } finally {
-    setDeploymentConfigForTests();
-  }
-});

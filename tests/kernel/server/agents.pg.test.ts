@@ -18,7 +18,8 @@ import {
 import { customAgentSchema, MAX_CUSTOM_AGENTS } from '@/lib/orchestration/registry/schema';
 import { claimOwner } from '@/lib/persistence/owner-claims';
 import { getServerPersistenceProvider } from '@/lib/persistence/server-provider';
-import { importOwnerAgents } from '@/lib/server/agents/store';
+import { nodePostgresTransaction } from '@openmaic/storage/server/reference';
+import { createOwnerAgent } from '@/lib/server/agents/store';
 import {
   setDeploymentConfigForTests,
   setWorkspaceLayerLoaderForTests,
@@ -79,12 +80,15 @@ describe.skipIf(!process.env.PG_CONTRACT_URL)('agents over the Runtime entry', (
     (await client.listAgents()).agents.filter(({ isDefault }) => !isDefault);
   const names = async (client: RuntimeClient) =>
     (await own(client)).map(({ id, name }) => [id, name]);
-  const importFor = async (ownerId: string, ids: readonly string[]) =>
-    importOwnerAgents(
-      (await getServerPersistenceProvider(process.env.DATABASE_URL!)).pool,
-      ownerId,
-      ids.map((id) => ({ id, ...fields() })),
-    );
+  /** Add agents straight to the store, bypassing the Runtime entry. */
+  const seedFor = async (ownerId: string, ids: readonly string[]) => {
+    const { pool } = await getServerPersistenceProvider(process.env.DATABASE_URL!);
+    for (const id of ids) {
+      await nodePostgresTransaction(pool as never)((tx) =>
+        createOwnerAgent(tx, ownerId, { id, ...fields() } as never),
+      );
+    }
+  };
   /** What the owner's notifications say of its agents after `afterSeq`, and where they end. */
   async function announced(client: RuntimeClient, afterSeq?: number) {
     const frames = await framesUntil<NotificationFrame>(
@@ -219,7 +223,7 @@ describe.skipIf(!process.env.PG_CONTRACT_URL)('agents over the Runtime entry', (
     const ownerId = owner();
     const client = kernel.as(ownerId);
     const seeds = Array.from({ length: MAX_CUSTOM_AGENTS - 3 }, (_, index) => `seed-${index}`);
-    await importFor(ownerId, seeds);
+    await seedFor(ownerId, seeds);
     const same = await Promise.allSettled([1, 2, 3].map(() => create(client, 'one')));
     expect(same.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
     const race = await Promise.allSettled(
@@ -240,15 +244,14 @@ describe.skipIf(!process.env.PG_CONTRACT_URL)('agents over the Runtime entry', (
     expect((await own(client)).map(({ id }) => id).sort()).toEqual(ids);
   });
 
-  it('announces what a command and the import change', async () => {
+  it('announces what a command and a direct store write change', async () => {
     const ownerId = owner();
     const client = kernel.as(ownerId);
     const { cursor } = await announced(client);
     await create(client, 'tutor');
     await update(client, 'tutor');
-    await importFor(ownerId, ['tutor', 'buddy']);
+    await seedFor(ownerId, ['buddy']);
     const after = await announced(client, cursor);
-    // The import left the agent that was there as it is.
     expect(after.agents).toEqual([
       ['buddy', 1],
       ['tutor', 2],

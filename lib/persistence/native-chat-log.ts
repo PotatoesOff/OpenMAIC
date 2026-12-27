@@ -27,16 +27,11 @@ function isNativeChat(session: Pick<RuntimeSession, 'id' | 'kind'>): boolean {
  *
  * Quiz attempts are taken and graded through `/v1/courses/{id}/quizzes`. Here
  * they are out of reach, so that a page of an earlier version that is still
- * open cannot write a grade of its own; only the one-time import of what
- * browsers kept before the server did (`importing`) still writes them.
+ * open cannot write a grade of its own.
  */
-export function runtimeForPersistenceHttp(
-  inner: RuntimeStore,
-  db: Queryable,
-  { importing = false } = {},
-): RuntimeStore {
+export function runtimeForPersistenceHttp(inner: RuntimeStore, db: Queryable): RuntimeStore {
   const reserved = (session: Pick<RuntimeSession, 'id' | 'kind'>) =>
-    isNativeChat(session) || (session.kind === QUIZ_ATTEMPT_KIND && !importing);
+    isNativeChat(session) || session.kind === QUIZ_ATTEMPT_KIND;
   const store = guardedServerRuntimeStore(inner, db);
   return {
     ...store,

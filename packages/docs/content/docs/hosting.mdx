@@ -117,26 +117,9 @@ exactly that and nothing on the server.
 
 ### Upgrading from a browser-only build
 
-Courses an earlier browser-only build
-stored in the browser move to the server automatically, with no action and no
-UI: the first time that browser opens the upgraded app, once the page is idle,
-a one-way importer copies each course, with its chat, learner runtime, playback
-position, agent roster, folders and membership, quiz progress and media, to the
-owner the server resolves for that browser (the anonymous cookie owner by
-default), and the course appears in the library. This happens once per browser:
-the server binds the browser to the first owner that asks
-(`POST /api/identity/legacy-import-binding`), and a claim carries the binding to
-the account (an anonymous owner that signs in and is claimed). Every importer
-request carries the browser's id and is refused
-(`409 LEGACY_IMPORT_NOT_BOUND`) for any owner that does not hold the binding, so
-another owner that later uses the same browser gets nothing imported. The browser copy is left
-untouched, and **Settings → Clear Local Cache** does not delete it. A course the
-server already has for that owner stays as the server has it; one whose id
-another owner holds is imported under a new id; one deleted on the server is not
-brought back. The importer records its progress in the browser (with a random browser id and
-no owner information), so an interrupted import resumes on a later load and nothing is imported twice; problems are
-logged in the browser console under `[legacy-browser-import]`. The importer is
-temporary and will be removed a few releases later.
+Courses an earlier browser-only build stored in the browser are not imported by
+this build: the one-time importer was removed. Open them once with an upstream
+release from 1.2.0 to 1.7.x, which moves them to the server, before upgrading.
 
 ### Course library and agent runtime
 
@@ -1059,12 +1042,9 @@ What moves, in this fixed order (a host adds its own tables with
    session written by a newer version does not stop the claim.
 7. **Asset entries** (the per-owner partition), so a claimed course keeps
    rendering its media for every viewer.
-8. **Legacy import bindings** (temporary, with the one-way legacy browser
-   import): a browser whose pre-server data the anonymous owner held is then
-   the account's, so the import continues for it.
-9. **Custom agents.** An agent id the account already uses keeps the
+8. **Custom agents.** An agent id the account already uses keeps the
    account's agent.
-10. **The profile and the preferences**, each only if the account has none of its
+9. **The profile and the preferences**, each only if the account has none of its
     own yet.
 
 Quotas are not applied to what moves: the account keeps everything, and if it

@@ -1,11 +1,10 @@
 /**
- * SHA-256 of UTF-8 text or raw bytes, hex-encoded, synchronously.
+ * SHA-256 of UTF-8 text or raw bytes, hex-encoded.
  *
  * `crypto.subtle` exists only in secure contexts, and a self-hosted OpenMAIC
- * is often served over plain HTTP on a LAN address, where the importer must
- * still work. The importer hashes a handful of short strings per run, so a
- * small pure implementation is enough. Verified against the standard test
- * vectors in `tests/legacy-browser-import/units.test.ts`.
+ * is often served over plain HTTP on a LAN address, where hashing must still
+ * work, so {@link sha256Hex} is a small pure implementation for short inputs.
+ * {@link sha256BytesHex} uses native SHA-256 when it is available.
  */
 
 const K = new Uint32Array([

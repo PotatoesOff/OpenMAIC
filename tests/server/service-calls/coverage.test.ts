@@ -73,10 +73,6 @@ const SENDERS: Record<string, string> = {
   'lib/export/inline-assets.ts': IN_BROWSER,
   'lib/export/proxied-fetch.ts': IN_BROWSER,
   'lib/generation-run-client/api.ts': IN_BROWSER,
-  'lib/legacy-browser-import/agents-import.ts': IN_BROWSER,
-  'lib/legacy-browser-import/model-settings-import.ts': IN_BROWSER,
-  'lib/legacy-browser-import/server.ts': IN_BROWSER,
-  'lib/legacy-browser-storage/index.ts': IN_BROWSER,
   'lib/media/fetch-media-url.ts': IN_BROWSER,
   'lib/media/media-fetch.ts':
     'the fallback of an adapter called without a transport; every server caller passes one',

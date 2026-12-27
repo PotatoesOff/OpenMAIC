@@ -205,9 +205,6 @@ function derivedKeyIsUnique(derivedRef: string): boolean {
  * matching text proves nothing there. Refusing such a row costs one course its
  * cached narration; adopting the wrong one writes another course's audio into
  * a shared document permanently.
- *
- * Also applied by the one-way importer (`lib/legacy-browser-import/`) to rows
- * of the pre-server browser database, for the same reason.
  */
 export function rowBelongsToAction(
   row: AudioFileRecord,

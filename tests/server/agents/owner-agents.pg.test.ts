@@ -16,7 +16,6 @@ import {
   createOwnerAgent,
   deleteOwnerAgent,
   ensureOwnerAgentSchema,
-  importOwnerAgents,
   listOwnerAgents,
   OwnerAgentExistsError,
   OwnerAgentLimitError,
@@ -102,11 +101,11 @@ describe.skipIf(!contractUrl)('custom agents on PostgreSQL', () => {
   });
 
   it('holds the limit when creates race', async () => {
-    await importOwnerAgents(
-      queryable(),
-      'user:alice',
-      Array.from({ length: MAX_CUSTOM_AGENTS - 3 }, (_, index) => agent(`seed-${index}`)),
-    );
+    for (let index = 0; index < MAX_CUSTOM_AGENTS - 3; index += 1) {
+      await nodePostgresTransaction(queryable())((tx) =>
+        createOwnerAgent(tx, 'user:alice', agent(`seed-${index}`)),
+      );
+    }
     const results = await Promise.allSettled(
       Array.from({ length: 10 }, (_, index) =>
         nodePostgresTransaction(queryable())((tx) =>
@@ -119,19 +118,6 @@ describe.skipIf(!contractUrl)('custom agents on PostgreSQL', () => {
       if (result.status === 'rejected') expect(result.reason).toBeInstanceOf(OwnerAgentLimitError);
     }
     expect(await listOwnerAgents(queryable(), 'user:alice')).toHaveLength(MAX_CUSTOM_AGENTS);
-  });
-
-  it('imports idempotently', async () => {
-    const first = await importOwnerAgents(queryable(), 'user:alice', [agent('a'), agent('b')]);
-    const second = await importOwnerAgents(queryable(), 'user:alice', [agent('a'), agent('b')]);
-    expect(first).toEqual({ imported: ['a', 'b'], skipped: [] });
-    expect(second).toEqual({
-      imported: [],
-      skipped: [
-        { id: 'a', reason: 'exists' },
-        { id: 'b', reason: 'exists' },
-      ],
-    });
   });
 
   it('moves an anonymous owner’s agents on a claim, keeping the account’s own', async () => {

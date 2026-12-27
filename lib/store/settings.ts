@@ -11,8 +11,7 @@
  * the workspace's model settings (`/api/v1/model-settings`, RFC #1701); the client
  * reads what it needs from there (`lib/model-settings`). Earlier builds kept
  * providers, keys and model choices in this store; the migration to version 5
- * sets them aside for a one-time import into the workspace
- * (`lib/legacy-browser-import/model-settings.ts`) and drops them.
+ * drops them.
  */
 
 import { DOCK_DEFAULT_HEIGHT } from '@/lib/edit/dock-height';
@@ -26,13 +25,6 @@ import { ownedVoiceScope, voiceAccountScope } from '@/lib/audio/voice-account';
 import { modelSettingsClient } from '@/lib/model-settings/client';
 import { createKVPersistStorage, purgeLegacyPersistKey } from '@/lib/store/kv-persist';
 import type { OwnerCopy } from '@/lib/store/owner-copy';
-import {
-  normalizeLegacyModelSettings,
-  planModelSettingsImport,
-  saveModelSettingsProposal,
-  type LegacyModelSettingsState,
-} from '@/lib/legacy-browser-import/model-settings';
-import { keepUnimported } from '@/lib/legacy-browser-import/model-settings-unimported';
 import type { Preferences } from '@/runtime/contract/schema/preferences';
 
 /** Persisted-blob version for zustand's `persist` `migrate` ladder. */
@@ -165,14 +157,6 @@ export interface SettingsState {
   dockHeight: number;
   dockCollapsed: boolean;
 
-  /**
-   * The model settings of an earlier build, kept only while they could not be
-   * set aside for the one-time import (storage full): they hold keys, which
-   * are never dropped before they are durably staged. Staging is retried on
-   * every load, and the field is removed once it succeeds.
-   */
-  legacyModelSettings?: Record<string, unknown>;
-
   // Voice actions
   /** Pick the narration voice of a speech provider (its registry id). */
   setTTSVoice: (voice: string, providerId: string) => void;
@@ -234,7 +218,6 @@ const DEVICE_FIELDS = [
   'chatAreaWidth',
   'dockHeight',
   'dockCollapsed',
-  'legacyModelSettings',
 ] as const satisfies readonly (keyof SettingsState)[];
 
 /** The persisted fields: everything but the actions. */
@@ -254,44 +237,21 @@ function pickPersisted(state: unknown): Partial<PersistedSettings> {
 }
 
 /**
- * Stage the model settings of an earlier build for import, and keep the ones
- * no workspace provider can express (with their keys) in the browser; whether
- * both are durably kept.
- */
-function stageLegacyModelSettings(legacy: LegacyModelSettingsState): boolean {
-  const { proposal, unimportable } = planModelSettingsImport(legacy);
-  return saveModelSettingsProposal(proposal) && keepUnimported(unimportable);
-}
-
-/**
  * The version 5 migration of a persisted blob of an earlier `version`: the
- * old shapes normalised, model settings set aside for import, the voice tied
- * to the provider it was picked for, and every provider field dropped, unless
- * setting them aside failed: then they are kept (in `legacyModelSettings`)
- * until a later load stages them.
+ * voice tied to the provider it was picked for, and every provider field
+ * dropped (`pickPersisted` keeps only known fields).
  */
 export function migrateSettingsToV5(
   persisted: Record<string, unknown>,
-  version = 4,
 ): Partial<PersistedSettings> {
-  const legacy = normalizeLegacyModelSettings(persisted, version);
   const next = pickPersisted(persisted);
-  if (typeof legacy.ttsProviderId === 'string' && next.ttsVoiceProviderId === undefined) {
-    next.ttsVoiceProviderId = legacy.ttsProviderId;
+  if (typeof persisted.ttsProviderId === 'string' && next.ttsVoiceProviderId === undefined) {
+    next.ttsVoiceProviderId = persisted.ttsProviderId;
   }
   // Blobs from before the auto agent mode kept the preset roster.
   if (next.agentMode === undefined) next.agentMode = 'preset';
-  if (!stageLegacyModelSettings(legacy)) {
-    next.legacyModelSettings = legacy as Record<string, unknown>;
-  }
   return next;
 }
-
-/** Set when a load staged kept model settings: the store writes itself back without them. */
-let stagedOnLoad = false;
-
-/** Bound after the store exists, like `recovery` (a self-reference would widen its type). */
-const rewrite: { run?: () => void } = {};
 
 export const useSettingsStore = create<SettingsState>()(
   persist(
@@ -386,7 +346,7 @@ export const useSettingsStore = create<SettingsState>()(
       migrate: (persistedState: unknown, version: number) => {
         const state = { ...((persistedState as Record<string, unknown> | null) ?? {}) };
         // v4 → v5: model settings move to the server (RFC #1701).
-        const next = version < 5 ? migrateSettingsToV5(state, version) : pickPersisted(state);
+        const next = version < 5 ? migrateSettingsToV5(state) : pickPersisted(state);
         // v6 → v7: Learn and Edit share one page list. Its fold is the Learn one
         // (`sidebarCollapsed`); only Edit ever remembered a width.
         if (version < 7 && typeof state.editRailWidth === 'number') {
@@ -395,23 +355,11 @@ export const useSettingsStore = create<SettingsState>()(
         return next;
       },
       // Only known preference fields reach the state; anything else a blob
-      // carries (fields of earlier builds) is ignored. Model settings kept
-      // because staging them failed are staged again here.
-      merge: (persistedState, currentState) => {
-        const persisted = pickPersisted(persistedState);
-        const legacy = persisted.legacyModelSettings;
-        if (legacy && stageLegacyModelSettings(legacy as LegacyModelSettingsState)) {
-          delete persisted.legacyModelSettings;
-          stagedOnLoad = true;
-        }
-        return { ...currentState, ...persisted };
-      },
-      onRehydrateStorage: () => (state) => {
-        if (!stagedOnLoad || !state) return;
-        stagedOnLoad = false;
-        // Write the store back without the staged model settings (and keys).
-        rewrite.run?.();
-      },
+      // carries (fields of earlier builds) is ignored.
+      merge: (persistedState, currentState) => ({
+        ...currentState,
+        ...pickPersisted(persistedState),
+      }),
     },
   ),
 );
@@ -419,7 +367,6 @@ export const useSettingsStore = create<SettingsState>()(
 // Bound after the store exists so the `onWriteRefused` hook above stays free of
 // a self-reference (see the comment there).
 recovery.rehydrate = () => useSettingsStore.persist.rehydrate();
-rewrite.run = () => useSettingsStore.setState({ legacyModelSettings: undefined });
 
 // Best-effort, fire-and-forget: drop the pre-cutover raw `localStorage` blob.
 // It is never read (this store does not migrate legacy data), and the old blob

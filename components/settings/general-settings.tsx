@@ -17,10 +17,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Loader2, Trash2, AlertTriangle } from 'lucide-react';
 import { useI18n } from '@/lib/hooks/use-i18n';
-import {
-  clearLocalCache,
-  clearLocalStorageKeepingImportState,
-} from '@/lib/device-storage/clear-local-cache';
+import { clearLocalCache, clearDeviceLocalStorage } from '@/lib/device-storage/clear-local-cache';
 import { useSettingsStore } from '@/lib/store/settings';
 import { useUserProfileStore } from '@/lib/store/user-profile';
 import { toast } from 'sonner';
@@ -70,7 +67,7 @@ export function GeneralSettings() {
     try {
       await runClearCache({
         clearLocalCache,
-        clearLocalStorage: () => clearLocalStorageKeepingImportState(),
+        clearLocalStorage: () => clearDeviceLocalStorage(),
         clearSessionStorage: () => sessionStorage.clear(),
         clearPersistedStores: async () => {
           // The blanket clear only reaches these stores while their KV backend

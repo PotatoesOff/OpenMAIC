@@ -18,11 +18,7 @@ import { upgradeLegacyPBLConfigToProjectV2, type PBLProjectConfig } from '@/lib/
 import type { SceneOutline } from '@/lib/types/generation';
 import type { AppScene, InteractiveContent, PBLContent } from '@/lib/types/stage';
 import type { SimulationConfig } from '@/lib/types/widgets';
-import type {
-  SceneRecord,
-  StageOutlinesRecord,
-  StageRecord,
-} from '@/lib/legacy-browser-storage/schema';
+import type { SceneRecord, StageOutlinesRecord, StageRecord } from '@/lib/types/legacy-records';
 import { legacyPBLSceneFixture } from '@/tests/fixtures/pbl-v1-scene';
 import { inMemoryDocumentStore } from '@/tests/helpers/in-memory-document-store';
 

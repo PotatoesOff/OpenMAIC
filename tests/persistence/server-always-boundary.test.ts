@@ -5,9 +5,10 @@
  *
  * 1. Nothing reads the removed build-time switch (`NEXT_PUBLIC_PERSISTENCE`,
  *    or its `_TOKEN` remnant). A read would reintroduce a second mode.
- * 2. Durable user data never touches browser storage outside the read-only
- *    legacy module (`lib/legacy-browser-storage/`) and the one-way importer
- *    that will consume it (`lib/legacy-browser-import/`):
+ * 2. Durable user data never touches browser storage. The read-only legacy
+ *    module (`lib/legacy-browser-storage/`) and the one-way importer
+ *    (`lib/legacy-browser-import/`) were removed; the rules still exempt those
+ *    paths, and the last test checks that nothing is there:
  *    - only those modules construct the package's browser stores or open
  *      IndexedDB directly;
  *    - only those modules (and the device cache's one-time voice-profile
@@ -433,26 +434,15 @@ describe('server-backed persistence is the only persistence', () => {
     const device = codeFiles.find(({ path }) => path === 'lib/device-storage/database.ts');
     expect(device).toBeDefined();
     expect(durableTablesDeclared(device!.source)).toEqual([]);
-    // And the legacy schema still declares every durable table the importer reads.
-    const legacy = codeFiles.find(({ path }) => path === 'lib/legacy-browser-storage/schema.ts');
-    expect(durableTablesDeclared(legacy!.source)).toEqual(DURABLE_TABLES);
   });
 
-  it('keeps the importer read-only on legacy data', () => {
-    const importerFiles = codeFiles.filter(({ path }) => path.startsWith(IMPORTER_MODULE));
-    expect(importerFiles.length).toBeGreaterThan(5);
-    expect(importerLegacyWrites(importerFiles)).toEqual([]);
-  });
-
-  it('has no write path in the legacy module', () => {
-    const legacyFiles = codeFiles.filter(({ path }) => path.startsWith(LEGACY_MODULE));
-    expect(legacyFiles.map(({ path }) => path).sort()).toEqual([
-      'lib/legacy-browser-storage/index.ts',
-      'lib/legacy-browser-storage/schema.ts',
-    ]);
-    expect(legacyWrites(legacyFiles)).toEqual([]);
-    for (const { source } of legacyFiles) {
-      expect(source).toContain('READ-ONLY. Used only by the one-way importer');
-    }
+  it('has no legacy browser module or importer left', () => {
+    // Both were removed with the one-way import of pre-server browser data. The
+    // rules above still pin what may construct browser stores or import Dexie.
+    expect(
+      codeFiles
+        .map(({ path }) => path)
+        .filter((path) => path.startsWith(LEGACY_MODULE) || path.startsWith(IMPORTER_MODULE)),
+    ).toEqual([]);
   });
 });

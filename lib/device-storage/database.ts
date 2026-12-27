@@ -19,9 +19,8 @@
  *   course's first slide and its media bytes), so a reload shows them without
  *   reading the course again (see `lib/utils/course-thumbnail-cache.ts`).
  *
- * This is a database of its own (`maic-device-cache`), separate from the
- * pre-server browser database (`MAIC-Database`), which is read-only and kept
- * only for the one-way importer (see `lib/legacy-browser-storage`). Clearing
+ * This is a database of its own (`maic-device-cache`). An earlier build's
+ * pre-server browser database (`MAIC-Database`) is no longer read. Clearing
  * the local cache deletes this database and nothing else.
  */
 import Dexie, { type EntityTable, type Table } from 'dexie';
@@ -147,13 +146,6 @@ interface DeviceMetaRecord {
   value: unknown;
 }
 
-/**
- * Set once browser-local voice profiles from the pre-server database have been
- * copied here (or there was nothing to copy), so a profile the user deletes
- * afterwards is not brought back from the old copy.
- */
-const VOICE_PROFILES_CARRIED_OVER = 'legacy-voice-profiles-carried-over';
-
 class DeviceDatabase extends Dexie {
   audioFiles!: EntityTable<AudioFileRecord, 'id'>;
   mediaFiles!: EntityTable<MediaFileRecord, 'id'>;
@@ -180,44 +172,6 @@ class DeviceDatabase extends Dexie {
     this.version(2).stores({ imageFiles: null });
     // Version 3 adds the home library's course thumbnails.
     this.version(3).stores({ courseThumbnails: '[ownerKey+stageId], usedAt' });
-    // Runs before the first query of every open (sticky), so no reader sees
-    // the table before the carry-over. Queries inside must go through the VIP
-    // handle Dexie passes in; the regular one waits for this very handler.
-    this.on('ready', (vip) => carryOverLegacyVoiceProfiles(vip as DeviceDatabase), true);
-  }
-}
-
-/** Set by a clear: the profiles it deleted must not be copied back from the old database. */
-let carryOverSuppressed = false;
-
-/**
- * Voice profiles are a provider setting the user created in this browser, and
- * they used to live in the pre-server database. Copy them here once (reading
- * that database, never writing it) so upgrading does not lose them.
- * Best-effort: a failed read leaves the marker unset and retries on the next
- * open, and never blocks the device cache from opening.
- */
-async function carryOverLegacyVoiceProfiles(database: DeviceDatabase): Promise<void> {
-  try {
-    if (await database.meta.get(VOICE_PROFILES_CARRIED_OVER)) return;
-    if (carryOverSuppressed) {
-      await database.meta.put({ key: VOICE_PROFILES_CARRIED_OVER, value: true });
-      return;
-    }
-    const { readLegacyVoiceProfiles } = await import('@/lib/legacy-browser-storage');
-    const legacy = await readLegacyVoiceProfiles();
-    await database.transaction('rw', [database.voiceProfiles, database.meta], async () => {
-      // A profile saved here already wins over its old copy.
-      const present = new Set(
-        (await database.voiceProfiles.bulkGet(legacy.map((profile) => profile.id)))
-          .filter((profile) => profile !== undefined)
-          .map((profile) => profile.id),
-      );
-      await database.voiceProfiles.bulkPut(legacy.filter((profile) => !present.has(profile.id)));
-      await database.meta.put({ key: VOICE_PROFILES_CARRIED_OVER, value: true });
-    });
-  } catch (error) {
-    console.warn('Could not carry over browser-local voice profiles:', error);
   }
 }
 
@@ -226,12 +180,9 @@ export const db = new DeviceDatabase();
 
 /**
  * Delete the whole device-local database. The next access reopens it empty.
- * Server data and the read-only pre-server database are not touched.
+ * Server data is not touched.
  */
 export async function clearDeviceStorage(): Promise<void> {
-  // Clearing includes the voice profiles; their old copies must not come back
-  // when the database reopens.
-  carryOverSuppressed = true;
   // Keep auto-open: a cache read later in this page reopens an empty database
   // instead of failing with DatabaseClosedError.
   await db.delete({ disableAutoOpen: false });

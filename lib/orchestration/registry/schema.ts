@@ -23,15 +23,6 @@ export const MAX_CUSTOM_AGENTS = 100;
  */
 export const MAX_AGENT_JSON_BYTES = 256 * 1024;
 
-/** Most agents one import request carries. */
-export const MAX_IMPORT_BATCH_AGENTS = MAX_CUSTOM_AGENTS * 2;
-
-/**
- * The largest import request body. The importer sends the agents in batches
- * under it (any single schema-valid agent fits many times over).
- */
-export const MAX_IMPORT_BODY_BYTES = 8 * 1024 * 1024;
-
 const voiceDesignSchema = z
   .object({
     identity: z.string().max(500),

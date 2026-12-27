@@ -7,17 +7,10 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AgentsImportResult } from '@/lib/legacy-browser-import/agents-import';
-
-const runAgentsImport = vi.hoisted(() =>
-  vi.fn(async (): Promise<AgentsImportResult> => ({ outcome: 'none', imported: 0, pending: [] })),
-);
-vi.mock('@/lib/legacy-browser-import/agents-import', () => ({ runAgentsImport }));
 vi.mock('@/lib/audio/agent-voice', () => ({ warmUpAgentVoices: vi.fn() }));
 
 import {
   applyGeneratedAgentsToRegistry,
-  importLegacyAgents,
   loadAgentRegistry,
   reloadAgentRegistry,
   resetAgentRegistryLoadForTests,
@@ -82,9 +75,7 @@ beforeEach(() => {
   useAgentRegistry.setState({
     agents: Object.assign(Object.create(null), BUILT_IN_AGENTS),
     customAgentsLoaded: false,
-    legacyAgentsPending: [],
   });
-  runAgentsImport.mockClear();
   fetchMock = vi.fn();
   vi.stubGlobal('fetch', fetchMock);
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -160,27 +151,6 @@ describe('reading the registry', () => {
     answer.resolve(listing(view('tutor')));
     await expect(whenAgentRegistryLoaded(1_000)).resolves.toBe(true);
     expect(customIds()).toEqual(['tutor']);
-  });
-
-  it('imports the browser’s old agents after the read, without holding it up', async () => {
-    const importing = deferred<AgentsImportResult>();
-    runAgentsImport.mockReturnValueOnce(importing.promise);
-    fetchMock
-      .mockResolvedValueOnce(listing(view('tutor')))
-      .mockResolvedValueOnce(listing(view('tutor'), view('old')));
-
-    await expect(whenAgentRegistryLoaded()).resolves.toBe(true);
-    expect(customIds()).toEqual(['tutor']);
-    await vi.waitFor(() => expect(runAgentsImport).toHaveBeenCalledOnce());
-
-    importing.resolve({
-      outcome: 'partial',
-      imported: 1,
-      pending: [{ id: 'too-many', reason: 'limit' }],
-    });
-    await importLegacyAgents();
-    await vi.waitFor(() => expect(customIds()).toEqual(['tutor', 'old']));
-    expect(registry().legacyAgentsPending).toEqual([{ id: 'too-many', reason: 'limit' }]);
   });
 
   it('keeps the voice ID when the original provider is unavailable', async () => {
@@ -272,35 +242,6 @@ describe('changing custom agents', () => {
     await deleting;
     expect(registry().getAgent('tutor')).toBeUndefined();
     expect(fetchMock.mock.calls.map(([, init]) => init?.method ?? 'GET')).toEqual(['GET', 'POST']);
-  });
-
-  it('an import that began before a delete cannot bring the agent back', async () => {
-    useAgentRegistry.setState((state) => ({
-      agents: Object.assign(Object.create(null), state.agents, { tutor: custom('tutor') }),
-    }));
-    let deleted = false;
-    fetchMock.mockImplementation(async (_url: string, init?: RequestInit) => {
-      if (init?.method === 'POST') {
-        deleted = true;
-        return receipt();
-      }
-      return listing(...(deleted ? [view('old')] : [view('tutor'), view('old')]));
-    });
-    const importing = deferred<AgentsImportResult>();
-    runAgentsImport.mockReturnValueOnce(importing.promise);
-
-    const imported = importLegacyAgents();
-    await vi.waitFor(() => expect(runAgentsImport).toHaveBeenCalledOnce());
-    const deleting = registry().deleteAgent('tutor');
-    await Promise.resolve();
-    // The delete waits for the import.
-    expect(fetchMock).not.toHaveBeenCalled();
-
-    importing.resolve({ outcome: 'imported', imported: 1, pending: [] });
-    await deleting;
-    await imported;
-    expect(fetchMock.mock.calls.map(([, init]) => init?.method ?? 'GET')).toEqual(['POST', 'GET']);
-    expect(customIds()).toEqual(['old']);
   });
 
   it('refuses to change built-in agents and invalid custom ones, without a request', async () => {

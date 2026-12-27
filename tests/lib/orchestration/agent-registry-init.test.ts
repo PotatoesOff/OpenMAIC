@@ -17,9 +17,6 @@ vi.mock('@/lib/owner-notifications-client', () => ({
     return watch;
   },
 }));
-vi.mock('@/lib/legacy-browser-import/agents-import', () => ({
-  runAgentsImport: async () => ({ outcome: 'none', imported: 0, pending: [] }),
-}));
 
 import { AgentRegistryInit } from '@/components/agent-registry-init';
 import {

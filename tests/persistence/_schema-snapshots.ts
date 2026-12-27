@@ -889,20 +889,6 @@ CREATE INDEX IF NOT EXISTS owner_merges_to_idx ON owner_merges (to_owner_id);
 `,
   ],
   [
-    'legacy-import-bindings',
-    `
-CREATE TABLE IF NOT EXISTS legacy_import_bindings (
-  browser_id TEXT PRIMARY KEY,
-  owner_id TEXT NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE INDEX IF NOT EXISTS legacy_import_bindings_owner_idx
-  ON legacy_import_bindings (owner_id);
-`,
-  ],
-  [
     'owner-material',
     `
 CREATE TABLE IF NOT EXISTS owner_material (
@@ -1542,20 +1528,6 @@ CREATE TABLE IF NOT EXISTS owner_merges (
 );
 
 CREATE INDEX IF NOT EXISTS owner_merges_to_idx ON owner_merges (to_owner_id);
-`,
-  ],
-  [
-    'legacy-import-bindings',
-    `
-CREATE TABLE IF NOT EXISTS legacy_import_bindings (
-  browser_id TEXT PRIMARY KEY,
-  owner_id TEXT NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE INDEX IF NOT EXISTS legacy_import_bindings_owner_idx
-  ON legacy_import_bindings (owner_id);
 `,
   ],
   [

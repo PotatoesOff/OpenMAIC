@@ -2,7 +2,6 @@
 
 import { Fragment, createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { AccessCodeModal } from '@/components/access-code-modal';
-import { importLegacyModelSettings } from '@/components/model-settings-init';
 import { modelSettingsClient } from '@/lib/model-settings/client';
 import { reloadAgentRegistry } from '@/lib/orchestration/registry/store';
 
@@ -69,20 +68,10 @@ export function AccessCodeGuard({ children }: { children: ReactNode }) {
             // deployment is before any access cookie exists: the middleware
             // answers 401 and nothing is known about the workspace's models
             // until a reload. Read them again now that the request will be
-            // authorized, and retry the one-time import of browser settings.
+            // authorized.
             void modelSettingsClient.load();
-            void importLegacyModelSettings();
-            // The same for the custom agents (and their one-time import).
+            // The same for the custom agents.
             void reloadAgentRegistry();
-            // And for the courses this browser stored before 1.2.0: the
-            // import's first run was refused before the gate passed.
-            void import('@/lib/legacy-browser-import')
-              .then(({ resumeLegacyBrowserImportAfterAccess }) =>
-                resumeLegacyBrowserImportAfterAccess(),
-              )
-              .catch((error: unknown) =>
-                console.warn('[legacy-browser-import] Could not load:', error),
-              );
           }}
         />
       )}
