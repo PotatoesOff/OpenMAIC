@@ -209,7 +209,7 @@ export function CanvasArea({
   return (
     <div
       data-mobile-canvas={mobile || undefined}
-      className="w-full h-full flex flex-col bg-gray-50 dark:bg-gray-900 group/canvas"
+      className="w-full h-full flex flex-col bg-background group/canvas"
     >
       {mobile && onQuiz && !whiteboardOpen && (
         <div
@@ -231,10 +231,7 @@ export function CanvasArea({
       {/* Slide area — takes remaining space */}
       <div
         className={cn(
-          'flex-1 min-h-0 relative overflow-hidden flex items-center justify-center p-2 transition-colors duration-500',
-          currentScene?.type === 'interactive'
-            ? 'bg-blue-50/30 dark:bg-blue-900/10'
-            : 'bg-gray-50/30 dark:bg-gray-900/30',
+          'flex-1 min-h-0 relative overflow-hidden flex items-center justify-center p-2 sm:p-6 bg-background',
         )}
       >
         <StageViewport
@@ -247,12 +244,9 @@ export function CanvasArea({
           className={cn(
             // Only its colours ease, between scene types. Its size must not: a box
             // measured on mount would otherwise visibly shrink to 16:9 every time.
-            'bg-white dark:bg-gray-800 shadow-2xl rounded-lg overflow-hidden relative transition-[background-color,box-shadow] duration-700',
-            mobile && 'rounded-none shadow-none',
+            'bg-card rounded-xl border border-n-line overflow-hidden relative',
+            mobile && 'rounded-none border-0',
             showControls && !isLiveSession && currentScene?.type === 'slide' && 'cursor-pointer',
-            currentScene?.type === 'interactive'
-              ? 'shadow-blue-200/50 dark:shadow-blue-900/50 ring-1 ring-blue-900/5 dark:ring-blue-500/10'
-              : 'shadow-gray-200/50 dark:shadow-gray-800/50 ring-1 ring-gray-950/5 dark:ring-white/5',
           )}
           onClick={handleSlideClick}
         >
@@ -335,7 +329,7 @@ export function CanvasArea({
                     {/* Spinner */}
                     <div className="relative w-12 h-12">
                       <div className="absolute inset-0 rounded-full border-2 border-gray-100 dark:border-gray-700" />
-                      <div className="absolute inset-0 rounded-full border-2 border-transparent border-t-purple-500 dark:border-t-purple-400 animate-spin" />
+                      <div className="absolute inset-0 rounded-full border-2 border-transparent border-t-n-blue animate-spin" />
                     </div>
                     {/* Text */}
                     <motion.span
@@ -351,16 +345,6 @@ export function CanvasArea({
               </motion.div>
             )}
           </AnimatePresence>
-
-          {/* Scene Number Badge */}
-          {currentScene && (
-            <div
-              data-canvas-page-number
-              className="absolute top-4 right-4 text-gray-200 dark:text-gray-700 font-black text-4xl opacity-50 pointer-events-none select-none mix-blend-multiply dark:mix-blend-screen"
-            >
-              {(currentSceneIndex + 1).toString().padStart(2, '0')}
-            </div>
-          )}
 
           {/* Play hint — breathing button when idle or paused (slides only) */}
           <AnimatePresence>
@@ -381,22 +365,13 @@ export function CanvasArea({
                   }}
                 >
                   <motion.div
-                    initial={{ scale: 0.85 }}
-                    animate={{ scale: [1, 1.06] }}
-                    exit={{ scale: 1.15, opacity: 0 }}
-                    transition={{
-                      default: { duration: 0.3, ease: [0.4, 0, 0.2, 1] },
-                      scale: {
-                        repeat: Infinity,
-                        repeatType: 'mirror',
-                        duration: 1,
-                        ease: 'easeInOut',
-                      },
-                    }}
-                    className="w-20 h-20 rounded-full bg-white/95 dark:bg-gray-800/95 flex items-center justify-center shadow-[0_4px_30px_rgba(147,51,234,0.15),inset_0_0_0_1px_rgba(233,213,255,0.5)] dark:shadow-[0_4px_30px_rgba(147,51,234,0.3),inset_0_0_0_1px_rgba(126,34,206,0.3)]"
-                    style={{ willChange: 'transform' }}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.2 }}
+                    className="size-12 rounded-lg bg-primary text-primary-foreground flex items-center justify-center"
                   >
-                    <Play className="w-7 h-7 text-purple-600 dark:text-purple-400 fill-purple-600/90 dark:fill-purple-400/90 ml-0.5" />
+                    <Play className="size-5 fill-current ml-0.5" />
                   </motion.div>
                 </motion.div>
               </motion.div>
