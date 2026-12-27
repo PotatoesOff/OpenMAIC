@@ -52,6 +52,10 @@ export function makeScale({ xRange, yRange, width, height, pad = 32 }) {
  * not finite, leaves the window far, or jumps (a step larger than `jump` of
  * the window's height), so holes, jumps and blow-ups draw as breaks rather
  * than vertical strokes.
+ *
+ * @param {(x: number) => number} f
+ * @param {{ x0: number, x1: number, y0: number, y1: number }} scale
+ * @param {{ samples?: number, jump?: number, breakAt?: number[] }} [options]
  */
 export function sampleCurve(
   f,

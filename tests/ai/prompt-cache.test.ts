@@ -30,7 +30,7 @@ describe('withPromptCache', () => {
     expect(withPromptCache(openai, 'openai', 'gpt-5.5')).toBe(openai);
     const short = { system: 'short' };
     expect(withPromptCache(short, 'anthropic', 'claude-sonnet-5')).toBe(short);
-    const messages = { messages: [] };
+    const messages: { system?: unknown; messages: never[] } = { messages: [] };
     expect(withPromptCache(messages, 'anthropic', 'claude-sonnet-5')).toBe(messages);
   });
 });
