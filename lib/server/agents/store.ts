@@ -12,18 +12,13 @@
 import type { Queryable } from '@openmaic/storage/document/pg';
 import { encodeJson } from '@openmaic/storage/pg-json';
 import { applySchemaMigrations, type SchemaMigrationSet } from '@openmaic/storage/pg-migrations';
-import {
-  nodePostgresTransaction,
-  type ConnectableQueryable,
-} from '@openmaic/storage/server/reference';
 
-import { ensureOwnerMergeSchema, fenceOwnerWrite } from '@/lib/persistence/owner-merges';
+import { ensureOwnerMergeSchema } from '@/lib/persistence/owner-merges';
 import {
   bumpResourceRevision,
   ensureResourceRevisionSchema,
   readResourceRevisions,
 } from '@/lib/persistence/resource-revisions';
-import { notifyDurableAgentEvent } from '@/lib/server/agent-runtime/event-notify-bus';
 import {
   MAX_CUSTOM_AGENTS,
   type CustomAgent,
@@ -207,44 +202,6 @@ export async function deleteOwnerAgent(
   );
   if (deleted.rows.length === 0) throw new OwnerAgentNotFoundError(agentId);
   return bumpAgent(tx, ownerId, agentId);
-}
-
-export interface OwnerAgentImport {
-  imported: string[];
-  skipped: { id: string; reason: string }[];
-}
-
-/**
- * Add agents a browser kept, in one transaction. An id the owner already
- * uses keeps the owner's agent, so importing the same agents again changes
- * nothing; agents past the limit are skipped.
- */
-export async function importOwnerAgents(
-  queryable: ConnectableQueryable,
-  ownerId: string,
-  agents: readonly CustomAgent[],
-): Promise<OwnerAgentImport> {
-  return nodePostgresTransaction(queryable)(async (tx) => {
-    await fenceOwnerWrite(tx, ownerId);
-    await lockOwnerAgents(tx, ownerId);
-    const result: OwnerAgentImport = { imported: [], skipped: [] };
-    let count = await countOwnerAgents(tx, ownerId);
-    for (const agent of agents) {
-      if (count >= MAX_CUSTOM_AGENTS) {
-        result.skipped.push({ id: agent.id, reason: 'limit' });
-        continue;
-      }
-      if (await insertOwnerAgent(tx, ownerId, agent)) {
-        await bumpAgent(tx, ownerId, agent.id);
-        result.imported.push(agent.id);
-        count += 1;
-      } else {
-        result.skipped.push({ id: agent.id, reason: 'exists' });
-      }
-    }
-    await notifyDurableAgentEvent(tx, { kind: 'owner-resources', ownerId });
-    return result;
-  });
 }
 
 /**

@@ -4,7 +4,7 @@
  */
 import type { Scene } from '@/lib/types/stage';
 import { createAssetFetcher, inlineHtmlAssets, type FetchAsset } from '@/lib/export/inline-assets';
-import { sha256BytesHex } from '@/lib/legacy-browser-import/digest';
+import { sha256BytesHex } from '@/lib/utils/sha256';
 import { injectIntoDocumentHead } from '@/lib/utils/html-document';
 import { patchHtmlForIframe } from '@/lib/utils/iframe';
 import type { InteractiveHtmlMeta, InteractiveHtmlSource } from '@/lib/video-export/deps';

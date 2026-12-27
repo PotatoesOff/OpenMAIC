@@ -5,9 +5,7 @@
  * read-only), the owner's custom agents (read from and written to the server,
  * `./client.ts`), and the generated agents of the course on screen (mirrored
  * from its stage document by `applyGeneratedAgentsToRegistry`, never stored
- * here). Nothing is kept in browser storage: the custom agents an earlier build
- * kept in localStorage are imported to the server in the background after the
- * first read (`lib/legacy-browser-import/agents-import.ts`).
+ * here). Nothing is kept in browser storage.
  *
  * Every request to the server (each change, each read of the list) runs in
  * one queue, in the order it was made, and the registry applies only what the
@@ -38,7 +36,6 @@ import {
   customAgentSchema,
   type CustomAgent,
 } from './schema';
-import type { PendingLegacyAgent } from '@/lib/legacy-browser-import/agents-import';
 import type { GeneratedAgentConfig } from '@/lib/types/stage';
 import { USER_AVATAR } from '@/lib/types/roundtable';
 import type { Participant, ParticipantRole } from '@/lib/types/roundtable';
@@ -50,12 +47,6 @@ interface AgentRegistryState {
   agents: Record<string, AgentConfig>; // Map of agentId -> config (null prototype)
   /** Whether the owner's custom agents have been read from the server on this page. */
   customAgentsLoaded: boolean;
-  /**
-   * Custom agents an earlier build kept in this browser that are not on the
-   * server yet (the owner's limit, a record the server refuses). They stay in
-   * the browser and the import tries them again on a later load.
-   */
-  legacyAgentsPending: readonly PendingLegacyAgent[];
 
   // Actions. A generated agent changes in memory only, at once. A custom agent
   // changes once the server saved it; the promise settles with that save (and
@@ -120,7 +111,6 @@ export const useAgentRegistry = create<AgentRegistryState>()((set, get) => {
     // Built-in agents are always there, on the server too.
     agents: agentMap(Object.values(BUILT_IN_AGENTS)),
     customAgentsLoaded: false,
-    legacyAgentsPending: [],
 
     addAgent: async (agent) => {
       if (agent.isGenerated) {
@@ -190,40 +180,12 @@ export function loadAgentRegistry(): Promise<void> {
   });
 }
 
-let legacyImport: Promise<void> | undefined;
-
-/**
- * Import the custom agents an earlier build kept in this browser (once they
- * are all on the server, never again), and read the list again when that
- * added any. Both run in the request queue, one after the other, so a change
- * made while the import runs is applied after it and before the new read.
- * Never rejects. Loaded on demand: it is temporary.
- */
-export function importLegacyAgents(): Promise<void> {
-  legacyImport ??= (async () => {
-    try {
-      const { runAgentsImport } = await import('@/lib/legacy-browser-import/agents-import');
-      const result = await enqueue(() => runAgentsImport());
-      useAgentRegistry.setState({ legacyAgentsPending: result.pending });
-      if (result.imported > 0) await loadAgentRegistry();
-    } catch (error) {
-      console.warn('[legacy-browser-import] Agents import failed:', error);
-    } finally {
-      legacyImport = undefined;
-    }
-  })();
-  return legacyImport;
-}
-
 let firstLoad: Promise<boolean> | undefined;
 
-/** Read the list; on success, start the legacy import in the background. */
+/** Read the list. */
 function startLoad(): Promise<boolean> {
   const load: Promise<boolean> = loadAgentRegistry().then(
-    () => {
-      void importLegacyAgents();
-      return true;
-    },
+    () => true,
     (error: unknown) => {
       console.warn('[agent-registry] Could not read the custom agents:', error);
       // Not remembered: the next caller reads again.
@@ -259,17 +221,16 @@ export function whenAgentRegistryLoaded(timeoutMs = AGENT_REGISTRY_WAIT_MS): Pro
 }
 
 /**
- * Read the custom agents again now (and retry the legacy import): after the
- * access code was accepted, when the first read was refused.
+ * Read the custom agents again now: after the access code was accepted, when
+ * the first read was refused.
  */
 export function reloadAgentRegistry(): Promise<boolean> {
   return startLoad();
 }
 
-/** Test hook: forget the page's loads and imports. */
+/** Test hook: forget the page's loads. */
 export function resetAgentRegistryLoadForTests(): void {
   firstLoad = undefined;
-  legacyImport = undefined;
   serverQueue = Promise.resolve();
 }
 

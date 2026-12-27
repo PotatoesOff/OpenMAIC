@@ -435,7 +435,7 @@ for every kind of deployment.
 OpenMAIC keeps courses on the server. Course documents, folders, chat history, learner sessions and generated media live in PostgreSQL (media optionally in S3), served by the app itself at `/api/persistence`. The browser keeps only what belongs to the device, such as settings, playback position and caches; **Settings → Clear Local Cache** never touches the server.
 
 - **`DATABASE_URL`** names the database. Compose sets it for you. Without it, `pnpm dev`, `pnpm start` and `openmaic serve` use the [bundled database](#your-data); a deployment, such as the Docker image or a server with an `ACCESS_CODE`, prints the fix and exits with code `1`.
-- **Courses an older build kept in the browser** are imported once per browser, automatically, the first time it opens the upgraded app. The browser copy is left untouched.
+- **Courses an older build kept only in the browser** (before 1.2.0) are not imported: this fork removed the one-time browser importer. Open them with an upstream release first if you need them.
 - **Invalid settings stop the server** at startup with a one-line `[boot]` reason instead of a server that answers every request with `500`.
 
 **Who owns a course.** Every request resolves to an owner, and each owner has its own library. Pick one identity mode:

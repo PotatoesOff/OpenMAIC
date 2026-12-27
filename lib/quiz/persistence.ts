@@ -11,8 +11,7 @@ import type { QuestionResult } from '@/lib/quiz/grading';
  *   quizResults:<sceneId>
  *   quizAttemptId:<sceneId>
  *
- * The one-time import (`lib/legacy-browser-import/`) reads all four. The
- * version before this one used the first and the last as its journal, which
+ * The version before this one used the first and the last as its journal, which
  * {@link readJournal} still takes over.
  */
 

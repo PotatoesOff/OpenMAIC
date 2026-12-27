@@ -5,7 +5,6 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { handlePersistenceRequest } from '@/app/api/persistence/[...path]/route';
-import { bindLegacyImport, LEGACY_IMPORT_HEADER } from '@/lib/persistence/legacy-import-bindings';
 import {
   NATIVE_CHAT_KIND,
   NATIVE_CHAT_PREFIX,
@@ -122,28 +121,21 @@ describe.skipIf(!contractUrl)('Native chat log on PostgreSQL', () => {
   const read = (options: Partial<Parameters<typeof readNativeChatPage>[1]> = {}) =>
     readNativeChatPage(pool, { ...cursor(), ...options });
 
-  it('refuses reserved creates uniformly, including a bound browser import', async () => {
-    const browserId = 'a'.repeat(32);
-    await bindLegacyImport(pool, browserId, learnerKey);
+  it('refuses reserved creates uniformly', async () => {
     for (const init of [
       session(sessionId),
       session(nativeId()),
       session(NATIVE_CHAT_PREFIX + 'legacy'),
       session('ordinary', NATIVE_CHAT_KIND),
     ]) {
-      for (const headers of [undefined, { [LEGACY_IMPORT_HEADER]: browserId }]) {
-        const response = await call(sessions, 'POST', init, headers);
-        expect(response.status).toBe(409);
-        expect(await response.json()).toMatchObject({ error: { code: 'SESSION_ALREADY_EXISTS' } });
-      }
+      const response = await call(sessions, 'POST', init);
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ error: { code: 'SESSION_ALREADY_EXISTS' } });
     }
     expect(await store.listSessions(stageId, learnerKey)).toMatchObject([{ id: sessionId }]);
   });
 
-  it('leaves quiz attempts to the Runtime, except for a bound browser import', async () => {
-    const browserId = 'b'.repeat(32);
-    await bindLegacyImport(pool, browserId, learnerKey);
-    const importing = { [LEGACY_IMPORT_HEADER]: browserId };
+  it('leaves quiz attempts to the Runtime', async () => {
     const id = `quiz-attempt:${randomUUID()}`;
     const init = session(id, 'quizAttempt');
     const graded = {
@@ -155,7 +147,7 @@ describe.skipIf(!contractUrl)('Native chat log on PostgreSQL', () => {
     expect((await call(sessions, 'POST', init)).status).toBe(409);
     expect(await store.getSession(id)).toBeUndefined();
 
-    expect((await call(sessions, 'POST', init, importing)).status).toBe(201);
+    await store.createSession(init);
     // A page of an earlier version goes on with an attempt that is there.
     for (const response of [
       await call(`${pathFor(id)}/records`, 'POST', graded),
@@ -166,10 +158,6 @@ describe.skipIf(!contractUrl)('Native chat log on PostgreSQL', () => {
     }
     expect(await (await call(`${partition()}/sessions`)).json()).toEqual([]);
     expect(await store.listRecords(id)).toEqual([]);
-
-    const imported = await call(`${pathFor(id)}/records`, 'POST', graded, importing);
-    expect(imported.status).toBe(201);
-    expect(await store.listRecords(id)).toHaveLength(1);
   });
 
   it('hides either reserved name on every generic session path and keeps V1 usable', async () => {

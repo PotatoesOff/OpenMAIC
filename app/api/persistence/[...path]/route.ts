@@ -20,7 +20,6 @@ import {
   type DocumentAccess,
 } from '@/lib/persistence/document-access';
 import { hostAllowsCourseRead } from '@/lib/server/persistence-hooks/course-read';
-import { LEGACY_IMPORT_HEADER } from '@/lib/persistence/legacy-import-bindings';
 import { runtimeForPersistenceHttp } from '@/lib/persistence/native-chat-log';
 import { createOwnerBoundDocumentStore } from '@/lib/persistence/owner-bound-document-store';
 import { assetPrincipalForOwner, createOwnerAssetStore } from '@/lib/persistence/owner-assets';
@@ -275,10 +274,7 @@ async function createPersistenceHandler(
     configuredAssetByteEgress(process.env.ASSET_BYTE_EGRESS),
   );
   const guardedRuntimeStore = mergeThroughClaim(
-    // The header is only there once `withRequestOwner` has checked its binding.
-    runtimeForPersistenceHttp(runtimeStore, pool, {
-      importing: request.headers.has(LEGACY_IMPORT_HEADER),
-    }),
+    runtimeForPersistenceHttp(runtimeStore, pool),
     principal,
   );
   return createStorageHttpHandler(guardedRuntimeStore, documentStore, {

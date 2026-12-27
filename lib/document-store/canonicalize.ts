@@ -1,4 +1,4 @@
-import type { StageOutlinesRecord, StageRecord } from '@/lib/legacy-browser-storage/schema';
+import type { StageOutlinesRecord, StageRecord } from '@/lib/types/legacy-records';
 import type { AppScene } from '@/lib/types/stage';
 
 import type { AppDocumentOutline, AppStage } from './persistence-types';

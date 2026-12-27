@@ -1,4 +1,4 @@
-import { sha256Hex } from '@/lib/legacy-browser-import/digest';
+import { sha256Hex } from '@/lib/utils/sha256';
 
 let ownerKeyPromise: Promise<string> | undefined;
 let resolvedOwnerKey: string | undefined;
