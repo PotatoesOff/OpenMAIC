@@ -55,11 +55,11 @@ export function Header({
     <button
       data-testid="classroom-exit"
       onClick={() => exitClassroom(router, searchParams, exitHref)}
-      className="shrink-0 p-2 rounded-lg text-gray-400 dark:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-700 dark:hover:text-gray-300 transition-colors"
+      className="shrink-0 p-1.5 rounded-md text-n-ink-2 hover:bg-n-hover hover:text-n-ink transition-colors"
       title={exitLabel}
       aria-label={exitLabel}
     >
-      <ArrowLeft className="w-5 h-5" />
+      <ArrowLeft className="size-[18px]" strokeWidth={1.75} />
     </button>
   );
 
@@ -91,7 +91,7 @@ export function Header({
 
   return (
     <>
-      <header className="h-20 px-8 flex items-center justify-between z-10 bg-transparent gap-4">
+      <header className="h-11 pl-3 pr-3 flex items-center justify-between z-10 bg-background border-b border-n-line gap-3">
         <div className="flex items-center gap-3 min-w-0 flex-1">
           {exitButton}
           {/* Title block — hidden when `mode === 'edit'`. Header lives
@@ -104,12 +104,9 @@ export function Header({
               briefly stack on top of the incoming EditChromeRoot's
               CommandBar title during the cross-fade. */}
           {mode !== 'edit' && (
-            <div className="flex flex-col min-w-0">
-              <span className="text-[10px] uppercase tracking-widest font-bold text-gray-400 dark:text-gray-500 mb-0.5">
-                {t('stage.currentScene')}
-              </span>
+            <div className="flex items-center gap-2 min-w-0">
               <h1
-                className="text-xl font-bold text-gray-800 dark:text-gray-200 tracking-tight truncate"
+                className="text-sm font-medium text-n-ink truncate"
                 suppressHydrationWarning
               >
                 {currentSceneTitle || t('common.loading')}

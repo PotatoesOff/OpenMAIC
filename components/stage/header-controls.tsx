@@ -344,10 +344,10 @@ export function HeaderControls({
           disabled={!canOpenExportMenu || exporting}
           title={exporting ? t('export.exporting') : exportLabel}
           className={cn(
-            'shrink-0 p-2 rounded-full transition-all',
+            'shrink-0 p-1.5 rounded-md transition-colors',
             canOpenExportMenu && !exporting
-              ? 'text-gray-400 dark:text-gray-500 hover:bg-white dark:hover:bg-gray-700 hover:text-gray-800 dark:hover:text-gray-200 hover:shadow-sm'
-              : 'text-gray-300 dark:text-gray-600 cursor-not-allowed opacity-50',
+              ? 'text-n-ink-2 hover:bg-n-hover hover:text-n-ink'
+              : 'text-n-ink-3 cursor-not-allowed opacity-50',
           )}
           aria-label={exportLabel}
         >
@@ -586,10 +586,7 @@ export function HeaderControls({
       {showGlobalControls ? (
         <div
           className={cn(
-            'shrink-0 flex items-center gap-1 backdrop-blur-md shadow-sm rounded-full',
-            compact
-              ? 'bg-zinc-100/70 dark:bg-zinc-800/70 border border-zinc-200/60 dark:border-zinc-700/60 px-1.5 py-1'
-              : 'bg-white/60 dark:bg-gray-800/60 border border-gray-100/50 dark:border-gray-700/50 px-2 py-1.5',
+            'shrink-0 flex items-center gap-0.5',
           )}
         >
           {/* Language — Radix DropdownMenu so its menu portals to body
@@ -601,7 +598,7 @@ export function HeaderControls({
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <button
-                className="p-2 rounded-full text-gray-400 dark:text-gray-500 hover:bg-white dark:hover:bg-gray-700 hover:text-gray-800 dark:hover:text-gray-200 hover:shadow-sm transition-all group"
+                className="p-1.5 rounded-md text-n-ink-2 hover:bg-n-hover hover:text-n-ink transition-colors"
                 aria-label={t('settings.theme')}
               >
                 {theme === 'light' && <Sun className="w-4 h-4" />}
@@ -615,7 +612,7 @@ export function HeaderControls({
                 className={cn(
                   'cursor-pointer gap-2',
                   theme === 'light' &&
-                    'bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400',
+                    'bg-n-hover text-n-ink font-medium',
                 )}
               >
                 <Sun className="w-4 h-4" />
@@ -626,7 +623,7 @@ export function HeaderControls({
                 className={cn(
                   'cursor-pointer gap-2',
                   theme === 'dark' &&
-                    'bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400',
+                    'bg-n-hover text-n-ink font-medium',
                 )}
               >
                 <Moon className="w-4 h-4" />
@@ -637,7 +634,7 @@ export function HeaderControls({
                 className={cn(
                   'cursor-pointer gap-2',
                   theme === 'system' &&
-                    'bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400',
+                    'bg-n-hover text-n-ink font-medium',
                 )}
               >
                 <Monitor className="w-4 h-4" />
@@ -650,10 +647,10 @@ export function HeaderControls({
           {!settingsHidden ? (
             <button
               onClick={() => setSettingsOpen(true)}
-              className="p-2 rounded-full text-gray-400 dark:text-gray-500 hover:bg-white dark:hover:bg-gray-700 hover:text-gray-800 dark:hover:text-gray-200 hover:shadow-sm transition-all group"
+              className="p-1.5 rounded-md text-n-ink-2 hover:bg-n-hover hover:text-n-ink transition-colors"
               aria-label={t('settings.title')}
             >
-              <Settings className="w-4 h-4 group-hover:rotate-90 transition-transform duration-500" />
+              <Settings className="w-4 h-4" />
             </button>
           ) : null}
         </div>
