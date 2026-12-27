@@ -83,6 +83,10 @@ export interface LoadedSkill {
   filePath: string;
   constraints: OutlineConstraints | null;
   source: 'builtin' | 'user';
+  /** Agent Skills `license` of a shipped skill, e.g. a bundled LICENSE.txt. */
+  license?: string;
+  /** Agent Skills `compatibility`: what the skill needs, such as a sandbox. */
+  compatibility?: string;
   /** Exact virtual SKILL.md text for database-backed skills. */
   virtualFileContent?: string;
 }
@@ -260,6 +264,8 @@ async function loadBuiltinSkills(directory: string): Promise<LoadedSkill[]> {
       filePath: skill.filePath,
       constraints,
       source: 'builtin' as const,
+      ...(skill.license ? { license: skill.license } : {}),
+      ...(skill.compatibility ? { compatibility: skill.compatibility } : {}),
     };
   });
 }

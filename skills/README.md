@@ -84,6 +84,8 @@ This index summarizes the skills currently shipped in the repository. Because sk
 | Skill | Display title | Purpose | Extras |
 | --- | --- | --- | --- |
 | [`slide-craft`](agent-runtime/slide-craft/SKILL.md) | 页面设计 | Visual design rules for slides: canvas geometry, text height table, type scale, contrast pairs, spacing, and element choice. | — |
+| [`frontend-design`](agent-runtime/frontend-design/SKILL.md) | 前端设计 | Distinctive, non-templated visual design for interactive pages and slide styling. Adapted from Anthropic's skills (Apache 2.0). | `LICENSE.txt` |
+| [`theme-factory`](agent-runtime/theme-factory/SKILL.md) | 主题工厂 | Ten preset colour and font themes, or a new one, applied to slides and interactive pages. Adapted from Anthropic's skills (Apache 2.0). | `themes/`, `LICENSE.txt` |
 | [`slide-dsl`](agent-runtime/slide-dsl/SKILL.md) | 页面数据结构 | Field-level reference for the slide canvas DSL, JSON Pointer patching, schema validation, specialized elements, and PPTX parity. | `references/` |
 | [`stage-dsl`](agent-runtime/stage-dsl/SKILL.md) | 课堂文档结构 | Structural map for `read_stage`, `patch_stage`, and `grep_stage`, routing to references for quizzes, widgets, actions, and PBL. | `references/` |
 

@@ -68,6 +68,14 @@ export interface Skill {
   content: string;
   /** Absolute path to the skill file. Used for model-visible location and resolving relative references. */
   filePath: string;
+  /** The skill's directory (parent of SKILL.md), which relative references resolve against. */
+  baseDir?: string;
+  /** Agent Skills `license`: a license name or a bundled license file. */
+  license?: string;
+  /** Agent Skills `compatibility`: what the skill needs from its environment. */
+  compatibility?: string;
+  /** Agent Skills `metadata`: free-form key-value data. */
+  metadata?: Record<string, unknown>;
   /** Exclude this skill from model-visible skill lists while still allowing explicit application invocation. */
   disableModelInvocation?: boolean;
 }

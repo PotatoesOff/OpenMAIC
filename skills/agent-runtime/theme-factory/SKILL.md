@@ -1,0 +1,76 @@
+---
+name: theme-factory
+description: Toolkit for styling artifacts with a theme. These artifacts can be slides, docs, reportings, HTML landing pages, etc. There are 10 pre-set themes with colors/fonts that you can apply to any artifact that has been creating, or can generate a new theme on-the-fly.
+title: "主题工厂"
+license: Complete terms in LICENSE.txt
+---
+
+> Adapted for OpenMAIC from Anthropic's `theme-factory` skill (github.com/anthropics/skills, commit 719bc4d), Apache License 2.0, see LICENSE.txt. OpenMAIC changes: a `title` in the frontmatter, the first usage step (the theme showcase PDF is not shipped), and the section "In OpenMAIC" at the end, with a font mapping.
+
+# Theme Factory Skill
+
+This skill provides a curated collection of professional font and color themes themes, each with carefully selected color palettes and font pairings. Once a theme is chosen, it can be applied to any artifact.
+
+## Purpose
+
+To apply consistent, professional styling to presentation slide decks, use this skill. Each theme includes:
+- A cohesive color palette with hex codes
+- Complementary font pairings for headers and body text
+- A distinct visual identity suitable for different contexts and audiences
+
+## Usage Instructions
+
+To apply styling to a slide deck or other artifact:
+
+1. **Show the themes**: List the themes below by name with a few words each on their palette and mood, and suggest the one or two that suit the course.
+2. **Ask for their choice**: Ask which theme to apply to the deck, with `ask_user`
+3. **Wait for selection**: Get explicit confirmation about the chosen theme
+4. **Apply the theme**: Once a theme has been chosen, apply the selected theme's colors and fonts to the deck/artifact
+
+## Themes Available
+
+The following 10 themes are available, described in the `themes/` directory:
+
+1. **Ocean Depths** - Professional and calming maritime theme
+2. **Sunset Boulevard** - Warm and vibrant sunset colors
+3. **Forest Canopy** - Natural and grounded earth tones
+4. **Modern Minimalist** - Clean and contemporary grayscale
+5. **Golden Hour** - Rich and warm autumnal palette
+6. **Arctic Frost** - Cool and crisp winter-inspired theme
+7. **Desert Rose** - Soft and sophisticated dusty tones
+8. **Tech Innovation** - Bold and modern tech aesthetic
+9. **Botanical Garden** - Fresh and organic garden colors
+10. **Midnight Galaxy** - Dramatic and cosmic deep tones
+
+## Theme Details
+
+Each theme is defined in the `themes/` directory with complete specifications including:
+- Cohesive color palette with hex codes
+- Complementary font pairings for headers and body text
+- Distinct visual identity suitable for different contexts and audiences
+
+## Application Process
+
+After a preferred theme is selected:
+1. Read the corresponding theme file from the `themes/` directory
+2. Apply the specified colors and fonts consistently throughout the deck
+3. Ensure proper contrast and readability
+4. Maintain the theme's visual identity across all slides
+
+## Create your Own Theme
+To handle cases where none of the existing themes work for an artifact, create a custom theme. Based on provided inputs, generate a new theme similar to the ones above. Give the theme a similar name describing what the font/color combinations represent. Use any basic description provided to choose appropriate colors/fonts. After generating the theme, show it for review and verification. Following that, apply the theme as described above.
+
+## In OpenMAIC
+
+- **Slides.** Apply a theme with `read_stage` and `patch_stage`, following `slide-dsl` for the fields and `slide-craft` for contrast and spacing:
+  - the page background is `/content/canvas/background`, not `theme.backgroundColor`;
+  - `theme.fontColor` and `theme.fontName` are the only theme fields the renderer paints; `theme.themeColors` holds the palette as editor defaults;
+  - text that already sets an inline `color` or `font-family` keeps it, so recolour those elements too.
+- **Interactive pages.** Put the palette in CSS custom properties at the top of the page's `<style>`, and use system font stacks: the page's iframe has no web fonts.
+- **Fonts.** The theme files name fonts this app does not have. Map them to the slide editor's fonts:
+  - DejaVu Sans → Inter
+  - DejaVu Serif → Source Serif 4
+  - FreeSans → Roboto
+  - FreeSerif → Merriweather
+  - Chinese text: Noto Sans SC for a sans theme, Noto Serif SC for a serif theme.
+- **Contrast first.** Several themes put light text on a dark background. Check every text and background pair against `slide-craft`'s contrast rules, and change the shade, not the theme, when a pair fails.
