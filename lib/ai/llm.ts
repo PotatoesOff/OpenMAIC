@@ -309,6 +309,34 @@ function buildUsageMeta(params: GenerateTextParams | StreamTextParams, source: s
   return { source, providerId, modelId, modelString: `${providerId}:${modelId}` };
 }
 
+/**
+ * Record the usage of a call made outside callLLM/streamLLM (the agent loop's
+ * pi-ai requests), against the provider and model of `model`. Never throws.
+ */
+export function recordModelCallUsage(
+  model: unknown,
+  usage: {
+    inputTokens: number;
+    outputTokens: number;
+    cacheReadTokens: number;
+    cacheWriteTokens: number;
+  },
+  source: string,
+): void {
+  recordUsageSafe(
+    {
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
+      totalTokens: usage.inputTokens + usage.outputTokens,
+      inputTokenDetails: {
+        cacheReadTokens: usage.cacheReadTokens,
+        cacheWriteTokens: usage.cacheWriteTokens,
+      },
+    },
+    buildUsageMeta({ model } as unknown as StreamTextParams, source),
+  );
+}
+
 /** Record one call's usage. Never throws. */
 function recordUsageSafe(
   rawUsage: unknown,

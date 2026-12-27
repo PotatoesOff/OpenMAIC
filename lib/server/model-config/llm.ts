@@ -118,6 +118,7 @@ export async function languageModelFor(
     ...(keyOptional ? { requiresApiKey: false } : {}),
     baseUrl: target.baseUrl,
     proxy: target.proxy,
+    ...(target.compat ? { compat: target.compat } : {}),
     // A user's endpoint is reached through the provider transport, which passes
     // the host's service call hook itself.
     ...(userEndpoint

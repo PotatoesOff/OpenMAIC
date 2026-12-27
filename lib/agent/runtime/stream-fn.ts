@@ -25,6 +25,8 @@ import {
   type Tool as PiTool,
   type ToolCall,
   type SimpleStreamOptions,
+  type Usage as PiUsage,
+  isRetryableAssistantError,
 } from '@earendil-works/pi-ai';
 import type { StreamFn } from '@earendil-works/pi-agent-core';
 import {
@@ -37,7 +39,11 @@ import {
   type ModelMessage,
   type ToolSet,
 } from 'ai';
-import { streamLLM } from '@/lib/ai/llm';
+import { recordModelCallUsage, streamLLM } from '@/lib/ai/llm';
+import { attachedModelFallback } from '@/lib/ai/model-fallbacks';
+import { piTransportMessages, streamPiChat } from '@/lib/ai/pi/chat';
+import { piTargetOf, type PiChatTarget } from '@/lib/ai/pi/target';
+import { inModelCall } from '@/lib/server/service-calls/scope';
 import { mapStreamPart, readStreamDelta } from '@/lib/ai/stream-parts';
 import { preservesReasoningForModel } from '@/lib/ai/providers';
 import { normalizeUsage } from '@/lib/usage/normalize';
@@ -52,7 +58,7 @@ import { requestStateTail } from './request-state-tail';
 import { resolveStreamContext } from './pi-context';
 import { traceSinkFromEnv, traceStreamFn, type AgentTraceSink } from '@/lib/agent/debug/trace';
 import { replayFromEnv } from '@/lib/agent/debug/replay';
-import { hostStateTailMessage } from '@/lib/ai/request-state-tail';
+import { hostStateTailMessage, hostStateTailText } from '@/lib/ai/request-state-tail';
 
 type ReasoningBlock = ThinkingContent & { providerMetadata?: ToolCallProviderMetadata };
 
@@ -383,13 +389,15 @@ async function pump(
   const settleFinish = (
     finishReason: FinishReason | undefined,
     totalUsage: LanguageModelUsage | undefined,
+    piUsage?: PiUsage,
   ): boolean => {
     if (settled) return false;
     clearIdleTimer();
 
     const hasToolCall = partial.content.some((content) => content.type === 'toolCall');
     mapper.finalize();
-    setUsage(totalUsage);
+    if (piUsage) partial.usage = { ...piUsage, cost: { ...piUsage.cost } };
+    else setUsage(totalUsage);
 
     switch (finishReason) {
       case 'length':
@@ -468,6 +476,22 @@ async function pump(
         ? Math.min(opts.maxOutputTokens, requestedMaxTokens)
         : (requestedMaxTokens ?? opts.maxOutputTokens);
     armIdleTimer();
+    const piTarget = piTargetOf(opts.languageModel);
+    if (piTarget) {
+      await pumpPi(piTarget, {
+        context,
+        opts,
+        maxOutputTokens,
+        signal: combinedAbort.signal,
+        partial,
+        push: (event) => stream.push(event),
+        isSettled: () => settled,
+        armIdleTimer,
+        settleError,
+        settleFinish,
+      });
+      return;
+    }
     const result = await streamLLM(
       {
         model: opts.languageModel,
@@ -526,6 +550,157 @@ async function pump(
   } finally {
     clearIdleTimer();
     cleanupAbortListeners();
+  }
+}
+
+const PI_RETRIES = 2;
+
+/** pi stop reasons as the finish reasons the settle logic reads. */
+const PI_FINISH: Record<string, FinishReason> = {
+  stop: 'stop',
+  length: 'length',
+  toolUse: 'tool-calls',
+};
+
+/**
+ * One agent turn through pi-ai, for a provider pi-ai serves (lib/ai/pi). The
+ * pi context goes to pi-ai as it is, and its events come back as they are:
+ * no AI SDK message or stream part in between. The guards of the AI SDK path
+ * apply the same way: the idle timer, aborts, a length stop's tool calls, and
+ * the slot's fallback, tried once after a failure that came before any output
+ * (a retryable one is first retried twice on the same model).
+ */
+async function pumpPi(
+  primary: PiChatTarget,
+  {
+    context,
+    opts,
+    maxOutputTokens,
+    signal,
+    partial,
+    push,
+    isSettled,
+    armIdleTimer,
+    settleError,
+    settleFinish,
+  }: {
+    context: PiContext;
+    opts: CallLlmStreamFnOptions;
+    maxOutputTokens: number | undefined;
+    signal: AbortSignal | undefined;
+    partial: AssistantMessage;
+    push: (event: AssistantMessageEvent) => void;
+    isSettled: () => boolean;
+    armIdleTimer: () => void;
+    settleError: (reason: 'error' | 'aborted', error: unknown) => boolean;
+    settleFinish: (
+      finishReason: FinishReason | undefined,
+      totalUsage: LanguageModelUsage | undefined,
+      piUsage?: PiUsage,
+    ) => boolean;
+  },
+): Promise<void> {
+  const source = opts.source ?? 'maic-agent';
+  const thinking =
+    typeof opts.thinkingConfig === 'function' ? opts.thinkingConfig() : opts.thinkingConfig;
+  const tail = requestStateTail(context);
+  const images = opts.supportsToolImages === true || opts.includeUserImages === true;
+  const request: PiContext = {
+    systemPrompt: context.systemPrompt,
+    tools: context.tools ?? [],
+    messages: [
+      ...piTransportMessages(context.messages, {
+        toolImages: opts.supportsToolImages === true,
+        userImages: opts.includeUserImages === true,
+      }),
+      ...(tail ? [{ role: 'user' as const, content: hostStateTailText(tail), timestamp: 0 }] : []),
+    ],
+  };
+  let target = primary;
+  let served: unknown = opts.languageModel;
+  let attempt = 0;
+  let fellBack = false;
+  for (;;) {
+    let output = false;
+    let failure: AssistantMessage | undefined;
+    let finished: AssistantMessage | undefined;
+    const events = inModelCall(source, () =>
+      streamPiChat(target, request, {
+        signal,
+        maxTokens: maxOutputTokens,
+        thinking,
+        images,
+      }),
+    );
+    for await (const event of events) {
+      if (isSettled()) return;
+      armIdleTimer();
+      if (event.type === 'start') continue;
+      if (event.type === 'done') {
+        finished = event.message;
+        break;
+      }
+      if (event.type === 'error') {
+        failure = event.error;
+        break;
+      }
+      output = true;
+      // pi-ai keeps the content of its own partial; ours shares it.
+      partial.content = event.partial.content;
+      if (
+        event.type === 'text_delta' ||
+        event.type === 'thinking_delta' ||
+        event.type === 'toolcall_delta' ||
+        event.type === 'toolcall_end'
+      ) {
+        opts.onProgress?.();
+      }
+      push({ ...event, partial } as AssistantMessageEvent);
+    }
+    if (isSettled()) return;
+    if (finished) {
+      partial.content = finished.content;
+      opts.onProgress?.();
+      recordModelCallUsage(
+        served,
+        {
+          inputTokens: finished.usage.input + finished.usage.cacheRead + finished.usage.cacheWrite,
+          outputTokens: finished.usage.output,
+          cacheReadTokens: finished.usage.cacheRead,
+          cacheWriteTokens: finished.usage.cacheWrite,
+        },
+        source,
+      );
+      settleFinish(PI_FINISH[finished.stopReason], undefined, finished.usage);
+      return;
+    }
+    if (!failure) {
+      settleError('error', 'LLM stream ended without a terminal event');
+      return;
+    }
+    if (failure.stopReason === 'aborted' || signal?.aborted) {
+      settleError('aborted', signal?.reason ?? failure.errorMessage);
+      return;
+    }
+    if (!output && attempt < PI_RETRIES && isRetryableAssistantError(failure)) {
+      attempt += 1;
+      await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** (attempt - 1)));
+      continue;
+    }
+    if (!output && !fellBack) {
+      fellBack = true;
+      const load = attachedModelFallback(opts.languageModel);
+      const fallback = load ? await load().catch(() => null) : null;
+      const fallbackTarget = fallback ? piTargetOf(fallback.model) : undefined;
+      if (fallback && fallbackTarget) {
+        target = fallbackTarget;
+        served = fallback.model;
+        attempt = 0;
+        continue;
+      }
+    }
+    settleError('error', new Error(failure.errorMessage || 'LLM stream error'));
+    return;
   }
 }
 

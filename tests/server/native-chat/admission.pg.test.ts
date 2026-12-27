@@ -422,6 +422,9 @@ describe.skipIf(!url)('Native classroom admission', () => {
     });
 
     it('runs the winner once with a keyless model, server tools and a shared receipt', async () => {
+      // The model's turns are the mocked streamLLM's: keep this endpoint on
+      // the AI SDK transport, which pi-ai serves otherwise.
+      vi.stubEnv('OPENMAIC_CHAT_TRANSPORT', 'ai-sdk');
       model.mockResolvedValueOnce(await languageModelFor(local));
       const input = command();
       let directors = 0,

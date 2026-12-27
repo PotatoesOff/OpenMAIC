@@ -86,6 +86,11 @@ providers:
   # local:
   #   preset: openai-compatible
   #   baseUrl: http://host.docker.internal:11434/v1
+  #   # How this server differs from OpenAI's chat API (pi-ai compat settings;
+  #   # pi-ai detects the rest from the base URL):
+  #   compat:
+  #     supportsUsageInStreaming: false
+  #     thinkingFormat: qwen
   #   models: [qwen3:8b]
 
   # Services that authenticate with a key pair use credentials.

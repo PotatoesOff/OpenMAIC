@@ -102,6 +102,8 @@ export interface ResolvedModelTarget {
    * still wins when the catalogue knows the model; unknown stays unsupported.
    */
   declaredVision?: boolean;
+  /** The provider's `compat` settings, for a chat server pi-ai serves. */
+  compat?: Record<string, unknown>;
 }
 
 export interface RequirementCheck {
@@ -278,6 +280,9 @@ function resolveTarget(
       ? { voices: provider.voices.map((voice) => ({ ...voice })) }
       : {}),
     ...(provider.options !== undefined ? { options: { ...provider.options } } : {}),
+    ...(capability === 'chat' && provider.compat !== undefined
+      ? { compat: { ...provider.compat } }
+      : {}),
     // A provider-only reference means the preset's own default (a token
     // plan's), else the registry's, which the adapter applies.
     ...(effectiveModel !== undefined ? { modelId: effectiveModel } : {}),

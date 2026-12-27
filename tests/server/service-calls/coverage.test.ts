@@ -8,6 +8,7 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import fs from 'node:fs';
 import { builtinModules } from 'node:module';
 
 import { readSource, readSources, type SourceFile } from './_source';
@@ -44,6 +45,8 @@ const OTHER_PACKAGES = new Set([
   ...['@openmaic/storage', 'pg'],
   // Send through the model they are given.
   ...['ai', '@earendil-works/pi-agent-core'],
+  // Sends only with the fetch it is given: the transport `getModel` attaches, hook included.
+  '@earendil-works/pi-ai',
   // The sandbox of the deployment, and the keys a plan's sign-in is checked with.
   ...['e2b', '@e2b/desktop', 'jose'],
 ]);
@@ -282,9 +285,14 @@ describe('the service call hook', () => {
   });
 
   it('is not left out by the model library of the agent', () => {
-    // It has providers of its own; a model is reached through `streamLLM` only.
+    // It has providers of its own; a model is reached through `streamLLM`, or through
+    // `streamPiChat` with the transport `getModel` attached to the model, hook included.
     const own = /^@earendil-works\/pi-ai(\/.*)?#(stream|complete|getApiProvider|register)/;
-    expect(pathsOf(({ modules }) => [...modules].some((name) => own.test(name)))).toEqual([]);
+    expect(pathsOf(({ modules }) => [...modules].some((name) => own.test(name)))).toEqual([
+      'lib/ai/pi/chat.ts',
+    ]);
+    const providers = fs.readFileSync('lib/ai/providers.ts', 'utf8');
+    expect(providers).toMatch(/attachPiTarget\([^)]*\{[\s\S]*?fetch: transportFetch/);
   });
 
   it('is told the owner by every route that calls a service', () => {

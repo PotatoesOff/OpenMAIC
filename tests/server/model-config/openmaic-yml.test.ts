@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { resolveSlot } from '@/lib/server/model-config/resolve-slot';
 import {
   type ConfigEnv,
   ModelConfigError,
@@ -474,6 +475,39 @@ describe('declared model vision', () => {
       ),
     ).toContainEqual(
       'providers.fc.modelVision: only chat providers support declared vision capabilities',
+    );
+  });
+});
+
+describe('compat settings of a chat provider', () => {
+  const base =
+    'providers:\n  local:\n    preset: openai-compatible\n    baseUrl: http://llm.internal/v1\n';
+
+  it("keeps pi-ai's openai-completions compat settings for the chat it serves", () => {
+    const config = parseModelConfig(
+      `${base}    compat:\n      supportsUsageInStreaming: false\n      thinkingFormat: qwen\n      maxTokensField: max_tokens\nslots:\n  llm: local:qwen3\n`,
+      { env },
+    );
+    expect(config.providers?.local?.compat).toEqual({
+      supportsUsageInStreaming: false,
+      thinkingFormat: 'qwen',
+      maxTokensField: 'max_tokens',
+    });
+    expect(resolveSlot('llm', [{ source: 'deployment', config }])).toMatchObject({
+      status: 'assigned',
+      compat: { thinkingFormat: 'qwen' },
+    });
+  });
+
+  it('refuses a setting pi-ai does not know, or a value it does not take, by name', () => {
+    const issues = issuesOf(
+      `${base}    compat:\n      supportsUsage: false\n      thinkingFormat: sometimes\n`,
+    );
+    expect(issues).toContainEqual(
+      expect.stringMatching(/^providers\.local\.compat\.supportsUsage: unknown compat setting/),
+    );
+    expect(issues).toContain(
+      'providers.local.compat.thinkingFormat: not a value this setting takes',
     );
   });
 });
