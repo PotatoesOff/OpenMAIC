@@ -226,9 +226,9 @@ export function GenerationToolbar({
 
   // ─── Pill button helper ─────────────────────────────
   const pillCls =
-    'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-all cursor-pointer select-none whitespace-nowrap border';
-  const pillMuted = `${pillCls} border-border/50 text-muted-foreground/70 hover:text-foreground hover:bg-muted/60`;
-  const pillActive = `${pillCls} border-violet-200/60 dark:border-violet-700/50 bg-violet-100 dark:bg-violet-900/30 text-violet-700 dark:text-violet-300`;
+    'inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-sm transition-colors cursor-pointer select-none whitespace-nowrap';
+  const pillMuted = `${pillCls} text-n-ink-2 hover:text-n-ink hover:bg-n-hover`;
+  const pillActive = `${pillCls} bg-n-gray-bg text-n-ink`;
 
   const materialTrigger =
     courseMaterials.length > 0 ? (
@@ -437,7 +437,7 @@ export function GenerationToolbar({
           }
           placeholder={t('toolbar.pickModel')}
           ariaLabel={llm ? `${currentProviderName} / ${modelId}` : t('toolbar.pickModel')}
-          className="h-8 w-auto max-w-[260px] gap-1.5 rounded-full px-2.5 text-xs"
+          className="h-8 w-auto max-w-[260px] gap-1.5 rounded-md px-2 text-sm"
           t={t}
         />
       ) : (
@@ -451,11 +451,10 @@ export function GenerationToolbar({
                 onClick={() => onSettingsOpen(setupSection)}
                 className={cn(
                   pillCls,
-                  'text-amber-600 dark:text-amber-400 animate-pulse',
-                  'bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-950/50',
+                  'bg-n-yellow-bg text-n-ink hover:bg-n-yellow-bg/80',
                 )}
               >
-                <Bot className="size-3.5" />
+                <Bot className="size-4" strokeWidth={1.75} />
                 <span>{t('toolbar.configureProvider')}</span>
               </button>
             </TooltipTrigger>

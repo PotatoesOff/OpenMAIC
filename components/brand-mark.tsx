@@ -18,11 +18,18 @@ export function BrandMark({ className }: { readonly className?: string }) {
     );
   }
   return (
-    <span className={cn('inline-flex items-center gap-2', className)}>
+    <span
+      role="img"
+      aria-label={brand.productName}
+      data-testid="brand-mark"
+      className={cn('inline-flex items-center gap-2', className)}
+    >
       <span className="flex size-[22px] items-center justify-center rounded bg-primary text-primary-foreground">
         <GraduationCap className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
       </span>
-      <span className="text-sm font-semibold text-n-ink">{brand.productName}</span>
+      <span aria-hidden="true" className="text-sm font-semibold text-n-ink">
+        {brand.productName}
+      </span>
     </span>
   );
 }
