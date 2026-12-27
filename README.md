@@ -1081,7 +1081,7 @@ OpenMAIC/
 │   ├── whiteboard/             #   SVG-based whiteboard drawing
 │   ├── agent/                  #   Agent avatar, config, info bar
 │   ├── ui/                     #   Base UI primitives (shadcn/ui + Radix)
-│   └── ...                     #   audio, roundtable, stage, ai-elements
+│   └── ...                     #   audio, roundtable, stage
 │
 ├── packages/                   # Workspace packages
 │   ├── @openmaic/dsl/          #   Versioned course/slide data contract and validators
@@ -1104,7 +1104,7 @@ OpenMAIC/
 │       ├── SKILL.md            #     Thin router with confirmation rules
 │       └── references/         #     On-demand SOP sections (generation, deployment, extending, …)
 │
-├── configs/                    # Shared constants (shapes, fonts, hotkeys, themes …)
+├── configs/                    # Shared constants (shapes, fonts, line styles)
 └── public/                     # Static assets (logos, avatars)
 ```
 

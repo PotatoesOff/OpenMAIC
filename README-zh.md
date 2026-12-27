@@ -910,7 +910,7 @@ OpenMAIC/
 │   ├── whiteboard/             #   基于 SVG 的白板绘图
 │   ├── agent/                  #   智能体头像、配置、信息栏
 │   ├── ui/                     #   基础 UI 组件（shadcn/ui + Radix）
-│   └── ...                     #   audio, roundtable, stage, ai-elements
+│   └── ...                     #   audio, roundtable, stage
 │
 ├── packages/                   # 工作区子包
 │   ├── @openmaic/              #   OpenMAIC SDK 系列（已发布至 npm）
@@ -933,7 +933,7 @@ OpenMAIC/
 │       ├── SKILL.md            #     轻量路由层 + 确认规则
 │       └── references/         #     按需加载的 SOP 分段（生成、部署、二开等）
 │
-├── configs/                    # 共享常量（形状、字体、快捷键、主题…）
+├── configs/                    # 共享常量（形状、字体、线条样式）
 └── public/                     # 静态资源（logo、头像）
 ```
 
