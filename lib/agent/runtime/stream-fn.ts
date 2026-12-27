@@ -14,17 +14,17 @@ import { MODEL_REQUEST_IDLE_TIMEOUT, modelRequestFailure } from './request-failu
  * pi's loop drives multi-step + executes tools itself, so this only needs to turn
  * one LLM turn (assistant text + tool *calls*, not tool results) into pi events.
  */
-import type {
-  AssistantMessage,
-  AssistantMessageEvent,
-  AssistantMessageEventStream,
-  Context as PiContext,
-  Message as PiMessage,
-  TextContent,
-  ThinkingContent,
-  Tool as PiTool,
-  ToolCall,
-  SimpleStreamOptions,
+import {
+  createAssistantMessageEventStream,
+  type AssistantMessage,
+  type AssistantMessageEvent,
+  type Context as PiContext,
+  type Message as PiMessage,
+  type TextContent,
+  type ThinkingContent,
+  type Tool as PiTool,
+  type ToolCall,
+  type SimpleStreamOptions,
 } from '@earendil-works/pi-ai';
 import type { StreamFn } from '@earendil-works/pi-agent-core';
 import {
@@ -50,82 +50,48 @@ import {
 import { replayToolCallArguments, toolCallArguments } from './tool-call-arguments';
 import { requestStateTail } from './request-state-tail';
 import { resolveStreamContext } from './pi-context';
+import { traceSinkFromEnv, traceStreamFn, type AgentTraceSink } from '@/lib/agent/debug/trace';
+import { replayFromEnv } from '@/lib/agent/debug/replay';
 import { hostStateTailMessage } from '@/lib/ai/request-state-tail';
 
 type ReasoningBlock = ThinkingContent & { providerMetadata?: ToolCallProviderMetadata };
 
 /**
- * Local re-implementation of pi-ai's `AssistantMessageEventStream` queue. pi
- * exports the class as a *type* only (the `createAssistantMessageEventStream`
- * factory is not re-exported from the package root), so we build a structurally
- * identical event stream here and cast. Mirrors pi-ai utils/event-stream.ts.
+ * pi-ai's own assistant event stream (the only stream type a pi 1.1+ stream function
+ * may return), plus `fail()` for errors raised before or outside the AI SDK stream.
+ * Using pi's stream also gives every response pi's monotonic `durationMs`.
  */
-class LocalAssistantEventStream {
-  private queue: AssistantMessageEvent[] = [];
-  private waiting: ((r: IteratorResult<AssistantMessageEvent>) => void)[] = [];
-  private done = false;
-  private started = false;
-  private resolveFinal!: (m: AssistantMessage) => void;
-  private finalPromise: Promise<AssistantMessage>;
-
-  constructor() {
-    this.finalPromise = new Promise((resolve) => {
-      this.resolveFinal = resolve;
-    });
-  }
-
-  push(event: AssistantMessageEvent): void {
-    if (this.done) return;
-    if (event.type === 'start') this.started = true;
-    if (event.type === 'done') {
-      this.done = true;
-      this.resolveFinal(event.message);
-    } else if (event.type === 'error') {
-      this.done = true;
-      this.resolveFinal(event.error);
-    }
-    const waiter = this.waiting.shift();
-    if (waiter) waiter({ value: event, done: false });
-    else this.queue.push(event);
-  }
-
-  fail(error: unknown): void {
-    if (this.done) return;
-    const message: AssistantMessage = {
-      role: 'assistant',
-      content: [],
-      api: 'unknown' as AssistantMessage['api'],
-      provider: 'unknown' as AssistantMessage['provider'],
-      model: 'maic-connector',
-      usage: { ...EMPTY_USAGE },
-      stopReason: 'error',
-      errorMessage: errorMessage(error, 'LLM stream error'),
-      timestamp: Date.now(),
-    };
-    if (!this.started) this.push({ type: 'start', partial: message });
-    this.push({ type: 'error', reason: 'error', error: message });
-  }
-
-  async *[Symbol.asyncIterator](): AsyncIterator<AssistantMessageEvent> {
-    for (;;) {
-      if (this.queue.length > 0) {
-        yield this.queue.shift()!;
-      } else if (this.done) {
-        return;
-      } else {
-        const r = await new Promise<IteratorResult<AssistantMessageEvent>>((resolve) =>
-          this.waiting.push(resolve),
-        );
-        if (r.done) return;
-        yield r.value;
-      }
-    }
-  }
-
-  result(): Promise<AssistantMessage> {
-    return this.finalPromise;
-  }
+function createLocalAssistantEventStream() {
+  const stream = createAssistantMessageEventStream();
+  let started = false;
+  let finished = false;
+  const push = stream.push.bind(stream);
+  stream.push = (event: AssistantMessageEvent) => {
+    if (finished) return;
+    if (event.type === 'start') started = true;
+    if (event.type === 'done' || event.type === 'error') finished = true;
+    push(event);
+  };
+  return Object.assign(stream, {
+    fail(error: unknown): void {
+      if (finished) return;
+      const message: AssistantMessage = {
+        role: 'assistant',
+        content: [],
+        api: 'unknown' as AssistantMessage['api'],
+        provider: 'unknown' as AssistantMessage['provider'],
+        model: 'maic-connector',
+        usage: { ...EMPTY_USAGE },
+        stopReason: 'error',
+        errorMessage: errorMessage(error, 'LLM stream error'),
+        timestamp: Date.now(),
+      };
+      if (!started) stream.push({ type: 'start', partial: message });
+      stream.push({ type: 'error', reason: 'error', error: message });
+    },
+  });
 }
+type LocalAssistantEventStream = ReturnType<typeof createLocalAssistantEventStream>;
 
 const EMPTY_USAGE = {
   input: 0,
@@ -182,6 +148,13 @@ export interface CallLlmStreamFnOptions {
   source?: string;
   /** Optional abort signal forwarded to the underlying streamLLM call. */
   abortSignal?: AbortSignal;
+  /**
+   * Debug trace of every model call (see lib/agent/debug). Defaults to the sink
+   * `OPENMAIC_AGENT_TRACE` asks for; off when it is unset.
+   */
+  traceSink?: AgentTraceSink;
+  /** Free text stored with the trace, such as a session id. */
+  traceLabel?: string;
 }
 
 /**
@@ -293,16 +266,29 @@ export function createPartMapper(
   return { handle, finalize };
 }
 
-/** Build a pi `StreamFn` that calls OpenMAIC's connector instead of pi-ai providers. */
+/**
+ * Build a pi `StreamFn` that calls OpenMAIC's connector instead of pi-ai providers.
+ *
+ * With `OPENMAIC_AGENT_REPLAY` set, the connector is replaced by the recorded calls
+ * of the same source; with a trace sink (or `OPENMAIC_AGENT_TRACE`), every call is
+ * recorded. Both are debug tools and off by default.
+ */
 export function createCallLlmStreamFn(opts: CallLlmStreamFnOptions): StreamFn {
+  const source = opts.source ?? 'maic-agent';
+  const base = replayFromEnv(source) ?? createConnectorStreamFn(opts);
+  const sink = opts.traceSink ?? traceSinkFromEnv();
+  return sink ? traceStreamFn(base, { source, sink, label: opts.traceLabel }) : base;
+}
+
+function createConnectorStreamFn(opts: CallLlmStreamFnOptions): StreamFn {
   return ((_piModel, context, streamOptions?: SimpleStreamOptions) => {
-    const stream = new LocalAssistantEventStream();
+    const stream = createLocalAssistantEventStream();
     // Pi 1.x carries the prompt and tools as system messages in the transcript.
     const run = () => pump(stream, resolveStreamContext(context), opts, streamOptions);
     void (opts.unbounded ? llmExecutionContext.run({ unbounded: true }, run) : run()).catch(
       (error) => stream.fail(hideConnections(error, opts.connections ?? [])),
     );
-    return stream as unknown as AssistantMessageEventStream;
+    return stream;
   }) as StreamFn;
 }
 

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- vendored from pi-agent-core v0.80.3, kept close to the original (see README.md) */
 import type {
   AssistantMessage,
   ImageContent,

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-empty-object-type -- vendored from pi-agent-core v0.80.3, kept close to the original (see README.md) */
 import type {
   ImageContent,
   Model,

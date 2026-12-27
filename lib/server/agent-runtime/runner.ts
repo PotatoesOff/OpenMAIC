@@ -1907,6 +1907,7 @@ async function executeSession(
       onProgress: teaching ? progress : undefined,
       onError: onModelFailure,
       source: 'agent-runtime',
+      traceLabel: `session ${meta.id}`,
       abortSignal: abort.signal,
     });
     const streamFn: typeof requestStream = (...request) => {

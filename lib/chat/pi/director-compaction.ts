@@ -15,7 +15,6 @@ import {
   createProvider,
   lazyStream,
   type Api,
-  type Context,
   type Model,
   type SimpleStreamOptions,
   type TranscriptContext,

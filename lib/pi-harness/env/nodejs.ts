@@ -1,3 +1,4 @@
+/* eslint-disable prefer-const -- vendored from pi-agent-core v0.80.3, kept close to the original (see README.md) */
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { constants, createReadStream } from 'node:fs';
