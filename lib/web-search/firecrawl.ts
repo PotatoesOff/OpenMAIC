@@ -1,8 +1,10 @@
 /**
  * Firecrawl Web Search integration.
  *
- * Uses Firecrawl Search (`/v2/search`) and returns result descriptions only,
- * without scraping the result pages. Shares the `firecrawl` provider (key and
+ * Uses Firecrawl Search (`/v2/search`). By default it returns result
+ * descriptions only; with `fullContent` it asks Firecrawl to scrape each
+ * result page in the same call and returns the page's main content as
+ * Markdown, so the model reads the source rather than a search snippet. Shares the `firecrawl` provider (key and
  * base URL) with Firecrawl web fetch.
  * Docs: https://docs.firecrawl.dev/features/search?utm_source=openmaic&utm_medium=integration
  */
@@ -17,7 +19,12 @@ type FirecrawlSearchResult = {
   title?: string | null;
   url?: string | null;
   description?: string | null;
+  /** The scraped page, present when the search asked for scrapeOptions. */
+  markdown?: string | null;
 };
+
+/** Longest page content kept from one result, in characters. */
+export const FIRECRAWL_MAX_PAGE_CHARS = 20_000;
 
 function mapFirecrawlResult(
   result: FirecrawlSearchResult,
@@ -29,9 +36,19 @@ function mapFirecrawlResult(
   return {
     title: result.title?.trim() || url,
     url,
-    content: (result.description || '').replace(/\s+/g, ' ').trim(),
+    content: pageContent(result),
     score: Number((1 - index * 0.05).toFixed(2)),
   };
+}
+
+function pageContent(result: FirecrawlSearchResult): string {
+  const markdown = (result.markdown || '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  if (markdown) return markdown.slice(0, FIRECRAWL_MAX_PAGE_CHARS);
+  return (result.description || '').replace(/\s+/g, ' ').trim();
 }
 
 export async function searchWithFirecrawl(params: {
@@ -39,9 +56,11 @@ export async function searchWithFirecrawl(params: {
   apiKey: string;
   maxResults?: number;
   baseUrl?: string;
+  /** Scrape each result page and return its main content as Markdown. */
+  fullContent?: boolean;
   signal?: AbortSignal;
 }): Promise<WebSearchResult> {
-  const { query: rawQuery, apiKey, maxResults = 5, baseUrl, signal } = params;
+  const { query: rawQuery, apiKey, maxResults = 5, baseUrl, fullContent, signal } = params;
   const query = normalizeWebSearchQuery(rawQuery);
   const limit = Number.isFinite(maxResults)
     ? Math.max(1, Math.min(Math.floor(maxResults), 100))
@@ -58,6 +77,7 @@ export async function searchWithFirecrawl(params: {
       query,
       limit,
       origin: 'openmaic',
+      ...(fullContent ? { scrapeOptions: { formats: ['markdown'], onlyMainContent: true } } : {}),
     }),
     ...(signal ? { signal } : {}),
   });

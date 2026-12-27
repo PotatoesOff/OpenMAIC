@@ -5,7 +5,12 @@ import { getWebSearchAdapter } from './registry';
 import type { WebSearchProviderId } from './types';
 import { runServiceCall } from '@/lib/server/service-calls/scope';
 
-export { formatSearchResultsAsContext } from './format';
+export {
+  DEFAULT_SEARCH_CONTEXT_CHARS,
+  fitSourcesToBudget,
+  formatSearchResultsAsContext,
+  formatSource,
+} from './format';
 
 export async function searchWeb(params: {
   providerId: WebSearchProviderId;
@@ -14,6 +19,8 @@ export async function searchWeb(params: {
   maxResults?: number;
   baseUrl?: string;
   claudeModelId?: string;
+  /** Return each result's page content where the provider can (see WebSearchRequest). */
+  fullContent?: boolean;
   signal?: AbortSignal;
 }): Promise<WebSearchResult> {
   const adapter = getWebSearchAdapter(params.providerId);
@@ -28,6 +35,7 @@ export async function searchWeb(params: {
       maxResults: params.maxResults,
       baseUrl: params.baseUrl,
       modelId: params.claudeModelId,
+      ...(params.fullContent ? { fullContent: true } : {}),
       ...(params.signal ? { signal: params.signal } : {}),
     }),
   );
