@@ -238,7 +238,7 @@ export function CanvasToolbar({
               <Dialog open={volumeHover} onOpenChange={setVolumeHover}>
                 <DialogContent
                   container={volumeDialogContainer}
-                  className="mobile-sound-settings z-[400] w-[calc(100vw-32px)] max-w-[340px] max-h-[calc(100dvh-32px)] overflow-y-auto rounded-2xl p-5 gap-5"
+                  className="mobile-sound-settings z-[400] w-[calc(100vw-32px)] max-w-[340px] max-h-[calc(100dvh-32px)] overflow-y-auto rounded-lg p-5 gap-5"
                   overlayClassName="z-[399] bg-black/30 backdrop-blur-sm"
                   aria-describedby={undefined}
                   onCloseAutoFocus={(event) => {

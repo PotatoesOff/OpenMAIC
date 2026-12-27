@@ -381,7 +381,7 @@ export const ChatArea = forwardRef<ChatAreaRef, ChatAreaProps>(
           transition: isDragging ? 'none' : 'width 0.3s ease',
         }}
         className={cn(
-          'bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl border-l border-gray-100 dark:border-gray-800 shadow-[-2px_0_24px_rgba(0,0,0,0.02)] flex flex-col shrink-0 z-20 relative overflow-visible',
+         'bg-background border-l border-n-line flex flex-col shrink-0 z-20 relative overflow-visible',
           className,
         )}
       >
@@ -389,9 +389,9 @@ export const ChatArea = forwardRef<ChatAreaRef, ChatAreaProps>(
         {!mobile && !collapsed && (
           <div
             onMouseDown={handleDragStart}
-            className="absolute left-0 top-0 bottom-0 w-1.5 cursor-col-resize z-50 group hover:bg-purple-400/30 dark:hover:bg-purple-600/30 active:bg-purple-500/40 dark:active:bg-purple-500/40 transition-colors"
+            className="absolute left-0 top-0 bottom-0 w-1.5 cursor-col-resize z-50 group hover:bg-n-blue/20 active:bg-n-blue/30 transition-colors"
           >
-            <div className="absolute left-0.5 top-1/2 -translate-y-1/2 w-0.5 h-8 rounded-full bg-gray-300 dark:bg-gray-600 group-hover:bg-purple-400 dark:group-hover:bg-purple-500 transition-colors" />
+            <div className="absolute left-0.5 top-1/2 -translate-y-1/2 w-0.5 h-8 rounded-full bg-n-line group-hover:bg-n-blue transition-colors" />
           </div>
         )}
 
@@ -402,7 +402,7 @@ export const ChatArea = forwardRef<ChatAreaRef, ChatAreaProps>(
             className="flex flex-col h-full gap-0"
           >
             {/* Tab header row */}
-            <div className="h-10 flex items-center gap-1 shrink-0 mt-3 mb-1 px-3">
+            <div className="h-11 flex items-center gap-1 shrink-0 px-3 border-b border-n-line">
               <TabsList variant="line" className="h-full flex-1 w-0">
                 <TabsTrigger value="lecture" className="text-xs gap-1 flex-1">
                   <BookOpen className="w-3.5 h-3.5" />
@@ -414,8 +414,7 @@ export const ChatArea = forwardRef<ChatAreaRef, ChatAreaProps>(
                   {/* Amber pulse dot when there's an active chat session and user is on Notes tab */}
                   {hasActiveChatSession && activeTab === 'lecture' && (
                     <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
-                      <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500" />
+                                            <span className="relative inline-flex rounded-full h-2 w-2 bg-n-blue" />
                     </span>
                   )}
                 </TabsTrigger>
@@ -424,7 +423,7 @@ export const ChatArea = forwardRef<ChatAreaRef, ChatAreaProps>(
               {onCollapseChange && (
                 <button
                   onClick={() => onCollapseChange(true)}
-                  className="w-7 h-7 shrink-0 rounded-lg flex items-center justify-center bg-gray-100/80 dark:bg-gray-800/80 text-gray-500 dark:text-gray-400 ring-1 ring-black/[0.04] dark:ring-white/[0.06] hover:bg-gray-200/90 dark:hover:bg-gray-700/90 hover:text-gray-700 dark:hover:text-gray-200 active:scale-90 transition-all duration-200"
+                  className="size-7 shrink-0 rounded-md flex items-center justify-center text-n-ink-2 hover:bg-n-hover hover:text-n-ink transition-colors"
                 >
                   <PanelRightClose className="w-4 h-4" />
                 </button>
@@ -468,14 +467,11 @@ export const ChatArea = forwardRef<ChatAreaRef, ChatAreaProps>(
                 )}
               >
                 {chatSessions.length === 0 ? (
-                  <div className="h-full flex flex-col items-center justify-center text-center p-6 opacity-50">
-                    <div className="w-12 h-12 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center mb-3 text-gray-300 dark:text-gray-600">
-                      <MessageSquare className="w-6 h-6" />
-                    </div>
-                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                  <div className="h-full flex flex-col items-center justify-center text-center p-6">
+                    <p className="text-sm font-medium text-n-ink">
                       {t('chat.noConversations')}
                     </p>
-                    <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-1">
+                    <p className="text-xs text-n-ink-2 mt-1">
                       {t('chat.startConversation')}
                     </p>
                   </div>
