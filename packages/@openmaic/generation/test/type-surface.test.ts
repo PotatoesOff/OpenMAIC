@@ -30,6 +30,8 @@ type _SceneContentKeys = Assert<
     | 'baselineContent'
     | 'pblLoopFallback'
     | 'design'
+    | 'slideLayouts'
+    | 'slideTheme'
     | 'onFailure'
     | 'logger'
   >

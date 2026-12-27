@@ -15,6 +15,7 @@ const PBL_PROMPT_FILES = [
 const PROMPT_IDS = [
   'requirements-to-outlines',
   'slide-content',
+  'slide-layout',
   'quiz-content',
   'simulation-content',
   'diagram-content',

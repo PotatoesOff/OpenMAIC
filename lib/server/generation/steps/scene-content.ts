@@ -22,6 +22,7 @@ import type {
   UserRequirements,
 } from '@/lib/types/generation';
 import { resolveVocationalActive } from '@/lib/config/feature-flags';
+import { isSlideLayoutsEnabled, slideLayoutTheme } from '@/lib/config/slide-layouts';
 import { MAX_VISION_IMAGES } from '@/lib/constants/generation';
 import { sortDocumentImagesForVision } from '@/lib/document/bundle';
 import { generatePBLV2Project } from '@/lib/pbl/v2/agents/planner';
@@ -269,6 +270,8 @@ export async function generateSceneContent(
     targetLanguage: input.targetLanguage || undefined,
     userRequirements: requirements,
     allowProceduralSkill: vocationalActive,
+    slideLayouts: isSlideLayoutsEnabled(),
+    slideTheme: slideLayoutTheme(),
     ...(effectiveOutline.type === 'pbl'
       ? {
           pblLoopFallback: (plannerInput) =>

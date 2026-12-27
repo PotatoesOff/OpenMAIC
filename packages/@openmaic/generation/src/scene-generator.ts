@@ -38,6 +38,7 @@ import type {
 } from './outline-types.js';
 import { DEFAULT_LANGUAGE_DIRECTIVE } from './outline-generator.js';
 import { postProcessInteractiveHtml } from './interactive-post-processor.js';
+import { generateLayoutSlide } from './layouts/generate.js';
 import { findInteractiveScriptSyntaxFailure } from './interactive-script-validator.js';
 import { parseActionsFromStructuredOutput } from './action-parser.js';
 import { parseJsonResponse, parseJsonResponseWithCandidate } from './json-repair.js';
@@ -130,6 +131,15 @@ export interface SceneContentOptions {
   /** Optional host fallback for the app-only loop planner. */
   pblLoopFallback?: (input: PBLPlannerV2Input) => Promise<PBLProject>;
   design?: string;
+  /**
+   * Make slides from ready-made layouts (`layouts/`): the model fills in a
+   * layout and the code places every element. Slides with images or video,
+   * and edits of an existing slide, keep the free-form path, as does any slide
+   * whose layout still fails its check after one repair.
+   */
+  slideLayouts?: boolean;
+  /** The layouts' color theme. Default dark. */
+  slideTheme?: 'dark' | 'light';
   onFailure?: (failure: SceneContentFailure) => void;
   logger?: GenerationLogger;
 }
@@ -297,7 +307,19 @@ export async function generateSceneContent(
   }
 
   switch (outline.type) {
-    case 'slide':
+    case 'slide': {
+      const usesMedia =
+        (assignedImages?.length ?? 0) > 0 || (outline.mediaGenerations?.length ?? 0) > 0;
+      if (options.slideLayouts && !usesMedia && !editDirective && !baselineContent) {
+        const fromLayout = await generateLayoutSlide(outline, aiCall, {
+          teacherContext: formatTeacherPersonaForPrompt(agents),
+          languageDirective,
+          theme: options.slideTheme,
+          logger: log,
+        });
+        if (fromLayout) return fromLayout;
+        log.warn(`Layouts failed for "${outline.title}"; using free-form slide generation`);
+      }
       return generateSlideContent(
         outline,
         aiCall,
@@ -313,6 +335,7 @@ export async function generateSceneContent(
         log,
         options.onFailure,
       );
+    }
     case 'quiz':
       return generateQuizContent(outline, aiCall, languageDirective, log, options.onFailure);
     case 'pbl':
@@ -2219,7 +2242,10 @@ function formatElementsForPrompt(elements: PPTElement[]): string {
       } else {
         summary = `${el.type} element`;
       }
-      return `- id: "${el.id}", type: "${el.type}", ${summary}`;
+      // Layout slides name their parts ("left side", "panel 2 heading"), which
+      // lets the narration spotlight them in teaching order.
+      const name = el.name ? `, name: "${el.name}"` : '';
+      return `- id: "${el.id}", type: "${el.type}"${name}, ${summary}`;
     })
     .join('\n');
 }

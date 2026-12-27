@@ -6,6 +6,7 @@
 export type PromptId =
   | 'requirements-to-outlines'
   | 'slide-content'
+  | 'slide-layout'
   | 'quiz-content'
   | 'simulation-content'
   | 'diagram-content'
