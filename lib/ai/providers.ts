@@ -29,7 +29,8 @@
  */
 
 import type { OpenAICompletionsCompat } from '@earendil-works/pi-ai';
-import { attachPiTarget, piChatModel, piServesChat } from '@/lib/ai/pi/target';
+import { piLanguageModel } from '@/lib/ai/pi/language-model';
+import { attachPiTarget, piChatModel, piServesChat, type PiChatTarget } from '@/lib/ai/pi/target';
 import { OLIVE_API_BASE_URL } from '@/lib/config/olive';
 import { createOpenAI } from '@ai-sdk/openai';
 import { createAzure } from '@ai-sdk/azure';
@@ -2847,7 +2848,7 @@ export function getModel(config: ModelConfig): ModelWithInfo {
     !config.proxy &&
     piServesChat(config.providerId, usesCustomOpenAIBaseUrl(config.baseUrl))
   ) {
-    attachPiTarget(model, {
+    const target: PiChatTarget = {
       model: piChatModel({
         registryId: config.providerId,
         modelId: config.modelId,
@@ -2857,11 +2858,27 @@ export function getModel(config: ModelConfig): ModelWithInfo {
         reasoning: modelInfo?.capabilities?.thinking?.control !== 'none',
         vision: modelInfo?.capabilities?.vision === true,
         compat: config.compat as OpenAICompletionsCompat | undefined,
+        replaysReasoning: preservesReasoning(config.providerId, config.modelId),
       }),
       apiKey: effectiveApiKey,
       fetch: transportFetch,
-      uncataloguedThinking: !modelInfo?.capabilities?.thinking,
-    });
+      thinkingBody: (thinking, hasTools) => {
+        const catalog = getCatalogThinkingCapability(config.providerId, config.modelId);
+        // As on the AI SDK transport: Lemonade and the providers whose
+        // reasoning round-trips state their thinking mode explicitly.
+        const stated =
+          thinking ??
+          (config.providerId === 'lemonade' || preservesReasoning(config.providerId, config.modelId)
+            ? getDefaultThinkingConfig(catalog)
+            : undefined);
+        return stated
+          ? getCompatThinkingBodyParams(config.providerId, config.modelId, stated, { hasTools })
+          : undefined;
+      },
+    };
+    // Every AI SDK call on this model goes out through pi-ai too.
+    model = piLanguageModel(target, `${config.providerId}.chat`);
+    attachPiTarget(model, target);
   }
 
   return { model, modelInfo };

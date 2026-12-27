@@ -46,13 +46,78 @@ export function piThinkingOff(config: ThinkingConfig | undefined): boolean {
   return !!config && (getThinkingMode(config) === 'disabled' || config.effort === 'none');
 }
 
-/** The generic vLLM-style thinking switch for a model the catalog does not know. */
-function uncataloguedSwitch(config: ThinkingConfig, enabled: boolean): Record<string, unknown> {
-  const values: Record<string, unknown> = { enable_thinking: enabled };
-  if (enabled && typeof config.budgetTokens === 'number' && config.budgetTokens > 0) {
-    values.thinking_budget = Math.round(config.budgetTokens);
+/** HTTP reason phrases (this module is bundled for the browser too, so no node:http). */
+const STATUS_CODES: Record<number, string> = {
+  400: 'Bad Request',
+  401: 'Unauthorized',
+  402: 'Payment Required',
+  403: 'Forbidden',
+  404: 'Not Found',
+  405: 'Method Not Allowed',
+  408: 'Request Timeout',
+  409: 'Conflict',
+  413: 'Payload Too Large',
+  422: 'Unprocessable Entity',
+  429: 'Too Many Requests',
+  500: 'Internal Server Error',
+  501: 'Not Implemented',
+  502: 'Bad Gateway',
+  503: 'Service Unavailable',
+  504: 'Gateway Timeout',
+};
+
+/**
+ * A pi-ai error message in the words the AI SDK path used, which the retry,
+ * fallback and error-report rules read: the provider's own message from a
+ * JSON body, the HTTP reason phrase when there is no body, and
+ * `Cannot connect to API: …` for a connection failure.
+ */
+export function piErrorMessage(message: string, status?: number): string {
+  const text = message.trim();
+  const connection = /^Connection error\.?:?\s*([\s\S]*)$/.exec(text);
+  if (connection) return `Cannot connect to API: ${connection[1] || 'connection failed'}`;
+  const code = status ?? Number(/^(\d{3})\b/.exec(text)?.[1]);
+  const rest = Number.isFinite(code) ? text.replace(new RegExp(`^${code}\\s*:?\\s*`), '') : text;
+  if (Number.isFinite(code) && (!rest || /^status code \(no body\)$/.test(rest))) {
+    return STATUS_CODES[code as number] ?? `HTTP ${code}`;
   }
-  return values;
+  if (rest.startsWith('{')) {
+    try {
+      const body = JSON.parse(rest) as {
+        error?: { message?: unknown } | string;
+        message?: unknown;
+      };
+      const found =
+        typeof body.error === 'object' && typeof body.error?.message === 'string'
+          ? body.error.message
+          : typeof body.error === 'string'
+            ? body.error
+            : typeof body.message === 'string'
+              ? body.message
+              : undefined;
+      if (found) return found;
+    } catch {
+      // Not JSON after all: keep the text.
+    }
+  }
+  return rest || text;
+}
+
+/**
+ * The response with a body of its own. The OpenAI client in pi-ai does not
+ * see the end of a body whose clone is still being read (the service call
+ * hook reads `response.clone()`, and a host may read it slowly).
+ */
+function withOwnBody(send: typeof fetch): typeof fetch {
+  return async (input, init) => {
+    const response = await send(input, init);
+    if (!response.body) return response;
+    return new Response(response.body.pipeThrough(new TransformStream()), {
+      status: response.status,
+      statusText: response.statusText,
+      headers: response.headers,
+    });
+  };
 }
 
 const KEYLESS = 'keyless';
@@ -103,47 +168,73 @@ export function streamPiChat(
     maxTokens,
     thinking,
     images,
+    temperature,
+    headers,
+    body,
+    onStatus,
   }: {
     signal?: AbortSignal;
     maxTokens?: number;
     thinking?: ThinkingConfig;
     /** Whether the request may carry images (the model's input). */
     images: boolean;
+    temperature?: number;
+    headers?: Record<string, string>;
+    /** Request fields pi-ai has no option for (`top_p`, `stop`, `tool_choice`, `response_format`). */
+    body?: Record<string, unknown>;
+    /** The HTTP status and headers of each response, error responses included. */
+    onStatus?: (status: number, headers: Record<string, string>) => void;
   },
 ): AssistantMessageEventStream {
+  const own =
+    target.model.compat?.thinkingFormat === undefined
+      ? target.thinkingBody?.(thinking, (context.tools?.length ?? 0) > 0)
+      : undefined;
   const off = piThinkingOff(thinking);
-  const reasoning = piReasoning(thinking);
+  const reasoning = own ? undefined : piReasoning(thinking);
   const model = {
     ...target.model,
     input: images ? (['text', 'image'] as const) : (['text'] as const),
     // No thinking setting leaves the model's default: no reasoning parameter.
     // A setting that turns it off is sent, in the server's reasoning format.
-    ...(!off && !reasoning ? { reasoning: false } : {}),
+    // Fields of OpenMAIC's own for this model replace pi-ai's.
+    ...(own || (!off && !reasoning) ? { reasoning: false } : {}),
   } as PiChatTarget['model'];
-  const templateSwitch =
-    target.uncataloguedThinking &&
-    (off || reasoning) &&
-    target.model.compat?.thinkingFormat === undefined &&
-    process.env.OPENMAIC_UNCATALOGUED_THINKING_BODY_PARAMS !== 'off'
-      ? uncataloguedSwitch(thinking!, !off)
-      : undefined;
+  const fields = own || body ? { ...(body ?? {}), ...(own?.params ?? {}) } : undefined;
   return streamSimple(model, normalizeContext(context), {
-    ...(templateSwitch
+    onPayload: (payload: unknown) => {
+      const sent = payload as Record<string, unknown>;
+      // pi-ai fills in the model's output limit, clamped to its context
+      // window, when the caller sets none; OpenMAIC sends exactly what the
+      // call asked for, and nothing when it asked for nothing.
+      for (const key of ['max_tokens', 'max_completion_tokens']) {
+        if (!(key in sent)) continue;
+        if (maxTokens === undefined) delete sent[key];
+        else sent[key] = maxTokens;
+      }
+      if (fields) {
+        for (const [key, value] of Object.entries(fields)) {
+          const held = sent[key];
+          sent[key] =
+            key === 'chat_template_kwargs' && held && typeof held === 'object'
+              ? { ...(held as object), ...(value as object) }
+              : value;
+        }
+      }
+      return sent;
+    },
+    ...(onStatus
       ? {
-          onPayload: (payload: unknown) => {
-            const body = payload as Record<string, unknown>;
-            body.chat_template_kwargs = {
-              ...templateSwitch,
-              ...(body.chat_template_kwargs as Record<string, unknown> | undefined),
-            };
-            return body;
-          },
+          onResponse: ({ status, headers }: { status: number; headers: Record<string, string> }) =>
+            onStatus(status, headers),
         }
       : {}),
+    ...(temperature !== undefined ? { temperature } : {}),
+    ...(headers ? { headers } : {}),
     // pi-ai asks for a key; a server that takes none gets no Authorization
     // header at all.
     apiKey: target.apiKey || KEYLESS,
-    fetch: target.apiKey ? target.fetch : withoutAuthorization(target.fetch),
+    fetch: withOwnBody(target.apiKey ? target.fetch : withoutAuthorization(target.fetch)),
     ...(signal ? { signal } : {}),
     ...(maxTokens !== undefined ? { maxTokens } : {}),
     ...(reasoning ? { reasoning } : {}),

@@ -197,7 +197,7 @@ describe('chat through pi-ai', () => {
     );
   });
 
-  it('sends thinking only when set, as the generic switch for a model the catalog lacks', async () => {
+  it('sends thinking only when set, as the AI SDK path did', async () => {
     for (let i = 0; i < 4; i++) {
       answers.push(() => sse([chunk({ role: 'assistant', content: 'Hi' }, 'stop')]));
     }
@@ -220,7 +220,9 @@ describe('chat through pi-ai', () => {
       enable_thinking: true,
       thinking_budget: 2048,
     });
-    expect(sent[3]!.body.reasoning).toEqual({ effort: 'none' });
+    // As the AI SDK path sent it: an OpenRouter model the catalog lacks gets the generic switch.
+    expect(sent[3]!.body.chat_template_kwargs).toEqual({ enable_thinking: false });
+    expect(sent[3]!.body).not.toHaveProperty('reasoning');
   });
 
   it("applies the provider's compat settings", async () => {
@@ -267,5 +269,76 @@ describe('chat through pi-ai', () => {
     expect(message.stopReason).toBe('error');
     expect(message.errorMessage).toMatch(/401|Invalid API key/);
     expect(sent).toHaveLength(1);
+  });
+});
+
+describe('AI SDK calls on a model pi-ai serves', () => {
+  it('runs a tool loop: the call, its result sent back, then the answer', async () => {
+    const { generateText, stepCountIs, tool } = await import('ai');
+    const { z } = await import('zod');
+    answers.push(() =>
+      sse([
+        chunk({
+          role: 'assistant',
+          tool_calls: [
+            {
+              index: 0,
+              id: 'call_1',
+              type: 'function',
+              function: { name: 'lookup', arguments: '{"term":"leaf"}' },
+            },
+          ],
+        }),
+        chunk({}, 'tool_calls'),
+        usage,
+      ]),
+    );
+    answers.push(() =>
+      sse([chunk({ role: 'assistant', content: 'A leaf makes sugar.' }, 'stop'), usage]),
+    );
+    const result = await generateText({
+      model: model('openrouter'),
+      system: 'Answer briefly.',
+      prompt: 'What does a leaf do?',
+      tools: {
+        lookup: tool({
+          description: 'Look a term up',
+          inputSchema: z.object({ term: z.string() }),
+          execute: async ({ term }) => `${term}: makes sugar from light`,
+        }),
+      },
+      stopWhen: stepCountIs(3),
+      maxRetries: 0,
+    });
+    expect(result.text).toBe('A leaf makes sugar.');
+    expect(result.steps).toHaveLength(2);
+    expect(result.totalUsage.inputTokens).toBe(24);
+    const second = sent[1]!.body.messages as Array<Record<string, unknown>>;
+    expect(second.map(({ role }) => role)).toEqual(['system', 'user', 'assistant', 'tool']);
+    expect(second[3]).toMatchObject({
+      role: 'tool',
+      tool_call_id: 'call_1',
+      content: 'leaf: makes sugar from light',
+    });
+    expect(
+      (sent[0]!.body.tools as Array<{ function: { parameters: object } }>)[0]!.function,
+    ).toMatchObject({ name: 'lookup', parameters: { type: 'object' } });
+  });
+
+  it('asks for JSON in the shape a structured output wants', async () => {
+    const { generateText, Output } = await import('ai');
+    const { z } = await import('zod');
+    answers.push(() => sse([chunk({ role: 'assistant', content: '{"title":"Leaves"}' }, 'stop')]));
+    const result = await generateText({
+      model: model('openai', { baseUrl: 'http://llm.internal/v1' }),
+      prompt: 'Title this',
+      output: Output.object({ schema: z.object({ title: z.string() }) }),
+      maxRetries: 0,
+    });
+    expect(result.output).toEqual({ title: 'Leaves' });
+    expect(sent[0]!.body.response_format).toMatchObject({
+      type: 'json_schema',
+      json_schema: { schema: { type: 'object' } },
+    });
   });
 });

@@ -292,7 +292,7 @@ describe('the service call hook', () => {
       'lib/ai/pi/chat.ts',
     ]);
     const providers = fs.readFileSync('lib/ai/providers.ts', 'utf8');
-    expect(providers).toMatch(/attachPiTarget\([^)]*\{[\s\S]*?fetch: transportFetch/);
+    expect(providers).toMatch(/const target: PiChatTarget = \{[\s\S]*?fetch: transportFetch/);
   });
 
   it('is told the owner by every route that calls a service', () => {

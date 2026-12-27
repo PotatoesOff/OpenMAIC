@@ -14,6 +14,8 @@
  */
 import type { Model, OpenAICompletionsCompat } from '@earendil-works/pi-ai';
 
+import type { ThinkingConfig } from '@/lib/types/provider';
+
 export type PiChatModel = Model<'openai-completions'>;
 
 export interface PiChatTarget {
@@ -26,11 +28,16 @@ export interface PiChatTarget {
    */
   fetch: typeof fetch;
   /**
-   * The model catalog knows nothing of the model's thinking: a thinking
-   * setting is then sent as the vLLM-style `chat_template_kwargs` switch, as
-   * the AI SDK path does, unless `compat.thinkingFormat` names the format.
+   * The request fields a thinking setting becomes for this provider and model,
+   * as the AI SDK path sends them (the model catalog's request adapters, and
+   * the vLLM-style switch for a model it does not know). Undefined leaves it
+   * to pi-ai's reasoning format. A provider whose `compat.thinkingFormat` is
+   * set leaves it to pi-ai too.
    */
-  uncataloguedThinking?: boolean;
+  thinkingBody?: (
+    thinking: ThinkingConfig | undefined,
+    hasTools: boolean,
+  ) => { params: Record<string, unknown>; disablesThinking: boolean } | undefined;
 }
 
 const targets = new WeakMap<object, PiChatTarget>();
@@ -91,6 +98,7 @@ export function piChatModel({
   reasoning,
   vision,
   compat,
+  replaysReasoning,
 }: {
   registryId: string;
   modelId: string;
@@ -100,9 +108,15 @@ export function piChatModel({
   reasoning: boolean;
   vision: boolean;
   compat?: OpenAICompletionsCompat;
+  /** The provider wants earlier reasoning back on assistant turns (DeepSeek-style models). */
+  replaysReasoning?: boolean;
 }): PiChatModel {
   const provider = piProviderId(registryId, baseUrl);
-  const merged = { ...registryCompat(provider), ...(compat ?? {}) };
+  const merged = {
+    ...registryCompat(provider),
+    ...(replaysReasoning ? { requiresReasoningContentOnAssistantMessages: true } : {}),
+    ...(compat ?? {}),
+  };
   return {
     id: modelId,
     name: modelId,

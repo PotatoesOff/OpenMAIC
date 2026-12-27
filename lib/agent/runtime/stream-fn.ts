@@ -41,7 +41,7 @@ import {
 } from 'ai';
 import { recordModelCallUsage, streamLLM } from '@/lib/ai/llm';
 import { attachedModelFallback } from '@/lib/ai/model-fallbacks';
-import { piTransportMessages, streamPiChat } from '@/lib/ai/pi/chat';
+import { piErrorMessage, piTransportMessages, streamPiChat } from '@/lib/ai/pi/chat';
 import { piTargetOf, type PiChatTarget } from '@/lib/ai/pi/target';
 import { inModelCall } from '@/lib/server/service-calls/scope';
 import { mapStreamPart, readStreamDelta } from '@/lib/ai/stream-parts';
@@ -699,7 +699,7 @@ async function pumpPi(
         continue;
       }
     }
-    settleError('error', new Error(failure.errorMessage || 'LLM stream error'));
+    settleError('error', new Error(piErrorMessage(failure.errorMessage || 'LLM stream error')));
     return;
   }
 }

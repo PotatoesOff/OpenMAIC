@@ -261,7 +261,8 @@ describe('a workspace chat provider on the pinned transport', () => {
     const { model } = await resolveModel({ stage: STAGE, workspaceId: WORKSPACE });
     const result = await generateText({ model, prompt: 'hi', maxRetries: 0 });
 
-    expect(result.text).toBe('OK');
+    // pi-ai serves this endpoint, and it streams every request.
+    expect(result.text).toBe('Hello, pinned world! More text here.');
     expect(managed.requests()).toBe(1);
     expect(managed.lastHeaders()!.authorization).toBe('Bearer server-key');
   }, 20_000);

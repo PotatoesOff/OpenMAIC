@@ -58,7 +58,7 @@ const answerText: Service['answer'] = ({ body }, response) => {
       usage,
     });
   }
-  response.writeHead(200, { 'content-type': 'text/event-stream' });
+  response.writeHead(200, { 'content-type': 'text/event-stream', 'x-request-id': 'req-2' });
   response.write(chunk({ role: 'assistant', content: 'Hello' }));
   response.end(ending);
 };
@@ -206,7 +206,7 @@ describe('the response of a model call', () => {
     return found;
   }
 
-  it('can be read whole: headers, JSON and the last part of a stream', async () => {
+  it('can be read whole: headers and the last part of a stream, whole call or streamed', async () => {
     const found = reading(async (copy) => ({
       id: copy.headers.get('x-request-id'),
       body: await copy.text(),
@@ -214,11 +214,14 @@ describe('the response of a model call', () => {
     const languageModel = await model();
     await callLLM({ model: languageModel, prompt: 'Hello' }, 'quiz-grade');
     await streamed(languageModel);
-    const [whole, stream] = (await Promise.all(found)) as { id: string | null; body: string }[];
-    expect(whole.id).toBe('req-1');
-    expect(JSON.parse(whole.body).usage).toEqual(usage);
-    expect(stream.body).toContain(JSON.stringify(usage));
-    expect(stream.body.trimEnd().endsWith('[DONE]')).toBe(true);
+    // pi-ai serves this provider, and it streams the whole call too.
+    const answers = (await Promise.all(found)) as { id: string | null; body: string }[];
+    expect(answers).toHaveLength(2);
+    for (const answer of answers) {
+      expect(answer.id).toBe('req-2');
+      expect(answer.body).toContain(JSON.stringify(usage));
+      expect(answer.body.trimEnd().endsWith('[DONE]')).toBe(true);
+    }
   });
 
   it('reaches the caller part by part while the host reads slowly, or fails at it', async () => {

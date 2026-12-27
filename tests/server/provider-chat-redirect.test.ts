@@ -22,17 +22,6 @@ vi.mock('node:dns', () => ({
 import { fetchWithRedirectValidation } from '@/lib/server/fetch-with-redirect-validation';
 import { getModel } from '@/lib/ai/providers';
 
-function chatCompletionBody(text: string): string {
-  return JSON.stringify({
-    id: 'chatcmpl-redirect-test',
-    object: 'chat.completion',
-    created: 1,
-    model: 'gpt-4o-mini',
-    choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: 'stop' }],
-    usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
-  });
-}
-
 describe('chat-completion model fetch re-validates redirect hops', () => {
   beforeEach(() => {
     vi.resetModules();
@@ -94,10 +83,23 @@ describe('chat-completion model fetch re-validates redirect hops', () => {
         }),
       )
       .mockResolvedValueOnce(
-        new Response(chatCompletionBody('redirected ok'), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        }),
+        // pi-ai serves this endpoint and streams.
+        new Response(
+          `data: ${JSON.stringify({
+            id: 'chatcmpl-redirect-test',
+            object: 'chat.completion.chunk',
+            created: 1,
+            model: 'gpt-4o-mini',
+            choices: [
+              {
+                index: 0,
+                delta: { role: 'assistant', content: 'redirected ok' },
+                finish_reason: 'stop',
+              },
+            ],
+          })}\n\ndata: [DONE]\n\n`,
+          { status: 200, headers: { 'content-type': 'text/event-stream' } },
+        ),
       );
     vi.stubGlobal('fetch', fetchMock);
 
