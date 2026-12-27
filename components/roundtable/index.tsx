@@ -811,7 +811,7 @@ export function Roundtable({
   const referencePill = elementReferencePill ? (
     <div
       data-testid="slide-element-reference-pill"
-      className="pointer-events-auto flex max-w-[min(520px,calc(100cqw-3rem))] items-center gap-2 rounded-full border border-violet-200 bg-white/95 px-3 py-1.5 text-xs shadow-lg backdrop-blur dark:border-violet-700 dark:bg-gray-900/95"
+      className="pointer-events-auto flex max-w-[min(520px,calc(100cqw-3rem))] items-center gap-2 rounded-full border border-violet-200 bg-white/95 px-3 py-1.5 text-xs dark:border-violet-700 dark:bg-gray-900/95"
       onClick={(event) => event.stopPropagation()}
     >
       <Quote className="h-3.5 w-3.5 shrink-0 text-violet-600 dark:text-violet-400" />
@@ -899,7 +899,7 @@ export function Roundtable({
             )}
             style={{ right: chatCollapsed === false ? (chatAreaWidth ?? 320) : 0 }}
           >
-            <div className="mb-3 px-2 py-1 rounded-full bg-white/70 dark:bg-black/60 backdrop-blur-xl border border-gray-200/60 dark:border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.08)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.4)] pointer-events-auto">
+            <div className="mb-3 px-2 py-1 rounded-full bg-white/70 dark:bg-black/60 border border-gray-200/60 dark:border-white/10 pointer-events-auto">
               {toolbar}
             </div>
           </div>
@@ -921,7 +921,7 @@ export function Roundtable({
                 ease: 'easeOut',
               }}
               className={cn(
-                'bottom-20 -translate-x-1/2 z-[50] bg-gray-100/80 dark:bg-gray-800/80 backdrop-blur-md text-gray-700 dark:text-white px-3.5 py-1.5 rounded-full text-xs font-medium pointer-events-none',
+               'bottom-20 -translate-x-1/2 z-[50] bg-gray-100/80 dark:bg-gray-800/80 text-gray-700 dark:text-white px-3.5 py-1.5 rounded-full text-xs font-medium pointer-events-none',
                 overStage ? 'absolute left-1/2' : 'fixed',
               )}
               style={
@@ -1011,7 +1011,7 @@ export function Roundtable({
               >
                 <button
                   onClick={() => (asrEnabled ? handleToggleVoice() : handleToggleInput())}
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-full bg-white/70 dark:bg-black/50 backdrop-blur-xl border border-amber-400/50 dark:border-amber-500/50 shadow-[0_0_16px_rgba(245,158,11,0.2),0_8px_32px_rgba(0,0,0,0.06)] dark:shadow-[0_0_16px_rgba(245,158,11,0.25),0_8px_32px_rgba(0,0,0,0.4)] text-amber-600 dark:text-amber-400 text-sm font-semibold tracking-wide hover:bg-gray-100/80 dark:hover:bg-black/60 hover:border-amber-500/70 dark:hover:border-amber-400/70 hover:shadow-[0_0_24px_rgba(245,158,11,0.25)] dark:hover:shadow-[0_0_24px_rgba(245,158,11,0.35)] transition-all active:scale-95 animate-pulse"
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-full bg-white/70 dark:bg-black/50 border border-amber-400/50 dark:border-amber-500/50 text-amber-600 dark:text-amber-400 text-sm font-semibold tracking-wide hover:bg-gray-100/80 dark:hover:bg-black/60 hover:border-amber-500/70 dark:hover:border-amber-400/70 transition-all active:scale-95 animate-pulse"
                 >
                   {asrEnabled ? <Mic className="w-4 h-4" /> : <MessageSquare className="w-4 h-4" />}
                   {t('roundtable.yourTurn')}
@@ -1027,7 +1027,7 @@ export function Roundtable({
                 initial={{ opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.9 }}
-                className="flex items-center gap-2 px-4 py-2 bg-white/70 dark:bg-black/50 backdrop-blur-xl rounded-full border border-gray-200/60 dark:border-white/10"
+                className="flex items-center gap-2 px-4 py-2 bg-white/70 dark:bg-black/50 rounded-full border border-gray-200/60 dark:border-white/10"
               >
                 <div className="flex gap-1">
                   {[0, 0.2, 0.4].map((delay) => (
@@ -1100,7 +1100,7 @@ export function Roundtable({
               >
                 <div
                   ref={presentationActionAnchorRef}
-                  className="flex items-center gap-2.5 rounded-full bg-white/70 dark:bg-black/60 backdrop-blur-xl border border-gray-200/60 dark:border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.08)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.4)] px-2.5 py-2"
+                  className="flex items-center gap-2.5 rounded-full bg-white/70 dark:bg-black/60 border border-gray-200/60 dark:border-white/10 px-2.5 py-2"
                 >
                   {/* Speaking / discussion-requesting agent avatar — shows when
                       a student agent is actively speaking OR a discussion request
@@ -1118,7 +1118,7 @@ export function Roundtable({
                         className="shrink-0 overflow-hidden"
                       >
                         <div className="relative w-10 h-10 rounded-full flex items-center justify-center">
-                          <div className="absolute inset-0 rounded-full border-2 border-blue-500 shadow-[0_0_6px_rgba(59,130,246,0.3)] transition-all duration-300" />
+                          <div className="absolute inset-0 rounded-full border-2 border-blue-500 transition-all duration-300" />
                           <div className="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-800 overflow-hidden relative z-10 text-lg">
                             <AvatarDisplay
                               src={
@@ -1215,9 +1215,9 @@ export function Roundtable({
                         className={cn(
                           'absolute inset-0 rounded-full border-2 transition-all duration-300',
                           isCueUser
-                            ? 'border-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.4)] animate-pulse'
+                            ?'border-amber-500 animate-pulse'
                             : activeRole === 'user' || isInputOpen
-                              ? 'border-purple-500 shadow-[0_0_6px_rgba(168,85,247,0.3)]'
+                              ?'border-purple-500'
                               : 'border-gray-300/40 dark:border-white/20 group-hover:border-purple-400/50',
                         )}
                       />
@@ -1356,8 +1356,8 @@ export function Roundtable({
           // Its height moves with the fold, not with the drag that sizes it.
           'w-full flex flex-col relative z-10 transition-[height,background-color,border-color] duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)] data-[dragging=true]:transition-none motion-reduce:transition-none',
           isPresenting && !controlsVisible
-            ? 'border-t border-transparent bg-transparent backdrop-blur-none'
-            : 'border-t border-gray-100 dark:border-gray-800 bg-white/60 dark:bg-gray-800/60 backdrop-blur-md',
+            ?'border-t border-transparent bg-transparent'
+            :'border-t border-n-line bg-background',
         )}
       >
         {/* One edge in both states, so a fold mid-drag keeps the same handle under the pointer. */}
@@ -1380,7 +1380,7 @@ export function Roundtable({
           {/* Left: Teacher identity */}
           <div
             className={cn(
-              'w-[90px] shrink-0 flex flex-col border-r border-gray-100/50 dark:border-gray-700/50 bg-white/40 dark:bg-gray-900/40 overflow-visible relative transition-opacity duration-300',
+              'w-[90px] shrink-0 flex flex-col border-r border-n-line bg-transparent overflow-visible relative transition-opacity duration-300',
               isPresenting && !controlsVisible && 'opacity-0 pointer-events-none',
             )}
           >
@@ -1411,12 +1411,12 @@ export function Roundtable({
                           className={cn(
                             'absolute inset-0 rounded-full border-2 transition-all duration-500',
                             activeRole === 'teacher'
-                              ? 'border-purple-500 dark:border-purple-400 shadow-[0_0_12px_rgba(168,85,247,0.4)]'
+                              ?'border-purple-500 dark:border-purple-400'
                               : 'border-gray-200 dark:border-gray-700 group-hover:border-purple-300 dark:group-hover:border-purple-600',
                           )}
                         />
 
-                        <div className="w-10 h-10 rounded-full bg-white dark:bg-gray-800 overflow-hidden relative z-10 shadow-sm border border-gray-50 dark:border-gray-700">
+                        <div className="w-10 h-10 rounded-full bg-white dark:bg-gray-800 overflow-hidden relative z-10 border border-gray-50 dark:border-gray-700">
                           <img
                             src={teacherAvatar}
                             alt={teacherName}
@@ -1433,7 +1433,7 @@ export function Roundtable({
 
                       <span
                         className={cn(
-                          'max-w-[80px] truncate px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase border shadow-sm transition-all duration-300 bg-white/90 dark:bg-gray-800/90',
+                         'max-w-[80px] truncate px-1.5 py-0.5 rounded text-xs font-medium border transition-all duration-300 bg-white/90 dark:bg-gray-800/90',
                           activeRole === 'teacher' && !speakingStudent
                             ? 'text-purple-600 dark:text-purple-400 border-purple-200 dark:border-purple-700'
                             : 'text-gray-400 dark:text-gray-500 border-gray-100 dark:border-gray-700 group-hover:text-purple-500 dark:group-hover:text-purple-400 group-hover:border-purple-200 dark:group-hover:border-purple-600',
@@ -1523,7 +1523,7 @@ export function Roundtable({
                     times: [0, 0.15, 0.7, 1],
                     ease: 'easeOut',
                   }}
-                  className="absolute top-1 left-1/2 -translate-x-1/2 z-50 bg-gray-800/80 backdrop-blur-md text-white px-3.5 py-1.5 rounded-full text-xs font-medium pointer-events-none"
+                  className="absolute top-1 left-1/2 -translate-x-1/2 z-50 bg-gray-800/80 text-white px-3.5 py-1.5 rounded-full text-xs font-medium pointer-events-none"
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-gray-400 inline-block mr-1.5" />
                   {endFlashSessionType === 'discussion'
@@ -1542,7 +1542,7 @@ export function Roundtable({
                   if (isRecording || isProcessing) cancelRecording();
                 }
               }}
-              className="relative w-full h-full rounded-[2.5rem] bg-gradient-to-b from-white/40 to-white/80 dark:from-gray-800/40 dark:to-gray-800/80 backdrop-blur-xl border border-white/50 dark:border-gray-700/50 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.05),inset_0_1px_0_0_rgba(255,255,255,0.9)] dark:shadow-[0_20px_60px_-15px_rgba(0,0,0,0.3)] flex flex-col justify-center px-6 overflow-hidden group transition-all duration-700 cursor-default @container"
+              className="relative w-full h-full rounded-lg bg-transparent flex flex-col justify-center px-6 overflow-hidden group transition-all duration-700 cursor-default @container"
             >
               {elementReferencePill && (
                 <div className="absolute left-1/2 top-2 z-30 -translate-x-1/2">{referencePill}</div>
@@ -1566,7 +1566,7 @@ export function Roundtable({
                   >
                     <div
                       data-testid="roundtable-non-presentation-input-panel"
-                      className="relative w-fit max-w-[85%] sm:max-w-[65%] min-w-[200px] sm:min-w-[300px] bg-white/90 dark:bg-gray-800/90 backdrop-blur-md p-2 pr-2 rounded-2xl rounded-br-none shadow-2xl border border-purple-200 dark:border-purple-700 flex items-end gap-2 ring-1 ring-purple-100/50 dark:ring-purple-800/50"
+                      className="relative w-fit max-w-[85%] sm:max-w-[65%] min-w-[200px] sm:min-w-[300px] bg-white/90 dark:bg-gray-800/90 p-2 pr-2 rounded-lg rounded-br-none border border-purple-200 dark:border-purple-700 flex items-end gap-2 ring-1 ring-purple-100/50 dark:ring-purple-800/50"
                     >
                       <div className="pl-4 flex-1 py-1 min-w-0">
                         <textarea
@@ -1591,10 +1591,10 @@ export function Roundtable({
                         onClick={handleSendMessage}
                         disabled={isSendCooldown}
                         className={cn(
-                          'p-2.5 text-white rounded-xl transition shadow-md mb-0.5 shrink-0',
+                         'p-2.5 text-white rounded-xl transition mb-0.5 shrink-0',
                           isSendCooldown
-                            ? 'bg-gray-400 dark:bg-gray-600 cursor-not-allowed shadow-gray-200 dark:shadow-gray-900/50'
-                            : 'bg-purple-600 hover:bg-purple-700 dark:bg-purple-500 dark:hover:bg-purple-600 shadow-purple-200 dark:shadow-purple-900/50',
+                            ?'bg-gray-400 dark:bg-gray-600 cursor-not-allowed'
+                            :'bg-purple-600 hover:bg-purple-700 dark:bg-purple-500 dark:hover:bg-purple-600',
                         )}
                       >
                         {isSendCooldown ? (
@@ -1623,13 +1623,13 @@ export function Roundtable({
                     className="absolute right-4 top-1/2 -translate-y-1/2 z-30 flex items-center gap-4 pr-2 pointer-events-none"
                   >
                     <div className="flex flex-col-reverse items-end gap-1 mr-[-10px] relative z-20">
-                      <div className="flex items-center gap-0.5 h-8 px-2 py-1.5 bg-white/80 dark:bg-gray-800/80 backdrop-blur-md rounded-xl border border-purple-100 dark:border-purple-800 shadow-sm">
+                      <div className="flex items-center gap-0.5 h-8 px-2 py-1.5 bg-white/80 dark:bg-gray-800/80 rounded-xl border border-purple-100 dark:border-purple-800">
                         <VoiceWaveformBars barClassName="bg-gradient-to-t from-purple-500 to-indigo-600 dark:from-purple-400 dark:to-indigo-500" />
                       </div>
                       <motion.div
                         initial={{ opacity: 0, x: 10 }}
                         animate={{ opacity: 1, x: 0 }}
-                        className="text-[10px] font-bold tracking-widest text-purple-600 dark:text-purple-400 uppercase bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm px-2 py-0.5 rounded-full shadow-sm border border-purple-100/50 dark:border-purple-800/50 mr-1"
+                        className="text-xs font-medium text-n-ink-2 bg-white/90 dark:bg-gray-800/90 px-2 py-0.5 rounded-full border border-purple-100/50 dark:border-purple-800/50 mr-1"
                       >
                         {isProcessing ? t('roundtable.processing') : t('roundtable.listening')}
                       </motion.div>
@@ -1639,7 +1639,7 @@ export function Roundtable({
                       className="pointer-events-auto relative group cursor-pointer"
                       onClick={handleToggleVoice}
                     >
-                      <div className="relative w-16 h-16 rounded-full bg-gradient-to-br from-purple-600 to-indigo-700 dark:from-purple-500 dark:to-indigo-600 shadow-[0_4px_20px_rgba(147,51,234,0.3)] flex items-center justify-center z-20 group-hover:scale-105 transition-transform duration-300 border border-white/20 dark:border-white/10">
+                      <div className="relative w-16 h-16 rounded-full bg-gradient-to-br from-purple-600 to-indigo-700 dark:from-purple-500 dark:to-indigo-600 flex items-center justify-center z-20 group-hover:scale-105 transition-transform duration-300 border border-white/20 dark:border-white/10">
                         <Mic className="w-6 h-6 text-white" />
                       </div>
                       <div className="absolute inset-0 rounded-full border-2 border-purple-500 dark:border-purple-400 opacity-40 animate-[ping_2s_ease-in-out_infinite] z-10" />
@@ -1657,7 +1657,7 @@ export function Roundtable({
                     initial={{ opacity: 0, scale: 0.9 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.9 }}
-                    className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 flex items-center gap-2 px-4 py-2 bg-white/90 dark:bg-gray-800/90 backdrop-blur-md rounded-full shadow-sm border border-gray-100 dark:border-gray-700"
+                    className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 flex items-center gap-2 px-4 py-2 bg-white/90 dark:bg-gray-800/90 rounded-full border border-gray-100 dark:border-gray-700"
                   >
                     <div className="flex gap-1">
                       <motion.div
@@ -1773,16 +1773,16 @@ export function Roundtable({
                             ease: 'easeInOut',
                           }}
                           className={cn(
-                            'relative w-11 h-11 rounded-full flex items-center justify-center shadow-lg cursor-pointer hover:shadow-xl active:scale-95 z-10 bg-gradient-to-br',
+                           'relative w-11 h-11 rounded-full flex items-center justify-center cursor-pointer active:scale-95 z-10 bg-gradient-to-br',
                             asrEnabled
-                              ? 'from-amber-400 to-orange-500 dark:from-amber-500 dark:to-orange-600 shadow-amber-400/30 dark:shadow-amber-600/20 hover:shadow-amber-400/40 dark:hover:shadow-amber-600/30'
-                              : 'from-purple-400 to-indigo-500 dark:from-purple-500 dark:to-indigo-600 shadow-purple-400/30 dark:shadow-purple-600/20 hover:shadow-purple-400/40 dark:hover:shadow-purple-600/30',
+                              ?'from-amber-400 to-orange-500 dark:from-amber-500 dark:to-orange-600'
+                              :'from-purple-400 to-indigo-500 dark:from-purple-500 dark:to-indigo-600',
                           )}
                         >
                           {asrEnabled ? (
-                            <Mic className="w-[18px] h-[18px] text-white drop-shadow-sm" />
+                            <Mic className="w-[18px] h-[18px] text-white" />
                           ) : (
-                            <MessageSquare className="w-[18px] h-[18px] text-white drop-shadow-sm" />
+                            <MessageSquare className="w-[18px] h-[18px] text-white" />
                           )}
                         </motion.button>
                       </div>
@@ -1868,7 +1868,7 @@ export function Roundtable({
                   >
                     {/* On wide stages the width stops short of the centered mic cue */}
                     {suggestedReplies(
-                      'w-full @[36rem]:w-[min(420px,calc(50%-3.5rem))] max-h-[var(--dock-bubble-max,110px)] shadow-sm @max-[36rem]:pl-2 @max-[36rem]:pr-3',
+                     'w-full @[36rem]:w-[min(420px,calc(50%-3.5rem))] max-h-[var(--dock-bubble-max,110px)] @max-[36rem]:pl-2 @max-[36rem]:pr-3',
                     )}
                   </motion.div>
                 ) : bubbleRole ? (
@@ -1913,17 +1913,17 @@ export function Roundtable({
                           onPlayPause?.();
                         }}
                         className={cn(
-                          'relative px-4 pt-2 pb-3 rounded-2xl text-[15px] leading-relaxed transition-all [[data-dragging=true]_&]:transition-none border w-[min(var(--dock-bubble-width,420px),calc(100%-3rem))] group/bubble flex flex-col min-h-[var(--dock-bubble-min,0px)] max-h-[var(--dock-bubble-max,110px)]',
+                         'relative px-4 pt-2 pb-3 rounded-lg text-[15px] leading-relaxed transition-all [[data-dragging=true]_&]:transition-none border w-[min(var(--dock-bubble-width,420px),calc(100%-3rem))] group/bubble flex flex-col min-h-[var(--dock-bubble-min,0px)] max-h-[var(--dock-bubble-max,110px)]',
                           bubbleRole === 'teacher' ? 'pl-4 pr-10' : 'pl-4 pr-10',
                           bubbleRole === 'user'
-                            ? 'bg-purple-600/95 dark:bg-purple-500/95 backdrop-blur-sm border-purple-400/40 dark:border-purple-300/40 text-white rounded-br-sm shadow-md shadow-purple-300/30 dark:shadow-purple-800/30'
+                            ?'bg-purple-600/95 dark:bg-purple-500/95 border-purple-400/40 dark:border-purple-300/40 text-white rounded-br-sm'
                             : bubbleRole === 'agent'
                               ? cn(
-                                  'bg-blue-50/95 dark:bg-blue-950/60 backdrop-blur-sm border-blue-200/60 dark:border-blue-800/60 text-gray-700 dark:text-gray-200 rounded-br-sm shadow-sm',
+                                 'bg-blue-50/95 dark:bg-blue-950/60 border-blue-200/60 dark:border-blue-800/60 text-gray-700 dark:text-gray-200 rounded-br-sm',
                                   (isInLiveFlow || isTopicPending) &&
-                                    'hover:shadow-md cursor-pointer',
+                                   'cursor-pointer',
                                 )
-                              : 'bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700 text-gray-700 dark:text-gray-200 rounded-bl-sm shadow-sm hover:shadow-md cursor-pointer',
+                              :'bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700 text-gray-700 dark:text-gray-200 rounded-bl-sm cursor-pointer',
                         )}
                       >
                         {bubbleRole &&
@@ -1944,7 +1944,7 @@ export function Roundtable({
                               >
                                 <div
                                   className={cn(
-                                    'w-6 h-6 rounded-full overflow-hidden border-2 shadow-sm',
+                                   'w-6 h-6 rounded-full overflow-hidden border-2',
                                     bubbleRole === 'user'
                                       ? 'border-purple-400 dark:border-purple-500'
                                       : bubbleRole === 'agent'
@@ -2116,7 +2116,7 @@ export function Roundtable({
           {/* Right: Participants area */}
           <div
             className={cn(
-              'w-[140px] shrink-0 flex flex-col py-3 border-l border-gray-100/50 dark:border-gray-700/50 bg-gray-50/30 dark:bg-gray-900/30 overflow-visible transition-opacity duration-300',
+              'w-[140px] shrink-0 flex flex-col py-3 border-l border-n-line bg-transparent overflow-visible transition-opacity duration-300',
               isPresenting && !controlsVisible && 'opacity-0 pointer-events-none',
             )}
           >
@@ -2208,7 +2208,7 @@ export function Roundtable({
                                 className={cn(
                                   'absolute inset-0 rounded-full border-2 transition-all duration-300',
                                   isSpeaking
-                                    ? 'border-purple-500 dark:border-purple-400 shadow-[0_0_8px_rgba(168,85,247,0.4)]'
+                                    ?'border-purple-500 dark:border-purple-400'
                                     : 'border-white dark:border-gray-700',
                                 )}
                               />
@@ -2350,11 +2350,11 @@ export function Roundtable({
                       }}
                       disabled={!asrEnabled}
                       className={cn(
-                        'w-8 h-8 rounded-full border flex items-center justify-center transition-all active:scale-95 shadow-sm',
+                       'w-8 h-8 rounded-full border flex items-center justify-center transition-all active:scale-95',
                         !asrEnabled
                           ? 'bg-gray-100 dark:bg-gray-800/50 text-gray-300 dark:text-gray-600 border-gray-200 dark:border-gray-700 cursor-not-allowed'
                           : isVoiceOpen
-                            ? 'bg-purple-600 dark:bg-purple-500 border-purple-600 dark:border-purple-500 text-white shadow-purple-200 dark:shadow-purple-800'
+                            ?'bg-purple-600 dark:bg-purple-500 border-purple-600 dark:border-purple-500 text-white'
                             : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-400 dark:text-gray-500 hover:bg-purple-50 dark:hover:bg-purple-900/20 hover:text-purple-600 dark:hover:text-purple-400 hover:border-purple-200 dark:hover:border-purple-700',
                       )}
                     >
@@ -2370,9 +2370,9 @@ export function Roundtable({
                         handleToggleInput();
                       }}
                       className={cn(
-                        'w-8 h-8 rounded-full border flex items-center justify-center transition-all active:scale-95 shadow-sm',
+                       'w-8 h-8 rounded-full border flex items-center justify-center transition-all active:scale-95',
                         isInputOpen
-                          ? 'bg-purple-600 dark:bg-purple-500 border-purple-600 dark:border-purple-500 text-white shadow-purple-200 dark:shadow-purple-800'
+                          ?'bg-purple-600 dark:bg-purple-500 border-purple-600 dark:border-purple-500 text-white'
                           : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-400 dark:text-gray-500 hover:bg-purple-50 dark:hover:bg-purple-900/20 hover:text-purple-600 dark:hover:text-purple-400 hover:border-purple-200 dark:hover:border-purple-700',
                       )}
                     >
@@ -2402,16 +2402,16 @@ export function Roundtable({
                     className={cn(
                       'absolute inset-0 rounded-full border-2 transition-all duration-300',
                       isCueUser
-                        ? 'border-amber-500 dark:border-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.4)] animate-pulse'
+                        ?'border-amber-500 dark:border-amber-400 animate-pulse'
                         : activeRole === 'user' || isInputOpen
-                          ? 'border-purple-600 dark:border-purple-400 shadow-[0_0_8px_rgba(168,85,247,0.3)]'
+                          ?'border-purple-600 dark:border-purple-400'
                           : 'border-white dark:border-gray-700 group-hover:border-purple-200 dark:group-hover:border-purple-600',
                     )}
                   />
-                  <div className="w-14 h-14 rounded-full bg-gray-50 dark:bg-gray-800 overflow-hidden relative z-10 shadow-sm border border-gray-50 dark:border-gray-700 text-2xl">
+                  <div className="w-14 h-14 rounded-full bg-gray-50 dark:bg-gray-800 overflow-hidden relative z-10 border border-gray-50 dark:border-gray-700 text-2xl">
                     <AvatarDisplay src={userAvatar} alt={t('roundtable.you')} />
                   </div>
-                  <div className="absolute top-0 right-0 w-5 h-5 bg-white dark:bg-gray-800 rounded-full flex items-center justify-center shadow-md border border-gray-100 dark:border-gray-700 z-20">
+                  <div className="absolute top-0 right-0 w-5 h-5 bg-white dark:bg-gray-800 rounded-full flex items-center justify-center border border-gray-100 dark:border-gray-700 z-20">
                     <div
                       className={cn(
                         'w-1.5 h-1.5 rounded-full',
@@ -2429,7 +2429,7 @@ export function Roundtable({
                       initial={{ opacity: 0, y: 4, scale: 0.9 }}
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 4, scale: 0.9 }}
-                      className="absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-0.5 bg-amber-500 text-white text-[9px] font-bold rounded-full shadow-sm z-30"
+                      className="absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-0.5 bg-amber-500 text-white text-[9px] font-bold rounded-full z-30"
                     >
                       {t('roundtable.yourTurn')}
                     </motion.div>

@@ -141,7 +141,7 @@ export const ProactiveCard = ({
             e.stopPropagation();
             onSkip();
           }}
-          className="absolute -top-2 -right-2 w-6 h-6 bg-white dark:bg-gray-800 shadow-md border border-gray-100 dark:border-gray-700 rounded-full flex items-center justify-center text-gray-400 hover:text-red-500 hover:scale-110 transition-all z-20 group/close"
+          className="absolute -top-2 -right-2 w-6 h-6 bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-full flex items-center justify-center text-gray-400 hover:text-red-500 hover:scale-110 transition-all z-20 group/close"
           title={t('proactiveCard.skip')}
         >
           <X className="w-3 h-3 stroke-[2.5]" />
@@ -157,7 +157,7 @@ export const ProactiveCard = ({
         />
 
         {/* Card body */}
-        <div className="bg-white/95 dark:bg-gray-800/95 backdrop-blur-sm p-3.5 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.12)] border border-gray-100 dark:border-gray-700 flex flex-col gap-2.5 relative overflow-hidden">
+        <div className="bg-white/95 dark:bg-gray-800/95 p-3.5 rounded-lg border border-gray-100 dark:border-gray-700 flex flex-col gap-2.5 relative overflow-hidden">
           {/* Progress Bar */}
           <div className="absolute top-0 left-0 right-0 h-1 bg-gray-50/50 dark:bg-gray-700/50">
             <div
@@ -216,7 +216,7 @@ export const ProactiveCard = ({
                 e.stopPropagation();
                 onListen();
               }}
-              className="flex-1 py-2 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 dark:from-amber-500 dark:to-amber-600 dark:hover:from-amber-600 dark:hover:to-amber-700 text-white text-[11px] font-black rounded-lg flex items-center justify-center gap-1.5 transition-all active:scale-[0.97] shadow-sm shadow-amber-200/50 dark:shadow-amber-800/50"
+              className="flex-1 py-2 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 dark:from-amber-500 dark:to-amber-600 dark:hover:from-amber-600 dark:hover:to-amber-700 text-white text-[11px] font-black rounded-lg flex items-center justify-center gap-1.5 transition-all active:scale-[0.97]"
             >
               <Play className="w-3 h-3 fill-current" /> {t('proactiveCard.join')}
             </button>

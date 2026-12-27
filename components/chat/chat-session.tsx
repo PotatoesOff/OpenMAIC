@@ -9,6 +9,7 @@ import { useI18n } from '@/lib/hooks/use-i18n';
 import { AvatarDisplay } from '@/components/ui/avatar-display';
 import { CircleStop, MessageCircleMore } from 'lucide-react';
 import { InlineActionTag } from './inline-action-tag';
+import { Message, MessageContent, MessageResponse } from '@/components/ai-elements/message';
 import { useUserProfileStore } from '@/lib/store/user-profile';
 import { useSoftCloseCountdown } from './use-soft-close-countdown';
 
@@ -73,33 +74,14 @@ const MessageBubble = memo(function MessageBubble({
   // Loading dots (between agent_start and first text_delta)
   if (!hasContent && isActive && message.role === 'assistant') {
     return (
-      <div className="flex gap-1.5 items-center py-1.5 px-1">
-        <span
-          className={cn(
-            'w-1.5 h-1.5 rounded-full animate-pulse',
-            isTeacher
-              ? 'bg-purple-400/70 dark:bg-purple-500/70'
-              : 'bg-indigo-400/70 dark:bg-indigo-500/70',
-          )}
-        />
-        <span
-          className={cn(
-            'w-1.5 h-1.5 rounded-full animate-pulse',
-            isTeacher
-              ? 'bg-purple-400/70 dark:bg-purple-500/70'
-              : 'bg-indigo-400/70 dark:bg-indigo-500/70',
-          )}
-          style={{ animationDelay: '200ms' }}
-        />
-        <span
-          className={cn(
-            'w-1.5 h-1.5 rounded-full animate-pulse',
-            isTeacher
-              ? 'bg-purple-400/70 dark:bg-purple-500/70'
-              : 'bg-indigo-400/70 dark:bg-indigo-500/70',
-          )}
-          style={{ animationDelay: '400ms' }}
-        />
+      <div className="flex gap-1 items-center py-2" aria-hidden="true">
+        {[0, 200, 400].map((delay) => (
+          <span
+            key={delay}
+            className="size-1.5 rounded-full bg-n-ink-3 animate-pulse"
+            style={{ animationDelay: `${delay}ms` }}
+          />
+        ))}
       </div>
     );
   }
@@ -112,35 +94,20 @@ const MessageBubble = memo(function MessageBubble({
   );
 
   return (
-    <div
-      data-chat-bubble={isUser ? 'user' : 'agent'}
-      className={cn(
-        'inline-block px-2.5 py-1.5 rounded-xl text-[12px] leading-relaxed max-w-full text-left transition-shadow duration-300',
-        isUser
-          ? 'bg-gradient-to-br from-purple-600 to-purple-700 dark:from-purple-500 dark:to-purple-600 text-white rounded-tr-sm shadow-sm shadow-purple-300/30 dark:shadow-purple-900/50 ring-1 ring-purple-500/20'
-          : isTeacher
-            ? 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-100 dark:border-gray-700 rounded-tl-sm shadow-sm'
-            : 'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-900 dark:text-indigo-200 border border-indigo-100/50 dark:border-indigo-800/50 rounded-tl-sm',
-      )}
-    >
-      <span className="whitespace-pre-wrap break-words">
+    <Message from={isUser ? 'user' : 'assistant'} data-chat-bubble={isUser ? 'user' : 'agent'}>
+      <MessageContent className={cn(!isUser && !isTeacher && 'text-n-ink')}>
         {parts.map((part: MessagePart, i: number) => {
           if (part.type === 'text' || part.type === 'step-start') {
             const text = part.type === 'text' ? part.text : '';
             if (!text) return null;
-
             const isLast = i === lastTextIdx;
-
             return (
-              <span key={`${message.id}-${i}`}>
-                {text}
-                {isLive && isLast && (
-                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-current opacity-50 animate-pulse ml-1 align-middle" />
-                )}
+              <div key={`${message.id}-${i}`} className="break-words">
+                <MessageResponse isAnimating={isLive && isLast}>{text}</MessageResponse>
                 {message.metadata?.interrupted && isLast && !isLive && (
-                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500 ml-1 align-middle" />
+                  <span className="inline-block size-1.5 rounded-full bg-n-red ml-1 align-middle" />
                 )}
-              </span>
+              </div>
             );
           }
 
@@ -156,8 +123,8 @@ const MessageBubble = memo(function MessageBubble({
 
           return null;
         })}
-      </span>
-    </div>
+      </MessageContent>
+    </Message>
   );
 });
 
@@ -234,7 +201,7 @@ export function ChatSessionComponent({
   if (session.messages.length === 0 && !isActive) {
     return (
       <div className="h-20 flex items-center justify-center text-center px-2">
-        <p className="text-[10px] text-gray-400 dark:text-gray-500">{t('chat.noMessages')}</p>
+        <p className="text-xs text-n-ink-2">{t('chat.noMessages')}</p>
       </div>
     );
   }
@@ -265,45 +232,17 @@ export function ChatSessionComponent({
               data-active-message={isActiveBubble || undefined}
               ref={isActiveBubble ? activeBubbleRef : undefined}
               initial={{ opacity: 0, y: 4 }}
-              animate={
-                isActiveBubble
-                  ? {
-                      opacity: 1,
-                      y: 0,
-                      boxShadow: [
-                        '0 0 0 0 rgba(124, 58, 237, 0)',
-                        '0 0 20px 0 rgba(124, 58, 237, 0.15)',
-                        '0 0 8px 0 rgba(124, 58, 237, 0.08)',
-                      ],
-                    }
-                  : {
-                      opacity: 1,
-                      y: 0,
-                      boxShadow: '0 0 0 0 rgba(124, 58, 237, 0)',
-                    }
-              }
-              transition={
-                isActiveBubble
-                  ? {
-                      boxShadow: {
-                        duration: 2.5,
-                        repeat: Infinity,
-                        ease: 'easeInOut',
-                      },
-                      default: { duration: 0.3 },
-                    }
-                  : { duration: 0.3 }
-              }
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2 }}
               className={cn(
-                'flex rounded-lg border-l-[3px] border-l-transparent transition-[background-color,border-color] duration-300',
-                mobile ? 'gap-2.5 px-2.5 py-2' : 'gap-2 px-1.5 py-1',
+                'flex rounded-md transition-colors',
+                mobile ? 'gap-2.5 px-2.5 py-2' : 'gap-2 px-2 py-1.5',
                 isUser && 'flex-row-reverse',
-                isActiveBubble &&
-                  'border-l-violet-500 dark:border-l-violet-400 bg-violet-50/50 dark:bg-violet-900/20',
+                isActiveBubble && 'bg-n-sel',
               )}
             >
               {/* Mini Avatar */}
-              <div className="w-5 h-5 rounded-full overflow-hidden bg-gray-100 dark:bg-gray-800 shrink-0 mt-0.5 ring-1 ring-gray-200/50 dark:ring-gray-700/50">
+              <div className="size-5 rounded-full overflow-hidden bg-n-gray-bg shrink-0 mt-0.5">
                 <AvatarDisplay src={avatar} alt="avatar" className="text-xs" />
               </div>
 
@@ -311,12 +250,7 @@ export function ChatSessionComponent({
               <div className={cn('flex-1 min-w-0', isUser && 'text-right')}>
                 <span
                   className={cn(
-                    'text-[9px] font-bold uppercase tracking-wider block mb-0.5',
-                    isUser
-                      ? 'text-purple-500 dark:text-purple-400'
-                      : isTeacher
-                        ? 'text-purple-400 dark:text-purple-300'
-                        : 'text-indigo-400 dark:text-indigo-300',
+                    'text-xs font-medium block mb-0.5 text-n-ink-2',
                   )}
                 >
                   {(() => {
