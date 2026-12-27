@@ -9,7 +9,7 @@
  * does against Postgres.
  */
 import type { AgentEvent, AgentMessage } from '@earendil-works/pi-agent-core';
-import { InMemorySessionRepo, type Session } from '@earendil-works/pi-agent-core';
+import { InMemorySessionRepo, type Session } from '@/lib/pi-harness';
 import type { ClaimedAgentSession, PersistedAgentSessionEvent } from '@openmaic/storage';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 

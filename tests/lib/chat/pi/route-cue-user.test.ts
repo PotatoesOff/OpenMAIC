@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NextRequest } from 'next/server';
-import { convertToLlm } from '@earendil-works/pi-agent-core';
+import { convertToLlm } from '@/lib/pi-harness';
 
 const COURSEWARE_REFERENCE_FLAG = 'NEXT_PUBLIC_COURSEWARE_REFERENCE_ENABLED';
 let originalCoursewareReferenceFlag: string | undefined;

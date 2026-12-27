@@ -21,7 +21,7 @@
  *   resumed by the same test as the session_resumed frame's 'crash' reason.
  */
 import type { AgentEvent, AgentMessage } from '@earendil-works/pi-agent-core';
-import { InMemorySessionRepo, Session } from '@earendil-works/pi-agent-core';
+import { InMemorySessionRepo, Session } from '@/lib/pi-harness';
 import type { ClaimedAgentSession } from '@openmaic/storage';
 import type { PgAgentSessionStore } from '@openmaic/storage/agent-session/pg';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -1100,29 +1100,24 @@ describe('shutdown drain', () => {
   it('parks at a step boundary on shutdown and emits clean handoff instead of runner shutdown', async () => {
     vi.useFakeTimers();
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-
-    // A config object the runner will patch shouldStopAfterTurn onto. The fake
-    // agent exposes createLoopConfig so the runner's guard passes; onPrompt
-    // calls it (as real pi does internally) so the hook lands on the config.
-    const loopConfig: Record<string, unknown> = {};
+    // The runner sets the agent's public finishTurn hook; onPrompt calls it the
+    // way real pi does after a step.
     const afterStep = Promise.withResolvers<void>();
     // agentRef is assigned after makeFakeAgent returns; the onPrompt closure
     // reads it at call time, not at definition time.
     // eslint-disable-next-line prefer-const
     let agentRef: FakeAgent & {
-      createLoopConfig?: (opts?: object) => Record<string, unknown>;
+      finishTurn?: (turn: { message: AgentMessage; toolResults: unknown[] }) => unknown;
     };
 
     const base = makeFakeAgent({
       onPrompt: async (emit) => {
         // Pause so the test can start shutdown before the step completes.
         await afterStep.promise;
-        // Call the patched createLoopConfig so shouldStopAfterTurn lands on
-        // the config object, mirroring what real pi does internally.
-        const config = agentRef.createLoopConfig?.() ?? {};
-        const stopFn = config.shouldStopAfterTurn as
-          | ((turn: { message: AgentMessage }) => boolean)
-          | undefined;
+        const finishTurn = agentRef.finishTurn;
+        const stopFn = async (turn: { message: AgentMessage }) =>
+          ((await finishTurn?.({ ...turn, toolResults: [] })) as { action?: string } | undefined)
+            ?.action === 'end';
         // Simulate pi's inner step: model call + a tool batch it must act on.
         const user = userMessage('Build a lesson', 1);
         const assistant = assistantCallMessage(2);
@@ -1133,23 +1128,21 @@ describe('shutdown drain', () => {
         emit({ type: 'message_start', message: assistant });
         emit({ type: 'message_end', message: assistant });
         emit({ type: 'turn_end', message: assistant, toolResults: [] });
-        // Pi calls shouldStopAfterTurn before emitting agent_end.
-        const stopped = stopFn?.({ message: assistant }) ?? false;
+        // Pi calls finishTurn before emitting agent_end.
+        const stopped = await stopFn({ message: assistant });
         // agent_end is emitted by pi either way, including when stopping early.
         emit({ type: 'agent_end', messages: [user, assistant] });
         // A stop ends the loop; without it the fake step is simply complete.
         if (stopped) return;
       },
     });
-    agentRef = Object.assign(base, {
-      createLoopConfig: (_opts?: object) => loopConfig,
-    });
+    agentRef = base;
 
     const { store, runner } = await startRunnerWith(agentRef);
     try {
       // Trigger shutdown while the step is in flight.
       const stopping = runner.stop();
-      // Release the step: shouldStopAfterTurn fires with ctx.shuttingDown=true.
+      // Release the step: finishTurn fires with ctx.shuttingDown=true.
       afterStep.resolve();
       await vi.advanceTimersByTimeAsync(200);
       await stopping;
@@ -1177,19 +1170,18 @@ describe('shutdown drain', () => {
     vi.useFakeTimers();
     // The last step is a text-only reply: pi was about to exit on its own, so
     // parking would leave a finished answer in a `running` row with no worker.
-    const loopConfig: Record<string, unknown> = {};
     const afterStep = Promise.withResolvers<void>();
     // eslint-disable-next-line prefer-const
     let agentRef: FakeAgent & {
-      createLoopConfig?: (opts?: object) => Record<string, unknown>;
+      finishTurn?: (turn: { message: AgentMessage; toolResults: unknown[] }) => unknown;
     };
     const base = makeFakeAgent({
       onPrompt: async (emit) => {
         await afterStep.promise;
-        const config = agentRef.createLoopConfig?.() ?? {};
-        const stopFn = config.shouldStopAfterTurn as
-          | ((turn: { message: AgentMessage }) => boolean)
-          | undefined;
+        const finishTurn = agentRef.finishTurn;
+        const stopFn = async (turn: { message: AgentMessage }) =>
+          ((await finishTurn?.({ ...turn, toolResults: [] })) as { action?: string } | undefined)
+            ?.action === 'end';
         const user = userMessage('Build a lesson', 1);
         const assistant = {
           role: 'assistant',
@@ -1204,13 +1196,11 @@ describe('shutdown drain', () => {
         emit({ type: 'message_start', message: assistant });
         emit({ type: 'message_end', message: assistant });
         emit({ type: 'turn_end', message: assistant, toolResults: [] });
-        stopFn?.({ message: assistant });
+        await stopFn({ message: assistant });
         emit({ type: 'agent_end', messages: [user, assistant] });
       },
     });
-    agentRef = Object.assign(base, {
-      createLoopConfig: (_opts?: object) => loopConfig,
-    });
+    agentRef = base;
 
     const { store, runner } = await startRunnerWith(agentRef);
     try {
@@ -1247,19 +1237,18 @@ describe('shutdown drain', () => {
     // steal a park that already happened — otherwise the park is attributed to
     // `runner shutdown` and the "recovering" notice comes back.
     const writes = await gatedEntryStorage();
-    const loopConfig: Record<string, unknown> = {};
     const afterStep = Promise.withResolvers<void>();
     // eslint-disable-next-line prefer-const
     let agentRef: FakeAgent & {
-      createLoopConfig?: (opts?: object) => Record<string, unknown>;
+      finishTurn?: (turn: { message: AgentMessage; toolResults: unknown[] }) => unknown;
     };
     const base = makeFakeAgent({
       onPrompt: async (emit) => {
         await afterStep.promise;
-        const config = agentRef.createLoopConfig?.() ?? {};
-        const stopFn = config.shouldStopAfterTurn as
-          | ((turn: { message: AgentMessage }) => boolean)
-          | undefined;
+        const finishTurn = agentRef.finishTurn;
+        const stopFn = async (turn: { message: AgentMessage }) =>
+          ((await finishTurn?.({ ...turn, toolResults: [] })) as { action?: string } | undefined)
+            ?.action === 'end';
         const user = userMessage('Build a lesson', 1);
         const assistant = assistantCallMessage(2);
         emit({ type: 'agent_start' });
@@ -1269,13 +1258,11 @@ describe('shutdown drain', () => {
         emit({ type: 'message_start', message: assistant });
         emit({ type: 'message_end', message: assistant });
         emit({ type: 'turn_end', message: assistant, toolResults: [] });
-        stopFn?.({ message: assistant });
+        await stopFn({ message: assistant });
         emit({ type: 'agent_end', messages: [user, assistant] });
       },
     });
-    agentRef = Object.assign(base, {
-      createLoopConfig: (_opts?: object) => loopConfig,
-    });
+    agentRef = base;
 
     const { store, runner } = await startRunnerWith(agentRef, writes.storage);
     try {

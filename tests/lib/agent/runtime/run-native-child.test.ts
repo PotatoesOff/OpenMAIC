@@ -2,6 +2,7 @@ import {
   createAssistantMessageEventStream,
   type AssistantMessage,
   type Context,
+  type JsonObject,
 } from '@earendil-works/pi-ai';
 import type { AgentTool, StreamFn } from '@earendil-works/pi-agent-core';
 import { Type } from 'typebox';
@@ -54,12 +55,12 @@ function text(value: string) {
   return assistant([{ type: 'text', text: value }]);
 }
 
-function call(id: string, name = 'demo', args: Record<string, unknown> = { value: 1 }) {
+function call(id: string, name = 'demo', args: JsonObject = { value: 1 }) {
   return assistant([{ type: 'toolCall', id, name, arguments: args }], 'toolUse');
 }
 
 function calls(
-  ...toolCalls: Array<{ id: string; name: string; arguments: Record<string, unknown> }>
+  ...toolCalls: Array<{ id: string; name: string; arguments: JsonObject }>
 ) {
   return assistant(
     toolCalls.map((toolCall) => ({ type: 'toolCall' as const, ...toolCall })),

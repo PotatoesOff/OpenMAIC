@@ -14,7 +14,7 @@ import { setDeploymentConfigForTests } from '@/lib/server/model-config/runtime';
  *   prompt never mentions web_search — the model never sees a dead tool.
  */
 import type { AgentEvent, AgentMessage } from '@earendil-works/pi-agent-core';
-import { InMemorySessionRepo, Session } from '@earendil-works/pi-agent-core';
+import { InMemorySessionRepo, Session } from '@/lib/pi-harness';
 import type { AgentSessionMaterial, ClaimedAgentSession } from '@openmaic/storage';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 

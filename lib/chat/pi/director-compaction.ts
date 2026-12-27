@@ -1,16 +1,5 @@
-import {
-  compact,
-  generateSummary,
-  DEFAULT_COMPACTION_SETTINGS,
-  estimateContextTokens,
-  estimateTokens,
-  InMemorySessionRepo,
-  prepareCompaction,
-  shouldCompact,
-  type AgentMessage,
-  type CompactionSettings,
-  type StreamFn,
-} from '@earendil-works/pi-agent-core';
+import { type AgentMessage, type StreamFn } from '@earendil-works/pi-agent-core';
+import { compact, generateSummary, DEFAULT_COMPACTION_SETTINGS, estimateContextTokens, estimateTokens, InMemorySessionRepo, prepareCompaction, shouldCompact, type CompactionSettings } from '@/lib/pi-harness';
 import {
   createModels,
   createProvider,
@@ -19,6 +8,7 @@ import {
   type Context,
   type Model,
   type SimpleStreamOptions,
+  type TranscriptContext,
 } from '@earendil-works/pi-ai';
 
 export interface DirectorCompactionEvent {
@@ -111,8 +101,11 @@ function directorModels(streamFn: StreamFn, contextWindow: number, maxOutputToke
   // Each runtime owns its model collection; concurrent conversations must not
   // replace one another's connector or mutate Pi's global compatibility API.
   const models = createModels();
-  const bridge = (bridgeModel: Model<Api>, context: Context, streamOptions?: SimpleStreamOptions) =>
-    lazyStream(bridgeModel, async () => streamFn(bridgeModel, context, streamOptions));
+  const bridge = (
+    bridgeModel: Model<Api>,
+    context: TranscriptContext,
+    streamOptions?: SimpleStreamOptions,
+  ) => lazyStream(bridgeModel, async () => streamFn(bridgeModel, context, streamOptions));
   models.setProvider(
     createProvider({
       id: model.provider,

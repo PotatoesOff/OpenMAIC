@@ -16,6 +16,7 @@ import type {
   Message as PiMessage,
   ToolCall,
 } from '@earendil-works/pi-ai';
+import { toTranscriptContext } from '@/lib/agent/runtime/pi-context';
 
 function emptyPartial(): AssistantMessage {
   return {
@@ -399,7 +400,7 @@ describe('createCallLlmStreamFn — reasoning round-trip on the driver wire', ()
       });
       const stream = streamFn(
         { id: 'maic-connector' } as never,
-        { systemPrompt: 'sys', messages },
+        toTranscriptContext({ systemPrompt: 'sys', messages }),
         undefined,
       );
       for await (const _event of stream as unknown as AsyncIterable<unknown>) {
@@ -470,7 +471,7 @@ describe('createCallLlmStreamFn — a failed request', () => {
     const events: AssistantMessageEvent[] = [];
     for await (const event of streamFn(
       { id: 'maic-connector' } as never,
-      { messages: [{ role: 'user', content: 'Go', timestamp: 0 }] },
+      toTranscriptContext({ messages: [{ role: 'user', content: 'Go', timestamp: 0 }] }),
       undefined,
     ) as unknown as AsyncIterable<AssistantMessageEvent>) {
       events.push(event);

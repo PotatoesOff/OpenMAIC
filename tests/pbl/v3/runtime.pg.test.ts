@@ -412,7 +412,7 @@ vi.mock('@/lib/ai/llm', () => ({
   },
 }));
 import { runSession, startAgentRunner, type RunContext } from '@/lib/server/agent-runtime/runner';
-import { Session } from '@earendil-works/pi-agent-core';
+import { Session } from '@/lib/pi-harness';
 import { AgentSessionEntryStorage } from '@/lib/server/agent-runtime/entry-tree-storage';
 import { ensureOwnerMergeSchema } from '@/lib/persistence/owner-merges';
 import { ensureRuntimeCommandSchema, hashRequest } from '@/lib/persistence/runtime-commands';
@@ -463,6 +463,7 @@ import {
 } from '@/lib/server/sandbox/managed-workspace';
 import { E2BCompatibleSandboxProvider } from '@/lib/server/sandbox/providers/e2b-compatible';
 import type { OwnerPrincipal } from '@/lib/server/identity/types';
+import { toTranscriptContext } from '@/lib/agent/runtime/pi-context';
 
 const url = process.env.PG_CONTRACT_URL,
   schema = `pbl_v3_${randomUUID().replaceAll('-', '')}`;
@@ -7669,7 +7670,7 @@ describe.skipIf(!url)('PBL v3 teaching runtime with real PG', () => {
       const { withTeachingRequest } = await import('@/lib/server/pbl-v3/runner-tools');
       const modelCall = vi.fn();
       const stream = withTeachingRequest(modelCall, config.historyWindow, config.liveContext);
-      await expect(stream({} as never, { messages: [] })).rejects.toThrow();
+      await expect(stream({} as never, toTranscriptContext({ messages: [] }))).rejects.toThrow();
       expect(modelCall).not.toHaveBeenCalled();
     },
   );
@@ -7704,7 +7705,7 @@ describe.skipIf(!url)('PBL v3 teaching runtime with real PG', () => {
       const { withTeachingRequest } = await import('@/lib/server/pbl-v3/runner-tools');
       const modelCall = vi.fn();
       const stream = withTeachingRequest(modelCall, config.historyWindow, config.liveContext);
-      const pending = stream({} as never, { messages: [] });
+      const pending = stream({} as never, toTranscriptContext({ messages: [] }));
       await ready;
       controller.abort();
       await expect(pending).rejects.toThrow();
@@ -7742,7 +7743,7 @@ describe.skipIf(!url)('PBL v3 teaching runtime with real PG', () => {
       config.liveContext,
       project,
     );
-    await expect(stream({} as never, { messages: [] })).rejects.toThrow();
+    await expect(stream({} as never, toTranscriptContext({ messages: [] }))).rejects.toThrow();
     expect(project).toHaveBeenCalledOnce();
     expect(modelCall).not.toHaveBeenCalled();
   });
@@ -7905,7 +7906,7 @@ describe.skipIf(!url)('PBL v3 teaching runtime with real PG', () => {
       live,
       project,
     );
-    await stream({} as never, { messages: [] });
+    await stream({} as never, toTranscriptContext({ messages: [] }));
     expect(project).toHaveBeenCalledTimes(2);
     expect(modelCall).toHaveBeenCalledOnce();
     expect(requestStateTail(modelCall.mock.calls[0]![1])).toContain('"revision":2');
@@ -7920,7 +7921,7 @@ describe.skipIf(!url)('PBL v3 teaching runtime with real PG', () => {
       live,
       churn,
     );
-    await expect(refused({} as never, { messages: [] })).rejects.toThrow('state changed');
+    await expect(refused({} as never, toTranscriptContext({ messages: [] }))).rejects.toThrow('state changed');
     expect(modelCall).toHaveBeenCalledOnce();
   });
 

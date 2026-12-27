@@ -7,13 +7,9 @@
  * error assistant frame. The entry tree is a real in-memory pi Session, so the
  * durable CompactionEntry and the next run's recovered history are observable.
  */
-import type {
-  AgentEvent,
-  AgentMessage,
-  SessionTreeEntry,
-  StreamFn,
-} from '@earendil-works/pi-agent-core';
-import { InMemorySessionRepo, Session } from '@earendil-works/pi-agent-core';
+import type { AgentEvent, AgentMessage, StreamFn } from '@earendil-works/pi-agent-core';
+import type { SessionTreeEntry } from '@/lib/pi-harness';
+import { InMemorySessionRepo, Session } from '@/lib/pi-harness';
 import { createAssistantMessageEventStream, type AssistantMessage } from '@earendil-works/pi-ai';
 import type { ClaimedAgentSession } from '@openmaic/storage';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

@@ -49,6 +49,7 @@ import {
 } from './provider-metadata';
 import { replayToolCallArguments, toolCallArguments } from './tool-call-arguments';
 import { requestStateTail } from './request-state-tail';
+import { resolveStreamContext } from './pi-context';
 import { hostStateTailMessage } from '@/lib/ai/request-state-tail';
 
 type ReasoningBlock = ThinkingContent & { providerMetadata?: ToolCallProviderMetadata };
@@ -294,9 +295,10 @@ export function createPartMapper(
 
 /** Build a pi `StreamFn` that calls OpenMAIC's connector instead of pi-ai providers. */
 export function createCallLlmStreamFn(opts: CallLlmStreamFnOptions): StreamFn {
-  return ((_piModel, context: PiContext, streamOptions?: SimpleStreamOptions) => {
+  return ((_piModel, context, streamOptions?: SimpleStreamOptions) => {
     const stream = new LocalAssistantEventStream();
-    const run = () => pump(stream, context, opts, streamOptions);
+    // Pi 1.x carries the prompt and tools as system messages in the transcript.
+    const run = () => pump(stream, resolveStreamContext(context), opts, streamOptions);
     void (opts.unbounded ? llmExecutionContext.run({ unbounded: true }, run) : run()).catch(
       (error) => stream.fail(hideConnections(error, opts.connections ?? [])),
     );

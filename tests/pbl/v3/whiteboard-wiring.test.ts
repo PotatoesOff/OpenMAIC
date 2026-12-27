@@ -21,6 +21,7 @@ import {
 } from '@earendil-works/pi-ai';
 import { buildAgent } from '@/lib/agent/runtime/build-agent';
 import type { StreamFn } from '@earendil-works/pi-agent-core';
+import { toTranscriptContext, resolveStreamContext } from '@/lib/agent/runtime/pi-context';
 
 vi.mock('server-only', () => ({}));
 const mocks = vi.hoisted(() => ({
@@ -527,12 +528,12 @@ it('refreshes board state at every model request tail while preserving system pr
   } as Parameters<StreamFn>[0];
   const messages: UserMessage[] = [{ role: 'user', content: 'Please explain.', timestamp: 1 }];
   const context = { systemPrompt: config.systemPrompt, messages, tools: config.tools };
-  await boundary(model, context);
+  await boundary(model, toTranscriptContext(context));
   const first = streamFn.mock.calls[0][1];
   expect(requestStateTail(first)).toContain('"lastSeq":null');
   const guide = baseSkill('pbl-explanation');
-  expect(first.systemPrompt).not.toContain(guide);
-  expect(first.systemPrompt).toContain('wb_read({includeGuide: true})');
+  expect(resolveStreamContext(first).systemPrompt).not.toContain(guide);
+  expect(resolveStreamContext(first).systemPrompt).toContain('wb_read({includeGuide: true})');
   const read = config.tools.find((tool) => tool.name === 'wb_read')!;
   const ordinary = await read.execute('read', {});
   const guided = await read.execute('guide', { includeGuide: true });
@@ -558,11 +559,11 @@ it('refreshes board state at every model request tail while preserving system pr
       timestamp: 3,
     },
   ];
-  await boundary(model, { ...context, messages: afterTool });
+  await boundary(model, toTranscriptContext({ ...context, messages: afterTool }));
   const sent = streamFn.mock.calls[1][1];
-  expect(sent.systemPrompt).toBe(first.systemPrompt);
+  expect(resolveStreamContext(sent).systemPrompt).toBe(resolveStreamContext(first).systemPrompt);
   expect(sent.messages).toEqual(afterTool);
-  expect(sent.systemPrompt).not.toContain('CURRENT_BOARD_SENTINEL');
+  expect(resolveStreamContext(sent).systemPrompt).not.toContain('CURRENT_BOARD_SENTINEL');
   expect(requestStateTail(sent)).toContain('CURRENT_BOARD_SENTINEL');
   expect(requestStateTail(sent)).toContain('"lastSeq":0');
   expect(context.messages).toEqual(messages);

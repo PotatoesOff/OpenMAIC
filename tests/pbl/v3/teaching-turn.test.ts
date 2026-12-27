@@ -86,6 +86,7 @@ import { isProjectSource } from '@/lib/server/pbl-v3/workspace-files';
 import { startOrchestration } from '@/lib/pbl/v3/domain/orchestration/transition';
 import type { EngineTransition } from '@/lib/pbl/v3/domain/orchestration/events';
 import type { AgentRole } from '@/lib/pbl/v3/domain/project/project-schema';
+import { toTranscriptContext, resolveStreamContext } from '@/lib/agent/runtime/pi-context';
 
 const usage = {
   input: 0,
@@ -406,9 +407,9 @@ describe('the request a teaching turn sends', () => {
       () => '',
     );
     for (const text of [markdown, plain]) {
-      await send(model, {
+      await send(model, toTranscriptContext({
         messages: [user('question'), call('read_file', 'file', text), result('read_file')],
-      });
+      }));
     }
     const tails = stream.mock.calls.map(([, request]) => requestStateTail(request));
     expect(tails[0]).toEqual(tails[1]);
@@ -433,13 +434,13 @@ describe('the request a teaching turn sends', () => {
         assistant([{ type: 'thinking', thinking: 'unseen'.repeat(200) }]),
       ],
     };
-    await send(model, context);
+    await send(model, toTranscriptContext(context));
     expect(requestStateTail(stream.mock.calls[0]![1])).toContain('113 remaining');
     await withTeachingRequest(
       stream,
       window({ replyLength: history.replyLength }),
       () => '',
-    )(model, { ...context, messages: [...context.messages, user('new question')] });
+    )(model, toTranscriptContext({ ...context, messages: [...context.messages, user('new question')] }));
     expect(requestStateTail(stream.mock.calls[1]![1])).toContain('120 remaining');
     expect(stream.mock.calls[0]![2]).toBeUndefined();
   });
@@ -454,16 +455,16 @@ describe('the request a teaching turn sends', () => {
       window({ initialContext: '\nThis run: {"startedBy":"learner_message"}' }),
       () => live({ pendingRun: null }),
     );
-    await request(model, context);
+    await request(model, toTranscriptContext(context));
     const sent = streamFn.mock.calls[0]![1];
     expect(sent.messages).toEqual([input]);
     // The step prompt is the stable head; earlier steps follow it as quoted reference.
-    expect(sent.systemPrompt!.startsWith('STEP PROMPT\n')).toBe(true);
-    expect(sent.systemPrompt).toContain('I chose a formatted string.');
+    expect(resolveStreamContext(sent).systemPrompt!.startsWith('STEP PROMPT\n')).toBe(true);
+    expect(resolveStreamContext(sent).systemPrompt).toContain('I chose a formatted string.');
     const tail = requestStateTail(sent);
     expect(tail.startsWith('\nThis run: {"startedBy":"learner_message"}')).toBe(true);
     expect(tail).toContain('{"stageKey":"greeting:2","pendingRun":null}');
-    expect(sent.systemPrompt).not.toContain('pendingRun');
+    expect(resolveStreamContext(sent).systemPrompt).not.toContain('pendingRun');
     // The durable context gains no tail and loses no message.
     expect(context).toEqual(before);
     expect(requestStateTail(context)).toBe('');
@@ -474,13 +475,13 @@ describe('the request a teaching turn sends', () => {
     const streamFn = vi.fn<StreamFn>();
     let run: string | null = null;
     const request = withTeachingRequest(streamFn, window(), () => live({ pendingRun: run }));
-    await request(model, context);
+    await request(model, toTranscriptContext(context));
     run = 'build-7';
-    await request(model, context);
+    await request(model, toTranscriptContext(context));
     const [first, second] = streamFn.mock.calls.map((sent) => sent[1]);
     expect(requestStateTail(first!)).toContain('"pendingRun":null');
     expect(requestStateTail(second!)).toContain('"pendingRun":"build-7"');
-    expect(second!.systemPrompt).toBe(first!.systemPrompt);
+    expect(resolveStreamContext(second!).systemPrompt).toBe(resolveStreamContext(first!).systemPrompt);
     expect(second!.messages).toEqual(first!.messages);
   });
 
@@ -490,7 +491,7 @@ describe('the request a teaching turn sends', () => {
     const followUp = user('Are you there?', 4);
     const context: Context = { systemPrompt: 'STEP PROMPT', messages: [input, empty, followUp] };
     const streamFn = vi.fn<StreamFn>();
-    await withTeachingRequest(streamFn, window({ studentTurns: 2 }), () => '')(model, context);
+    await withTeachingRequest(streamFn, window({ studentTurns: 2 }), () => '')(model, toTranscriptContext(context));
     expect(streamFn.mock.calls[0]![1].messages).toEqual([input, followUp]);
     expect(context.messages).toEqual([input, empty, followUp]);
   });
@@ -514,10 +515,10 @@ describe('the request a teaching turn sends', () => {
       streamFn,
       window({ studentTurns: 2 }),
       () => '',
-    )(model, {
+    )(model, toTranscriptContext({
       systemPrompt: 'STEP PROMPT',
       messages,
-    });
+    }));
     // A finished frame with no words and no call would be rejected by strict providers.
     expect(streamFn.mock.calls[0]![1].messages).toEqual([...kept, followUp]);
     expect(messages).toHaveLength(7);
@@ -531,14 +532,14 @@ describe('the request a teaching turn sends', () => {
     const history = window({ initialContext: '\nThis run: {}' });
     expect(prepareTeachingContinuation(agent, history, INSTRUCTION)).toBe(true);
     const streamFn = vi.fn<StreamFn>();
-    await withTeachingRequest(streamFn, history, () => live({ pendingRun: null }))(model, {
+    await withTeachingRequest(streamFn, history, () => live({ pendingRun: null }))(model, toTranscriptContext({
       systemPrompt: 'STEP PROMPT',
       messages: agent.state.messages as Message[],
-    });
+    }));
     const sent = streamFn.mock.calls[0]![1];
     // The reply is not replayed as an assistant frame, and no learner frame is invented.
     expect(sent.messages).toEqual([input]);
-    expect(sent.systemPrompt).toBe('STEP PROMPT');
+    expect(resolveStreamContext(sent).systemPrompt).toBe('STEP PROMPT');
     const tail = requestStateTail(sent);
     expect(tail.split(INSTRUCTION)).toHaveLength(2);
     expect(tail.split(JSON.stringify(shown))).toHaveLength(2);
@@ -553,7 +554,7 @@ describe('the request a teaching turn sends', () => {
     const liveContext = vi.fn(() => facts.shift()!);
     const projector = vi.fn(async (prepared: Context) => prepared);
     const streamFn = vi.fn<StreamFn>();
-    await withTeachingRequest(streamFn, window(), liveContext, projector)(model, context);
+    await withTeachingRequest(streamFn, window(), liveContext, projector)(model, toTranscriptContext(context));
     expect(projector).toHaveBeenCalledTimes(2);
     expect(requestStateTail(projector.mock.calls[0]![0])).toContain('"revision":1');
     expect(requestStateTail(projector.mock.calls[1]![0])).toContain('"revision":2');
@@ -570,9 +571,9 @@ describe('the request a teaching turn sends', () => {
       window(),
       () => live({ revision: 1 }),
       projector,
-    )(model, {
+    )(model, toTranscriptContext({
       messages: [user('Write it.')],
-    });
+    }));
     expect(projector).toHaveBeenCalledOnce();
     expect(streamFn).toHaveBeenCalledOnce();
   });
@@ -586,7 +587,7 @@ describe('the request a teaching turn sends', () => {
         window(),
         () => live({ revision: ++revision }),
         async (prepared: Context) => prepared,
-      )(model, { messages: [user('Write it.')] }),
+      )(model, toTranscriptContext({ messages: [user('Write it.')] })),
     ).rejects.toThrow('The teaching state changed during context preparation.');
     expect(streamFn).not.toHaveBeenCalled();
   });
@@ -599,7 +600,7 @@ describe('the request a teaching turn sends', () => {
       return '';
     });
     await expect(
-      request(model, { messages: [user('Write it.')] }, { signal: controller.signal }),
+      request(model, toTranscriptContext({ messages: [user('Write it.')] }), { signal: controller.signal }),
     ).rejects.toThrow();
     expect(streamFn).not.toHaveBeenCalled();
   });
@@ -826,7 +827,7 @@ describe('what the host records when a teaching turn ends', () => {
       streamFn,
       config.historyWindow,
       config.liveContext,
-    )(model, { systemPrompt: config.systemPrompt, messages });
+    )(model, toTranscriptContext({ systemPrompt: config.systemPrompt, messages }));
     return requestStateTail(streamFn.mock.calls[0]![1]);
   }
   /** How many times that tail carries a text. */
@@ -1049,7 +1050,7 @@ describe('what the host records when a teaching turn ends', () => {
         await config.beforeToolCall({
           assistantMessage: assistant([toolCall], 'toolUse'),
           toolCall,
-          context: { systemPrompt: '', messages: [] },
+          context: { messages: [] },
           args,
         }),
       ).toMatchObject({ block: true });
@@ -1118,7 +1119,7 @@ describe('what the host records when a teaching turn ends', () => {
         config.beforeToolCall({
           assistantMessage,
           toolCall,
-          context: { systemPrompt: '', messages: [] },
+          context: { messages: [] },
           args: validateToolArguments(
             config.tools.find((t) => t.name === toolCall.name)!,
             toolCall,
@@ -1594,13 +1595,13 @@ describe('what the host records when a teaching turn ends', () => {
           streamFn,
           config.historyWindow,
           config.liveContext,
-        )(model, {
+        )(model, toTranscriptContext({
           systemPrompt: config.systemPrompt,
           messages: [entered],
-        });
+        }));
         const sent = streamFn.mock.calls[0]![1];
         // The fact changes within a turn, so it rides in the tail and the head stays stable.
-        expect(sent.systemPrompt).toBe(config.systemPrompt);
+        expect(resolveStreamContext(sent).systemPrompt).toBe(config.systemPrompt);
         const tail = requestStateTail(sent);
         // The live facts are one line of JSON; quoted learner choices may follow it.
         const facts = tail.slice(tail.indexOf('{"productContext"')).split('\n')[0]!;

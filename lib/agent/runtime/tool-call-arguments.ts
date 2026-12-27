@@ -11,6 +11,8 @@
  * its call had no usable arguments instead of only listing missing fields.
  */
 
+import type { JsonObject } from '@earendil-works/pi-ai';
+
 /** Reserved argument key carrying the parse diagnosis; stripped on replay. */
 export const TOOL_ARGUMENTS_ERROR_KEY = '__toolArgumentsError';
 
@@ -52,8 +54,10 @@ export function describeToolArgumentsParseError(raw: string, error: unknown): st
  * used as is, a string that parses to a plain object is parsed, anything else
  * becomes `{}` plus a `TOOL_ARGUMENTS_ERROR_KEY` diagnosis.
  */
-export function toolCallArguments(value: unknown): Record<string, unknown> {
-  if (isPlainObject(value)) return value;
+export function toolCallArguments(value: unknown): JsonObject {
+  // Pi 1.x types tool arguments as JSON. Parsed input is JSON by construction; an object
+  // the SDK already parsed came from JSON text too.
+  if (isPlainObject(value)) return value as JsonObject;
   if (value === undefined || value === null) return {};
   if (typeof value === 'string') {
     if (!value.trim()) return {};
@@ -63,7 +67,7 @@ export function toolCallArguments(value: unknown): Record<string, unknown> {
     } catch (error) {
       return { [TOOL_ARGUMENTS_ERROR_KEY]: describeToolArgumentsParseError(value, error) };
     }
-    if (isPlainObject(parsed)) return parsed;
+    if (isPlainObject(parsed)) return parsed as JsonObject;
     return {
       [TOOL_ARGUMENTS_ERROR_KEY]: `Tool arguments must be a JSON object, got ${kindOf(parsed)}.`,
     };

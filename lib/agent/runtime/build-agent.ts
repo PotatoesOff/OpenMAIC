@@ -17,13 +17,14 @@ import {
   type AgentTool,
   type StreamFn,
 } from '@earendil-works/pi-agent-core';
-import type { Api, Model } from '@earendil-works/pi-ai';
+import type { Api, Model, SystemMessage } from '@earendil-works/pi-ai';
 import { makeAllowlistGate } from './allowlist';
 import { makeQuotaHook } from './quota';
 import { hasLengthToolCallProvenance } from './stream-fn';
 import { toolArgumentsError } from './tool-call-arguments';
 import { withAgentToolTimeout } from './tool-timeout';
 import { createToolObserver, type AgentStepKey, type ToolObserverConfig } from './tool-observer';
+import { isSystemMessage, splitSystemMessages, withoutSystemMessages } from './pi-context';
 
 // pi needs *a* model object on state; the injected StreamFn ignores it and uses
 // OpenMAIC's resolved model, so this is a metadata stub (high contextWindow so
@@ -93,7 +94,24 @@ export function buildAgent(opts: BuildAgentOptions): Agent {
     };
   };
   let preparedStep: AgentStepKey | undefined;
-  const transformContext = opts.transformContext;
+  // Pi 1.x keeps the system prompt and tool declarations as system messages in the
+  // transcript. OpenMAIC's transforms and conversions were written for a transcript
+  // without them (pi 0.80), so they get the other messages and the system messages
+  // are put back in front, in their order. The connector collapses them into one
+  // prompt anyway, so moving later updates to the front does not change the request.
+  const transformContext = opts.transformContext
+    ? async (messages: AgentMessage[], signal?: AbortSignal, stepKey?: AgentStepKey) => {
+        const { system, rest } = splitSystemMessages(messages);
+        return [...system, ...(await opts.transformContext!(rest, signal, stepKey))];
+      }
+    : undefined;
+  const convertToLlm: AgentOptions['convertToLlm'] = opts.convertToLlm
+    ? async (messages) => {
+        const { system, rest } = splitSystemMessages(messages);
+        const converted = await opts.convertToLlm!(rest);
+        return [...(system as SystemMessage[]), ...converted];
+      }
+    : undefined;
   const agent = new Agent({
     streamFn: observer
       ? (...args) => {
@@ -110,7 +128,7 @@ export function buildAgent(opts: BuildAgentOptions): Agent {
             return observer.runContext(stepKey, () => transformContext(messages, signal, stepKey));
           }
         : transformContext,
-    convertToLlm: opts.convertToLlm,
+    convertToLlm,
     toolExecution: 'sequential',
     initialState: {
       systemPrompt: opts.systemPrompt,
@@ -118,7 +136,11 @@ export function buildAgent(opts: BuildAgentOptions): Agent {
       tools: opts.tools.map(wrapTool),
       // Seed prior turns so `agent.prompt(newMessage)` runs with the full
       // conversation in context — without this the agent is stateless per turn.
-      ...(opts.history && opts.history.length > 0 ? { messages: opts.history } : {}),
+      // Stored history never carries system messages: the prompt and tools above are
+      // the current ones and become the transcript's leading system message.
+      ...(opts.history && opts.history.length > 0
+        ? { messages: withoutSystemMessages(opts.history) }
+        : {}),
     },
     beforeToolCall: async (context, signal) => {
       const blocked = await allowlistGate(context);
@@ -173,6 +195,26 @@ export function buildAgent(opts: BuildAgentOptions): Agent {
       return { context: { ...context, tools } };
     };
   }
+
+  // System messages are request plumbing in pi 1.x (prompt and tool updates). OpenMAIC
+  // persists, renders and counts the events it receives, as it did on pi 0.80, so its
+  // listeners never see them.
+  const subscribe = agent.subscribe.bind(agent);
+  agent.subscribe = (listener) =>
+    subscribe((event, signal) => {
+      if (
+        (event.type === 'message_start' ||
+          event.type === 'message_update' ||
+          event.type === 'message_end') &&
+        isSystemMessage(event.message)
+      ) {
+        return;
+      }
+      if (event.type === 'agent_end' && event.messages.some(isSystemMessage)) {
+        return listener({ ...event, messages: withoutSystemMessages(event.messages) }, signal);
+      }
+      return listener(event, signal);
+    });
 
   let terminalBarrierActive = false;
   agent.subscribe((event, signal) => {

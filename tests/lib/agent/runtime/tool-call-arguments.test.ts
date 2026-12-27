@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { Type } from 'typebox';
-import { validateToolArguments, type AssistantMessage, type ToolCall } from '@earendil-works/pi-ai';
+import {
+  validateToolArguments,
+  type AssistantMessage,
+  type JsonObject,
+  type ToolCall,
+} from '@earendil-works/pi-ai';
 import {
   replayToolCallArguments,
   toolCallArguments,
@@ -132,7 +137,7 @@ describe('stream-fn tool-call arguments', () => {
       type: 'toolCall',
       id: 'c2',
       name: 'write',
-      arguments: '{"stageId":"s1"}' as unknown as Record<string, unknown>,
+      arguments: '{"stageId":"s1"}' as unknown as JsonObject,
     });
     const replayed = toModelMessages([partial]);
     const part = (replayed[0] as { content: Array<Record<string, unknown>> }).content[0]!;

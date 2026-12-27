@@ -32,24 +32,8 @@
  * connector model's api is bridged into that streamFn), so it inherits the
  * caller's resolved connection — no new model routing is introduced.
  */
-import {
-  compact,
-  convertToLlm,
-  createCompactionSummaryMessage,
-  DEFAULT_COMPACTION_SETTINGS,
-  estimateTokens,
-  generateSummary,
-  InMemorySessionRepo,
-  Session,
-  prepareCompaction,
-  serializeConversation,
-  shouldCompact,
-  type AgentMessage,
-  type CompactionPreparation,
-  type CompactionSettings,
-  type SessionTreeEntry,
-  type StreamFn,
-} from '@earendil-works/pi-agent-core';
+import { type AgentMessage, type StreamFn } from '@earendil-works/pi-agent-core';
+import { compact, convertToLlm, createCompactionSummaryMessage, DEFAULT_COMPACTION_SETTINGS, estimateTokens, generateSummary, InMemorySessionRepo, Session, prepareCompaction, serializeConversation, shouldCompact, type CompactionPreparation, type CompactionSettings, type SessionTreeEntry } from '@/lib/pi-harness';
 import {
   type Api,
   type AssistantMessageEventStream,
@@ -61,6 +45,7 @@ import {
 } from '@earendil-works/pi-ai';
 import { nanoid } from 'nanoid';
 import { ContextBudgetError } from './context-budget-error';
+import { toTranscriptContext } from './pi-context';
 
 /** One successful compaction, for telemetry and traces. */
 export interface CompactionEvent {
@@ -565,7 +550,12 @@ export function createCompactionRuntime(opts: CreateCompactionRuntimeOptions): C
     bridgeModel: Model<Api>,
     context: Context,
     streamOptions?: StreamOptions | SimpleStreamOptions,
-  ) => opts.streamFn(bridgeModel, context, streamOptions as never) as AssistantMessageEventStream;
+  ) =>
+    opts.streamFn(
+      bridgeModel,
+      toTranscriptContext(context),
+      streamOptions as never,
+    ) as AssistantMessageEventStream;
   const summarizer = {
     completeSimple: async (
       bridgeModel: Model<Api>,

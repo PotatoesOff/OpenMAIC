@@ -12,12 +12,8 @@
  * Raw entries are never deleted: the compaction entry only moves the point
  * from which the model view is rebuilt.
  */
-import type {
-  AgentMessage,
-  CompactionSettings,
-  Session,
-  StreamFn,
-} from '@earendil-works/pi-agent-core';
+import type { AgentMessage, StreamFn } from '@earendil-works/pi-agent-core';
+import type { CompactionSettings, Session } from '@/lib/pi-harness';
 import {
   createCompactionRuntime,
   type CompactionEvent,

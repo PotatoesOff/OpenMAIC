@@ -1,5 +1,6 @@
 import type { WhiteboardPreview } from '@/lib/chat/pi/whiteboard-preview';
-import { convertToLlm, type AgentTool } from '@earendil-works/pi-agent-core';
+import { type AgentTool } from '@earendil-works/pi-agent-core';
+import { convertToLlm } from '@/lib/pi-harness';
 import type { LanguageModel } from 'ai';
 import { buildAgent } from '@/lib/agent/runtime/build-agent';
 import type { AgentLifecycleObserver, ToolEventObserver } from '@/lib/agent/runtime/tool-observer';

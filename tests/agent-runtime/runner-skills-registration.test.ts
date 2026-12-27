@@ -15,7 +15,7 @@
  *   frozen `skillId` loads that skill even when the text names no handle.
  */
 import type { AgentEvent, AgentMessage, AgentTool, StreamFn } from '@earendil-works/pi-agent-core';
-import { InMemorySessionRepo, Session } from '@earendil-works/pi-agent-core';
+import { InMemorySessionRepo, Session } from '@/lib/pi-harness';
 import type { ClaimedAgentSession, PersistedAgentSessionEvent } from '@openmaic/storage';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -130,6 +130,7 @@ vi.mock('@/lib/server/agent-runtime/user-skills', async (importActual) => {
 });
 
 import { runSession, tagDurableUserMessage } from '@/lib/server/agent-runtime/runner';
+import { toTranscriptContext } from '@/lib/agent/runtime/pi-context';
 
 const SESSION_ID = 'session-1';
 /** Mirrors the runner's `WORKER_ID` derivation with the fixed mock uuid. */
@@ -679,10 +680,10 @@ describe('skills runner registration', () => {
             .find((tool) => tool.name === 'read_skill')!
             .execute('read-source', { skillId: '/my-method' });
         const callProvider = () =>
-          options.streamFn({} as Parameters<StreamFn>[0], {
+          options.streamFn({} as Parameters<StreamFn>[0], toTranscriptContext({
             systemPrompt: options.systemPrompt,
             messages: [],
-          });
+          }));
         await callProvider();
         expect(mocks.createCallLlmStreamFn.mock.results[0]!.value).toHaveBeenLastCalledWith(
           expect.anything(),
