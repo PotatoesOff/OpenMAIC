@@ -4,7 +4,6 @@ import type { StreamFn } from '@earendil-works/pi-agent-core';
 import { createCallLlmStreamFn } from '@/lib/agent/runtime/stream-fn';
 import { AGENT_TOOL_TIMEOUT_ENV } from '@/lib/agent/runtime/tool-timeout';
 import type { PiStreamFnFactory } from '@/lib/chat/pi/types';
-import type { ChildRuntimeMode } from '@/lib/chat/pi/child-runtime';
 import type { StatelessChatRequest } from '@/lib/types/chat';
 import { runPiClassroomRequest, type EvalModel } from './pi-harness';
 
@@ -87,7 +86,6 @@ export async function runChildFailureEval(
   request: StatelessChatRequest,
   model: EvalModel,
   scenario: ChildFailureScenario,
-  mode: ChildRuntimeMode,
   limits = { providerCalls: 30, childCalls: 10, timeoutMs: 120_000, toolTimeoutMs: 1_000 },
 ) {
   for (const value of Object.values(limits)) {
@@ -150,13 +148,12 @@ export async function runChildFailureEval(
     }) as StreamFn;
   };
   let run: Awaited<ReturnType<typeof runPiClassroomRequest>> | undefined;
-  // Both runtimes are bounded only by the shared tool timeout. Shorten it for
+  // A child is bounded only by the shared tool timeout. Shorten it for
   // this run instead of waiting for the default budget.
   const previousToolTimeout = process.env[AGENT_TOOL_TIMEOUT_ENV];
   if (scenario === 'timeout') process.env[AGENT_TOOL_TIMEOUT_ENV] = String(limits.toolTimeoutMs);
   try {
     run = await runPiClassroomRequest(request, model, controller.signal, {
-      childRuntimeMode: mode,
       streamFnFactory: factory,
     });
   } catch (cause) {
@@ -184,7 +181,6 @@ export async function runChildFailureEval(
   );
   return {
     scenario,
-    mode,
     providerCalls,
     injectedTransports,
     childCalls: calls.length,

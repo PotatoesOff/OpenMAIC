@@ -25,17 +25,14 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/agent/runtime/stream-fn', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/agent/runtime/stream-fn')>();
-  const { createAssistantMessageEventStream: createStream } = await import('@earendil-works/pi-ai');
+  const { streamMessage } = await import('@/lib/agent/debug/replay');
   return {
     ...actual,
     createCallLlmStreamFn: vi.fn(
       () =>
         ((_model, context) => {
           mocks.childContexts.push(contextText(context));
-          const stream = createStream();
-          const message = assistantText(SCENE_TRUTH);
-          queueMicrotask(() => stream.push({ type: 'done', reason: 'stop', message }));
-          return stream;
+          return streamMessage(assistantText(SCENE_TRUTH));
         }) as StreamFn,
     ),
   };
@@ -264,9 +261,7 @@ describe('Pi Director post-compaction refetch', () => {
       abortSignal: new AbortController().signal,
 
       getAgentResponses: () => childTurns,
-      getWhiteboardLedger: () => [],
 
-      enableWhiteboardTools: false,
       takeSceneEvidence,
     });
 

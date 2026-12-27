@@ -51,8 +51,6 @@ const ZERO_USAGE = {
 };
 const resolvedModel = { provider: 'test.provider', modelId: 'openmaic-resolved-model' };
 const envNames = [
-  'OPENMAIC_ENABLE_PI_NATIVE_CHILD_RUNTIME',
-  'OPENMAIC_ENABLE_PI_NATIVE_CHILD_SPOTLIGHT',
   'TAVILY_API_KEY',
   'TAVILY_BASE_URL',
   'DATABASE_URL',
@@ -171,8 +169,6 @@ describe('PR2 Native Child route production wiring', () => {
   beforeEach(() => {
     vi.stubGlobal('IDBKeyRange', IDBKeyRange);
     for (const name of envNames) originalEnv.set(name, process.env[name]);
-    process.env.OPENMAIC_ENABLE_PI_NATIVE_CHILD_RUNTIME = 'true';
-    process.env.OPENMAIC_ENABLE_PI_NATIVE_CHILD_SPOTLIGHT = 'true';
     delete process.env.TAVILY_API_KEY;
     delete process.env.TAVILY_BASE_URL;
     delete process.env.RENDER_SERVICE_URL;
@@ -1156,62 +1152,6 @@ describe('PR2 Native Child route production wiring', () => {
     expect(child?.options.tools).not.toHaveProperty('wb_read');
     expect(child?.options.tools).not.toHaveProperty('wb_draw_shape');
   });
-
-  it('keeps the production route on Legacy when the Native runtime flag is absent', async () => {
-    delete process.env.OPENMAIC_ENABLE_PI_NATIVE_CHILD_RUNTIME;
-    delete process.env.OPENMAIC_ENABLE_PI_NATIVE_CHILD_SPOTLIGHT;
-    const directorResponses = [
-      [toolCall('read-1', 'read_scene', { sceneId: 'scene-current' }), finish('tool-calls')],
-      [
-        toolCall('delegate-1', 'call_agent', {
-          agentId: 'teacher-1',
-          instruction: 'Explain through the existing Legacy harness.',
-        }),
-        finish('tool-calls'),
-      ],
-      [toolCall('cue-1', 'cue_user', { prompt: 'Any question?' }), finish('tool-calls')],
-    ];
-    const legacyChildResponses = [
-      [
-        {
-          type: 'text-delta',
-          text: '[{"type":"text","content":"Legacy response."}]',
-        },
-        finish('stop'),
-      ],
-    ];
-    const payloads: Array<{ source: string; options: Record<string, unknown> }> = [];
-    mocks.streamLLM.mockImplementation((options, source) => {
-      payloads.push({ source, options });
-      const parts =
-        source === 'pi-chat-child' ? legacyChildResponses.shift() : directorResponses.shift();
-      return resultFrom(parts ?? [{ type: 'text-delta', text: 'unexpected' }, finish('stop')]);
-    });
-
-    const { POST } = await import('@/app/api/chat/pi/route');
-    const response = await POST(makeRequest());
-    const events = await readSseEvents(response);
-
-    expect(response.status).toBe(200);
-    expect(mocks.resolveModel).toHaveBeenCalledTimes(1);
-    expect(payloads.every((payload) => payload.options.model === resolvedModel)).toBe(true);
-    expect(payloads.map((payload) => payload.source)).toEqual([
-      'pi-chat-director',
-      'pi-chat-director',
-      'pi-chat-child',
-      'pi-chat-director',
-    ]);
-    expect(payloads.some((payload) => payload.source === 'pi-chat-native-child')).toBe(false);
-    expect(events.filter((event) => event.type === 'action')).toHaveLength(0);
-    expect(events.filter((event) => event.type === 'text_delta')).toEqual([
-      expect.objectContaining({
-        data: expect.objectContaining({ content: 'Legacy response.' }),
-      }),
-    ]);
-    expect(events.find((event) => event.type === 'done')).toMatchObject({
-      data: { totalAgents: 1, totalActions: 0, agentHadContent: true },
-    });
-  }, 15_000);
 
   it('keeps web_search exclusively in the Native Child inventory', async () => {
     const directorResponses = [

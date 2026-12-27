@@ -8,13 +8,23 @@ const NativeSpotlightParams = Type.Object({
   elementId: Type.String({ minLength: 1 }),
   dimOpacity: Type.Optional(Type.Number()),
 });
+const NativeLaserParams = Type.Object({
+  elementId: Type.String({ minLength: 1 }),
+  color: Type.Optional(Type.String()),
+});
+const NativePlayVideoParams = Type.Object({
+  elementId: Type.String({ minLength: 1 }),
+});
 
 type NativeSpotlightParams = Static<typeof NativeSpotlightParams>;
 
+/** The slide actions a Native child dispatches to the browser, as Legacy children did. */
+export type NativeSlideActionName = 'spotlight' | 'laser' | 'play_video';
+
 export interface NativeSpotlightDetails {
   actionId: string;
-  actionName: 'spotlight';
-  params: NativeSpotlightParams;
+  actionName: NativeSlideActionName;
+  params: Record<string, unknown>;
   dispatchedAction: true;
 }
 
@@ -60,26 +70,77 @@ async function dispatchWithAbort(
   });
 }
 
-export function buildNativeSpotlightTool(opts: {
-  agent: AgentConfig;
-  messageId: string;
-  send: SendEvent;
-  authorizedElementIds: ReadonlySet<string>;
-}): AgentTool<typeof NativeSpotlightParams, NativeSpotlightDetails> {
-  const assertAuthorizedTarget = (elementId: string) => {
-    if (!opts.authorizedElementIds.has(elementId)) {
-      throw new Error(
-        `Spotlight target ${JSON.stringify(elementId)} is not authorized by request-start current-Scene evidence.`,
-      );
-    }
-  };
+interface SlideActionSpec {
+  name: NativeSlideActionName;
+  label: string;
+  description: string;
+  parameters:
+    | typeof NativeSpotlightParams
+    | typeof NativeLaserParams
+    | typeof NativePlayVideoParams;
+  accepted: string;
+  /** The params sent to the browser: only the fields the action defines. */
+  params: (args: Record<string, unknown>) => Record<string, unknown>;
+}
 
-  return {
+const SLIDE_ACTIONS: Record<NativeSlideActionName, SlideActionSpec> = {
+  spotlight: {
     name: 'spotlight',
     label: 'Spotlight slide element',
     description:
       'Focus attention on one exact elementId from the attached request-start current-scene evidence.',
     parameters: NativeSpotlightParams,
+    accepted: 'Spotlight was accepted for best-effort dispatch.',
+    params: (args) => ({
+      elementId: args.elementId,
+      ...(args.dimOpacity === undefined ? {} : { dimOpacity: args.dimOpacity }),
+    }),
+  },
+  laser: {
+    name: 'laser',
+    label: 'Point at slide element',
+    description:
+      'Point at one exact elementId from the attached request-start current-scene evidence with a laser pointer, without dimming the rest of the slide.',
+    parameters: NativeLaserParams,
+    accepted: 'The laser pointer was accepted for best-effort dispatch.',
+    params: (args) => ({
+      elementId: args.elementId,
+      ...(args.color === undefined ? {} : { color: args.color }),
+    }),
+  },
+  play_video: {
+    name: 'play_video',
+    label: 'Play slide video',
+    description:
+      'Start one video element of the current slide, by its exact elementId from the attached request-start current-scene evidence. Introduce the video in speech first.',
+    parameters: NativePlayVideoParams,
+    accepted: 'Video playback was accepted for best-effort dispatch.',
+    params: (args) => ({ elementId: args.elementId }),
+  },
+};
+
+function buildSlideActionTool(
+  spec: SlideActionSpec,
+  opts: {
+    agent: AgentConfig;
+    messageId: string;
+    send: SendEvent;
+    authorizedElementIds: ReadonlySet<string>;
+  },
+): AgentTool<SlideActionSpec['parameters'], NativeSpotlightDetails> {
+  const assertAuthorizedTarget = (elementId: string) => {
+    if (!opts.authorizedElementIds.has(elementId)) {
+      throw new Error(
+        `${spec.name} target ${JSON.stringify(elementId)} is not authorized by request-start current-Scene evidence.`,
+      );
+    }
+  };
+
+  return {
+    name: spec.name,
+    label: spec.label,
+    description: spec.description,
+    parameters: spec.parameters,
     executionMode: 'sequential',
     prepareArguments: (args) => {
       if (
@@ -91,23 +152,21 @@ export function buildNativeSpotlightTool(opts: {
       ) {
         assertAuthorizedTarget((args as { elementId: string }).elementId);
       }
-      return args as NativeSpotlightParams;
+      return args as Static<SlideActionSpec['parameters']>;
     },
     execute: async (_toolCallId, params, signal) => {
       // Recheck at the effect boundary; prompt text and preflight are not authority.
       assertAuthorizedTarget(params.elementId);
       const actionId = nanoid();
+      const sent = spec.params(params as Record<string, unknown>);
       await dispatchWithAbort(
         () =>
           opts.send({
             type: 'action',
             data: {
               actionId,
-              actionName: 'spotlight',
-              params: {
-                elementId: params.elementId,
-                ...(params.dimOpacity === undefined ? {} : { dimOpacity: params.dimOpacity }),
-              },
+              actionName: spec.name,
+              params: sent,
               agentId: opts.agent.id,
               messageId: opts.messageId,
             },
@@ -115,14 +174,57 @@ export function buildNativeSpotlightTool(opts: {
         signal,
       );
       return {
-        content: [{ type: 'text', text: 'Spotlight was accepted for best-effort dispatch.' }],
+        content: [{ type: 'text', text: spec.accepted }],
         details: {
           actionId,
-          actionName: 'spotlight',
-          params,
+          actionName: spec.name,
+          params: sent,
           dispatchedAction: true,
         },
       };
     },
   };
+}
+
+export function buildNativeSpotlightTool(opts: {
+  agent: AgentConfig;
+  messageId: string;
+  send: SendEvent;
+  authorizedElementIds: ReadonlySet<string>;
+}): AgentTool<SlideActionSpec['parameters'], NativeSpotlightDetails> {
+  return buildSlideActionTool(SLIDE_ACTIONS.spotlight, opts);
+}
+
+/**
+ * The slide actions of a Native child: spotlight and laser on any element the
+ * request-start current-Scene evidence authorizes, and play_video on the
+ * authorized elements that are videos. Each one only when the agent's role
+ * allows it. Empty when nothing on the slide is authorized.
+ */
+export function buildNativeSlideActionTools(opts: {
+  agent: AgentConfig;
+  messageId: string;
+  send: SendEvent;
+  authorizedElementIds: ReadonlySet<string>;
+  /** The authorized elements that are videos on the current slide. */
+  videoElementIds: ReadonlySet<string>;
+}): AgentTool[] {
+  if (opts.authorizedElementIds.size === 0) return [];
+  const allowed = new Set(opts.agent.allowedActions);
+  const tools: AgentTool[] = [];
+  for (const name of ['spotlight', 'laser'] as const) {
+    if (allowed.has(name)) tools.push(buildSlideActionTool(SLIDE_ACTIONS[name], opts) as AgentTool);
+  }
+  const videos = new Set(
+    [...opts.videoElementIds].filter((id) => opts.authorizedElementIds.has(id)),
+  );
+  if (allowed.has('play_video') && videos.size > 0) {
+    tools.push(
+      buildSlideActionTool(SLIDE_ACTIONS.play_video, {
+        ...opts,
+        authorizedElementIds: videos,
+      }) as AgentTool,
+    );
+  }
+  return tools;
 }

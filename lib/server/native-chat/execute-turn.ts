@@ -12,7 +12,6 @@ export type PreparedTurn = Pick<
   DirectorOptions,
   | 'nativeWebSearchConfig'
   | 'nativeWebFetch'
-  | 'enableNativeChildSpotlight'
   | 'currentQuestionId'
   | 'languageModel'
   | 'thinkingConfig'
@@ -205,7 +204,6 @@ export async function executeNativeTurn(turn: PreparedTurn, execution: TurnExecu
       runPiDirectorLoop({
         body,
         confirmedSummary: turn.confirmedSummary,
-        enableNativeChildSpotlight: turn.enableNativeChildSpotlight,
         currentQuestionId: turn.currentQuestionId,
         nativeWebFetch: turn.nativeWebFetch,
         nativeWebSearchConfig: turn.nativeWebSearchConfig,
@@ -216,8 +214,6 @@ export async function executeNativeTurn(turn: PreparedTurn, execution: TurnExecu
         contextWindow: turn.contextWindow,
         signal,
         abortSignal: signal,
-        childRuntimeMode: 'native',
-        enableWhiteboardTools: false,
         onToolEvent: observe,
         onLifecycleEvent: observe,
         send,

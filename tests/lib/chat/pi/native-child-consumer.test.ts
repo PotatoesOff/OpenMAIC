@@ -197,7 +197,6 @@ function makeHarness(
   options: {
     evidence?: ReturnType<typeof sceneEvidence>;
     send?: (event: StatelessEvent) => Promise<void>;
-    spotlightEnabled?: boolean;
     nativeWebSearchConfig?: NativeWebSearchConfig;
     takeSceneEvidence?: () => ReturnType<typeof sceneEvidence> | undefined;
     elementReferenceEvidence?:
@@ -234,11 +233,7 @@ function makeHarness(
     abortSignal: options.abortController?.signal ?? new AbortController().signal,
 
     getAgentResponses: () => summaries,
-    getWhiteboardLedger: () => [],
 
-    enableWhiteboardTools: true,
-    childRuntimeMode: 'native',
-    enableNativeChildSpotlight: options.spotlightEnabled ?? true,
     nativeWebSearchConfig: options.nativeWebSearchConfig,
     requestStartCurrentScene:
       options.requestStartCurrentScene ??
@@ -484,7 +479,7 @@ describe('Native Child production consumer', () => {
     });
     expect(second.details).not.toHaveProperty('sceneEvidence');
     expect(second.details).toMatchObject({
-      availableToolNames: ['read', 'spotlight', 'web_search'],
+      availableToolNames: ['read', 'spotlight', 'laser', 'web_search'],
     });
     expect(takeSceneEvidence).toHaveBeenCalledTimes(2);
     expect(JSON.stringify(mocks.streamLLM.mock.calls[0]?.[0])).toContain(
@@ -541,7 +536,7 @@ describe('Native Child production consumer', () => {
     expect(result).toMatchObject({
       details: {
         runtimeMode: 'native',
-        availableToolNames: ['read', 'spotlight', 'web_search'],
+        availableToolNames: ['read', 'spotlight', 'laser', 'web_search'],
         text: 'This is the key idea.',
         sceneEvidence: [expect.objectContaining({ sceneId: 'scene-current' })],
         nativeChildRun: {
@@ -623,27 +618,6 @@ describe('Native Child production consumer', () => {
     expect(harness.events.some((event) => event.type === 'action')).toBe(false);
   });
 
-  it('stays Native pure-text when the independent Spotlight flag is off', async () => {
-    useResponses([[{ type: 'text-delta', text: 'Native speech only.' }, finish('stop')]]);
-    const harness = makeHarness({ evidence: sceneEvidence(), spotlightEnabled: false });
-
-    const result = await execute(harness);
-
-    expect((mocks.streamLLM.mock.calls[0]?.[0] as { tools?: object }).tools).not.toHaveProperty(
-      'spotlight',
-    );
-    expect((mocks.streamLLM.mock.calls[0]?.[0] as { tools?: object }).tools).toHaveProperty(
-      'web_search',
-    );
-    expect(result).toMatchObject({
-      details: {
-        runtimeMode: 'native',
-        availableToolNames: ['read', 'web_search'],
-        nativeChildRun: { status: 'completed' },
-      },
-    });
-  });
-
   it('streams Native visible text deltas incrementally in provider order', async () => {
     useResponses([
       [
@@ -685,7 +659,7 @@ describe('Native Child production consumer', () => {
     );
     expect(result.details).toMatchObject({
       runtimeMode: 'native',
-      availableToolNames: ['read', 'web_search'],
+      availableToolNames: ['read', 'laser', 'web_search'],
     });
   });
 

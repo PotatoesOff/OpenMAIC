@@ -151,8 +151,6 @@ describe('Pi Director request-scoped selected-element evidence', () => {
       thinkingConfig: { mode: 'disabled', enabled: false },
       abortSignal: controller.signal,
       signal: controller.signal,
-
-      enableWhiteboardTools: false,
     });
 
     expect(JSON.stringify(mocks.streamLLM.mock.calls[0]?.[0])).toContain(

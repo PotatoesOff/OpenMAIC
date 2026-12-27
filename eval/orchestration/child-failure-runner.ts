@@ -70,18 +70,16 @@ async function main() {
   if (!selected.length) throw new Error('Unknown EVAL_SCENARIO');
   const modelName = process.env.EVAL_DIRECTOR_MODEL ?? process.env.DEFAULT_MODEL!;
   const directory = createRunDir('eval/orchestration/results-child-failure', modelName);
-  for (const mode of ['legacy', 'native'] as const) {
-    for (const scenario of selected) {
-      for (let sample = 1; sample <= samples; sample++) {
-        const report = await runChildFailureEval(requestFor(scenario), model, scenario, mode);
-        writeFileSync(
-          join(directory, `${mode}-${scenario}-${sample}.json`),
-          JSON.stringify({ model: modelName, ...report }, null, 2),
-        );
-        console.log(
-          `${mode}/${scenario}/${sample}: ${report.ending}, covered=${report.covered}, child calls=${report.childCalls}, capped=${report.capped}`,
-        );
-      }
+  for (const scenario of selected) {
+    for (let sample = 1; sample <= samples; sample++) {
+      const report = await runChildFailureEval(requestFor(scenario), model, scenario);
+      writeFileSync(
+        join(directory, `${scenario}-${sample}.json`),
+        JSON.stringify({ model: modelName, ...report }, null, 2),
+      );
+      console.log(
+        `${scenario}/${sample}: ${report.ending}, covered=${report.covered}, child calls=${report.childCalls}, capped=${report.capped}`,
+      );
     }
   }
   console.log(`Reports: ${directory}`);

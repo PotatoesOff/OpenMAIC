@@ -258,9 +258,7 @@ describe('Pi chat cue_user tool', () => {
       abortSignal: new AbortController().signal,
 
       getAgentResponses: () => [],
-      getWhiteboardLedger: () => [],
 
-      enableWhiteboardTools: false,
       isUserCued: () => true,
     });
 
@@ -294,9 +292,7 @@ describe('Pi chat cue_user tool', () => {
       abortSignal: new AbortController().signal,
 
       getAgentResponses: () => [],
-      getWhiteboardLedger: () => [],
 
-      enableWhiteboardTools: false,
       isSessionClosed: () => true,
     });
 
@@ -330,9 +326,6 @@ describe('Pi chat cue_user tool', () => {
       abortSignal: new AbortController().signal,
 
       getAgentResponses: () => [],
-      getWhiteboardLedger: () => [],
-
-      enableWhiteboardTools: false,
     });
 
     for (let i = 0; i < 20; i += 1) {

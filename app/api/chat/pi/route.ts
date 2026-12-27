@@ -13,11 +13,7 @@ import { PiGeminiNativeRequiredError } from '@/lib/server/model-config/pi-gemini
 import { ModelConfigurationError, SlotRequirementError } from '@/lib/server/model-config/llm';
 
 import { NextRequest } from 'next/server';
-import {
-  isCoursewareReferenceEnabled,
-  isPiNativeChildRuntimeEnabled,
-  isPiNativeChildSpotlightEnabled,
-} from '@/lib/config/feature-flags';
+import { isCoursewareReferenceEnabled } from '@/lib/config/feature-flags';
 import { createLogger } from '@/lib/logger';
 import { resolveAgentConfigs } from '@/lib/chat/pi/config';
 import { createWhiteboardPreview } from '@/lib/chat/pi/whiteboard-preview';
@@ -216,8 +212,6 @@ async function chat(req: NextRequest, principal: OwnerPrincipal): Promise<Respon
 
     const supportsToolImages = modelInfo?.capabilities?.vision === true;
     const enableWhiteboardTools = body.config.piEnableWhiteboardTools === true;
-    const childRuntimeMode = isPiNativeChildRuntimeEnabled() ? 'native' : 'legacy';
-    const enableNativeChildSpotlight = isPiNativeChildSpotlightEnabled();
     const requestStartStageId = body.storeState.stage?.id;
     const validRequestStartStageId =
       typeof requestStartStageId === 'string' &&
@@ -230,7 +224,6 @@ async function chat(req: NextRequest, principal: OwnerPrincipal): Promise<Respon
     );
     let nativeWhiteboardService: ReturnType<typeof createWhiteboardRuntimeService> | undefined;
     if (
-      childRuntimeMode === 'native' &&
       enableWhiteboardTools &&
       nativeWhiteboardRequested &&
       validRequestStartStageId &&
@@ -253,21 +246,19 @@ async function chat(req: NextRequest, principal: OwnerPrincipal): Promise<Respon
     }
     let nativeWebSearchConfig: Awaited<ReturnType<typeof resolveClassroomWebSearchConfig>>;
     let nativeWebFetch: ClassroomFetchUrlOptions | undefined;
-    if (childRuntimeMode === 'native') {
-      try {
-        const workspaceId = await requestWorkspaceId(req);
-        nativeWebSearchConfig = await resolveClassroomWebSearchConfig(workspaceId);
-        const connection = await resolveWebFetchCapability(workspaceId).catch((error: unknown) => {
-          log.warn('Classroom fetch_url unavailable: webFetch slot did not resolve', error);
-          return null;
-        });
-        if (connection) nativeWebFetch = { mode: 'classroom', connection, workspaceId };
-      } catch (error) {
-        if (error instanceof ModelAuthorizationError)
-          return apiError(error.code, error.httpStatus, error.message);
-        const message = error instanceof Error ? error.message : 'Invalid Web Search configuration';
-        return apiError('INVALID_REQUEST', 400, message);
-      }
+    try {
+      const workspaceId = await requestWorkspaceId(req);
+      nativeWebSearchConfig = await resolveClassroomWebSearchConfig(workspaceId);
+      const connection = await resolveWebFetchCapability(workspaceId).catch((error: unknown) => {
+        log.warn('Classroom fetch_url unavailable: webFetch slot did not resolve', error);
+        return null;
+      });
+      if (connection) nativeWebFetch = { mode: 'classroom', connection, workspaceId };
+    } catch (error) {
+      if (error instanceof ModelAuthorizationError)
+        return apiError(error.code, error.httpStatus, error.message);
+      const message = error instanceof Error ? error.message : 'Invalid Web Search configuration';
+      return apiError('INVALID_REQUEST', 400, message);
     }
 
     log.info(
@@ -317,9 +308,6 @@ async function chat(req: NextRequest, principal: OwnerPrincipal): Promise<Respon
           contextWindow: modelInfo?.contextWindow,
           abortSignal: signal,
           signal,
-          enableWhiteboardTools,
-          childRuntimeMode,
-          enableNativeChildSpotlight,
           nativeWebSearchConfig,
           nativeWebFetch,
           nativeWhiteboardService,

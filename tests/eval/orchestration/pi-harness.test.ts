@@ -85,8 +85,6 @@ describe('runPiClassroomRequest', () => {
       thinkingConfig: { mode: 'disabled', enabled: false },
       maxOutputTokens: 4096,
       contextWindow: 128000,
-      enableWhiteboardTools: true,
-      childRuntimeMode: 'legacy',
     });
     expect(opts.abortSignal).toBeInstanceOf(AbortSignal);
     expect(run.done).toEqual(done().data);

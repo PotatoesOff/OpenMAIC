@@ -22,7 +22,6 @@ import {
 } from '@/lib/agent/debug/trace';
 import type { PiStreamFnFactory } from '@/lib/chat/pi/types';
 import type { StatelessChatRequest } from '@/lib/types/chat';
-import type { ChildRuntimeMode } from '@/lib/chat/pi/child-runtime';
 import { recordedFixture } from './helpers';
 
 const AGENTS = [
@@ -88,12 +87,12 @@ function factoryFrom(pick: (source: string) => StreamFn): {
   };
 }
 
-async function run(mode: ChildRuntimeMode, factory: PiStreamFnFactory) {
+async function run(factory: PiStreamFnFactory) {
   return runPiClassroomRequest(
     request('What is the derivative of x squared?'),
     { model: {} as LanguageModel, modelInfo: null },
     undefined,
-    { childRuntimeMode: mode, streamFnFactory: factory },
+    { streamFnFactory: factory },
   );
 }
 
@@ -134,45 +133,40 @@ function replayFrom(trace: AgentTraceEvent[]) {
   return { ...result, replays };
 }
 
-describe.each<ChildRuntimeMode>(['legacy', 'native'])(
-  'classroom Director with %s child agents',
-  (mode) => {
-    it('replays a recorded classroom turn: the Director calls the teacher, who answers', async () => {
-      const trace = await recordedFixture(`classroom-director-${mode}`, async (sink) => {
-        await run(mode, recordWith(sink).factory);
-      });
-      const { factory, sources, replays } = replayFrom(trace);
-      const { events, done } = await run(mode, factory);
-
-      expect(sources[0]).toBe('pi-chat-director');
-      expect(sources).toContain(mode === 'native' ? 'pi-chat-native-child' : 'pi-chat-child');
-      expect(replays.flatMap((replay) => replay.mismatches)).toEqual([]);
-      expect(replays.every((replay) => replay.remaining() === 0)).toBe(true);
-
-      const calls = (done.directorToolTrace ?? []).filter(
-        (entry) => entry.toolName === 'call_agent',
-      );
-      expect(calls).toHaveLength(1);
-      expect(calls[0]).toMatchObject({ args: { agentId: 'teacher' } });
-      expect(JSON.stringify(events)).toContain('slope doubles');
+describe('classroom Director with its child agents', () => {
+  it('replays a recorded classroom turn: the Director calls the teacher, who answers', async () => {
+    const trace = await recordedFixture('classroom-director-native', async (sink) => {
+      await run(recordWith(sink).factory);
     });
+    const { factory, sources, replays } = replayFrom(trace);
+    const { events, done } = await run(factory);
 
-    it('records each model call with the Director prompt and the call_agent tool', async () => {
-      const sink = createMemoryTraceSink();
-      await run(mode, recordWith(sink).factory);
-      const starts = sink.events.filter((event) => event.type === 'trace_start');
-      const director = starts.find((event) => event.source === 'pi-chat-director')!;
-      const directorCalls = sink.events.filter(
-        (event): event is ModelCallEvent =>
-          event.type === 'model_call' && event.traceId === director.traceId,
-      );
-      expect(directorCalls.length).toBeGreaterThanOrEqual(1);
-      expect(directorCalls[0]!.request.systemPrompt.chars).toBeGreaterThan(200);
-      expect(directorCalls[0]!.request.tools).toContain('call_agent');
-      expect(directorCalls[0]!.response.toolCalls[0]).toMatchObject({ name: 'call_agent' });
-      if (directorCalls[1]) {
-        expect(directorCalls[1].request.toolResults[0]).toMatchObject({ toolName: 'call_agent' });
-      }
-    });
-  },
-);
+    expect(sources[0]).toBe('pi-chat-director');
+    expect(sources).toContain('pi-chat-native-child');
+    expect(replays.flatMap((replay) => replay.mismatches)).toEqual([]);
+    expect(replays.every((replay) => replay.remaining() === 0)).toBe(true);
+
+    const calls = (done.directorToolTrace ?? []).filter((entry) => entry.toolName === 'call_agent');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ args: { agentId: 'teacher' } });
+    expect(JSON.stringify(events)).toContain('slope doubles');
+  });
+
+  it('records each model call with the Director prompt and the call_agent tool', async () => {
+    const sink = createMemoryTraceSink();
+    await run(recordWith(sink).factory);
+    const starts = sink.events.filter((event) => event.type === 'trace_start');
+    const director = starts.find((event) => event.source === 'pi-chat-director')!;
+    const directorCalls = sink.events.filter(
+      (event): event is ModelCallEvent =>
+        event.type === 'model_call' && event.traceId === director.traceId,
+    );
+    expect(directorCalls.length).toBeGreaterThanOrEqual(1);
+    expect(directorCalls[0]!.request.systemPrompt.chars).toBeGreaterThan(200);
+    expect(directorCalls[0]!.request.tools).toContain('call_agent');
+    expect(directorCalls[0]!.response.toolCalls[0]).toMatchObject({ name: 'call_agent' });
+    if (directorCalls[1]) {
+      expect(directorCalls[1].request.toolResults[0]).toMatchObject({ toolName: 'call_agent' });
+    }
+  });
+});
