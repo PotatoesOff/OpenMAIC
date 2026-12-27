@@ -105,6 +105,7 @@ render-service/.owner-bound-parent-*/
 # Generated interactive libraries
 /public/vendor/interactive/*
 !/public/vendor/interactive/popbook@1.0.0/
+!/public/vendor/interactive/mathkit@0.1.0/
 
 # Local forced-child eval results
 eval/orchestration/results-child-failure/

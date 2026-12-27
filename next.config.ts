@@ -102,6 +102,11 @@ const nextConfig: NextConfig = {
         headers: [{ key: 'Cache-Control', value: 'no-cache' }],
       },
       {
+        // The math kit is our own file too, edited in place.
+        source: '/vendor/interactive/mathkit@0.1.0/:path*',
+        headers: [{ key: 'Cache-Control', value: 'no-cache' }],
+      },
+      {
         source: '/(.*)',
         headers: [
           // X-Frame-Options only supports SAMEORIGIN (no allow-list),
