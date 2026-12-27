@@ -28,6 +28,8 @@
  * - https://mimo.mi.com/static/docs/api/chat/openai-api.md
  */
 
+import type { OpenAICompletionsCompat } from '@earendil-works/pi-ai';
+import { attachPiTarget, piChatModel, piServesChat } from '@/lib/ai/pi/target';
 import { OLIVE_API_BASE_URL } from '@/lib/config/olive';
 import { createOpenAI } from '@ai-sdk/openai';
 import { createAzure } from '@ai-sdk/azure';
@@ -2836,6 +2838,31 @@ export function getModel(config: ModelConfig): ModelWithInfo {
 
   // Catalog metadata only. config.modelId is still the id sent on the wire.
   const modelInfo = getModelInfo(config.providerId, config.modelId) ?? null;
+
+  // The chat pi-ai serves (lib/ai/pi/target.ts). A proxy rides its own
+  // dispatcher on the AI SDK transport, so it stays there for now.
+  if (
+    providerType === 'openai' &&
+    effectiveBaseUrl &&
+    !config.proxy &&
+    piServesChat(config.providerId, usesCustomOpenAIBaseUrl(config.baseUrl))
+  ) {
+    attachPiTarget(model, {
+      model: piChatModel({
+        registryId: config.providerId,
+        modelId: config.modelId,
+        baseUrl: effectiveBaseUrl,
+        contextWindow: modelInfo?.contextWindow,
+        maxTokens: modelInfo?.outputWindow,
+        reasoning: modelInfo?.capabilities?.thinking?.control !== 'none',
+        vision: modelInfo?.capabilities?.vision === true,
+        compat: config.compat as OpenAICompletionsCompat | undefined,
+      }),
+      apiKey: effectiveApiKey,
+      fetch: transportFetch,
+      uncataloguedThinking: !modelInfo?.capabilities?.thinking,
+    });
+  }
 
   return { model, modelInfo };
 }

@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import yaml from 'js-yaml';
 import { z } from 'zod';
+import { chatCompatSchema } from '@/lib/ai/pi/compat-schema';
 import { sandboxConfigurationSchema } from '@/lib/sandbox/config-schema';
 import {
   getSlot,
@@ -193,6 +194,13 @@ const rawProviderSchema = z
      * Also populated from `{ id, vision }` entries in `models`.
      */
     modelVision: z.record(z.string().trim().min(1), z.boolean()).optional(),
+    /**
+     * How an OpenAI-compatible chat server differs from OpenAI's API, as
+     * pi-ai's `openai-completions` compat settings (for example
+     * `supportsUsageInStreaming: false` or `thinkingFormat: qwen`). Used where
+     * pi-ai serves the chat: OpenRouter, `openai-compatible`, Ollama, Lemonade.
+     */
+    compat: chatCompatSchema.optional(),
     /** HTTP proxy for this provider's requests. */
     proxy: z.url().optional(),
     /** Multi-part credentials for vendors that do not use a single key. */

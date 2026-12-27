@@ -234,4 +234,10 @@ export interface ModelConfig {
    * fetch or a provider's proxy. Never set by client-side consumers.
    */
   wrapFetch?: (send: typeof fetch) => typeof fetch;
+  /**
+   * pi-ai `openai-completions` compat settings of the provider (openmaic.yml
+   * or the model settings): how an OpenAI-compatible server differs from
+   * OpenAI's API. Used where pi-ai serves the chat (lib/ai/pi/target.ts).
+   */
+  compat?: Record<string, unknown>;
 }
