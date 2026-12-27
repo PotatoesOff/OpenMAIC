@@ -56,17 +56,6 @@ import {
 } from './material-media';
 import { RENDER_SCENE_PREVIEW_TOOL_NAME } from './scene-preview';
 import { buildImportPptxTool, IMPORT_PPTX_TOOL_NAME, type ImportPptxToolDeps } from './import-pptx';
-import {
-  buildGenerateImageTool,
-  GENERATE_IMAGE_TOOL_NAME,
-  type GenerateImageToolDeps,
-} from './generate-image';
-import {
-  buildGenerateVideoTool,
-  GENERATE_VIDEO_TOOL_NAME,
-  hasConfiguredVideoGeneration,
-  type GenerateVideoToolDeps,
-} from './generate-video';
 import type { SceneTtsInput, SceneTtsSummary } from './scene-tts';
 import type { LoadedSkill } from './skills';
 import type { ResolvedCapabilityMap } from './capability-tools';
@@ -219,25 +208,16 @@ export function withOwnerStageAuthorization(
  * The stage read/patch toolset registered on the runner: the three generic DSL
  * tools (with the page generation, deck, and media tools), every one of them
  * owner-gated by `withOwnerStageAuthorization`, and `patch_stage` marked
- * sequential through the shared writer registry. `import_pptx` and
- * `generate_image` are always part of the course toolset; `generate_video` is
- * capability-registered and exists exactly when a video provider is
- * configured, so the model never sees a tool that can only throw. Scene
- * preview is registered separately by the runner with its own probe, so it
+ * sequential through the shared writer registry. `import_pptx` is always
+ * part of the course toolset. Scene preview is registered separately by the runner with its own probe, so it
  * never double-gates.
  */
 export function buildDslCourseToolset(
-  deps: CourseToolDeps &
-    Pick<MaterialMediaDeps, 'locale'> &
-    Partial<ImportPptxToolDeps> &
-    Partial<GenerateImageToolDeps> &
-    Partial<GenerateVideoToolDeps>,
+  deps: CourseToolDeps & Pick<MaterialMediaDeps, 'locale'> & Partial<ImportPptxToolDeps>,
 ): AgentTool<never, never>[] {
   const tools = [
     ...buildGenerationTools(deps),
     buildImportPptxTool(deps),
-    buildGenerateImageTool(deps),
-    ...(hasConfiguredVideoGeneration(deps) ? [buildGenerateVideoTool(deps)] : []),
     ...buildCourseAudioAndDeckTools(deps),
     ...(deps.sessionId
       ? [
@@ -282,16 +262,14 @@ export function projectToolsAfterRead(deps: CourseToolDeps) {
 
 /** The exact registered tool names of this slice's toolset. */
 export function buildCourseAllowlist(
-  videoDeps: Partial<GenerateVideoToolDeps> & Pick<CourseToolDeps, 'directPageAuthoring'> = {},
+  deps: Pick<CourseToolDeps, 'directPageAuthoring'> = {},
 ): ReadonlySet<string> {
   return new Set([
     ...DSL_COURSE_TOOL_NAMES,
     ...GENERATION_TOOL_NAMES.filter(
-      (name) => !videoDeps.directPageAuthoring || !PAGE_GENERATOR_TOOL_NAMES.has(name),
+      (name) => !deps.directPageAuthoring || !PAGE_GENERATOR_TOOL_NAMES.has(name),
     ),
     IMPORT_PPTX_TOOL_NAME,
-    GENERATE_IMAGE_TOOL_NAME,
-    ...(hasConfiguredVideoGeneration(videoDeps) ? [GENERATE_VIDEO_TOOL_NAME] : []),
     ...COURSE_AUDIO_DECK_TOOL_NAMES,
     MATERIAL_MEDIA_TOOL_NAME,
     RENDER_SCENE_PREVIEW_TOOL_NAME,
@@ -364,7 +342,7 @@ export interface CoursePromptBlocks {
   fetch?: string;
   /** Compatibility guidance for installed legacy skills and resumed transcripts. */
   dslTools?: string;
-  /** Conditional instruction for unavailable capabilities (e.g. image, tts). */
+  /** Conditional instruction for unavailable capabilities (e.g. tts). */
   unavailableCapabilities?: string;
   /**
    * Static materials and knowledge-base guidance. The runner always
@@ -378,10 +356,6 @@ export interface CoursePromptBlocks {
   voice?: string;
   /** Voice registration guidance; present only when voice_registration is enabled. */
   voiceRegistration?: string;
-  /** Image generation guidance; present only when image capability is available. */
-  image?: string;
-  /** Video generation guidance; present only when video capability is available. */
-  video?: string;
   /** TTS narration guidance; present only when tts capability is available. */
   tts?: string;
   /** Page preview guidance; present only when render_scene_preview is registered. */
@@ -400,8 +374,6 @@ export function courseSystemPrompt(blocks: CoursePromptBlocks): string {
   if (blocks.search) parts.push('', blocks.search);
   if (blocks.dslTools) parts.push('', blocks.dslTools);
   if (blocks.unavailableCapabilities) parts.push('', blocks.unavailableCapabilities);
-  if (blocks.image) parts.push('', blocks.image);
-  if (blocks.video) parts.push('', blocks.video);
   if (blocks.tts) parts.push('', blocks.tts);
   if (blocks.scenePreview) parts.push('', blocks.scenePreview);
   if (blocks.fetch) parts.push('', blocks.fetch);

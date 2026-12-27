@@ -8,8 +8,6 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { generateTTS } from '@/lib/audio/tts-providers';
-import { generateWithOliveVideo } from '@/lib/media/adapters/olive-video-adapter';
-import { VIDEO_PROVIDERS } from '@/lib/media/video-providers';
 import { parseWithOliveDocument } from '@/lib/pdf/olive-document';
 import { MaterialSourceRefusedError } from '@/lib/server/material-extraction/errors';
 import { olive } from '@/lib/web-fetch/providers/olive';
@@ -115,64 +113,6 @@ describe('Olive speech', () => {
     const error = { message: 'no credits', type: 'insufficient_quota', code: 'weekly_quota' };
     answers = [{ status: 403, body: { error } }];
     await expect(speak()).rejects.toMatchObject({ cause: { data: { error } } });
-  });
-});
-
-describe('Olive video', () => {
-  it.each(VIDEO_PROVIDERS['olive-video'].videoCapabilities!.aspectRatios!)(
-    'asks for %s as an exact size with a 720 short side',
-    async (aspectRatio) => {
-      answers = [{ status: 402, body: {} }];
-      await expect(
-        generateWithOliveVideo(
-          { providerId: 'olive-video', apiKey: 'token', baseUrl: base(), model: 'olive-video' },
-          { prompt: 'a paper city', aspectRatio, duration: 4 },
-        ),
-      ).rejects.toThrow('402');
-      const { size, ...rest } = json(0);
-      expect(rest).toEqual({ model: 'olive-video', prompt: 'a paper city', seconds: '4' });
-      const [width, height] = String(size).split('x').map(Number);
-      const [w, h] = aspectRatio.split(':').map(Number);
-      expect(Math.min(width, height)).toBe(720);
-      expect(width * h).toBe(height * w);
-    },
-  );
-
-  it('polls the task and returns the link to the clip, or why there is none', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const generate = async (last: Record<string, unknown>) => {
-      answers = [
-        { body: { id: 'task-1', status: 'queued' } },
-        { body: { status: 'in_progress' } },
-        { body: last },
-      ];
-      const result = generateWithOliveVideo(
-        { providerId: 'olive-video', apiKey: 'token', baseUrl: base(), model: 'olive-video' },
-        { prompt: 'a paper city' },
-      ).catch((error: Error) => error);
-      let settled = false;
-      void result.then(() => (settled = true));
-      while (!settled) {
-        await vi.advanceTimersByTimeAsync(10_000);
-        await new Promise((resolve) => setImmediate(resolve));
-      }
-      return result;
-    };
-    try {
-      expect(await generate({ status: 'completed', url: 'https://cdn.example.com/a.mp4' })).toEqual(
-        {
-          url: 'https://cdn.example.com/a.mp4',
-          duration: 5,
-          width: 1280,
-          height: 720,
-        },
-      );
-      expect(seen[2]).toMatchObject({ method: 'GET', path: '/v1/videos/task-1' });
-      const failed = await generate({ status: 'failed', error: { code: 'content_rejected' } });
-      expect(String(failed)).toContain('content_rejected');
-    } finally {
-      vi.useRealTimers();
-    }
   });
 });
 

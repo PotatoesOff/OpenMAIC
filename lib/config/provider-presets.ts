@@ -19,8 +19,6 @@
 import { WEB_FETCH_PROVIDERS } from '@/lib/web-fetch/registry';
 import { getModelInfo, PROVIDERS } from '@/lib/ai/providers';
 import { ASR_PROVIDERS, TTS_PROVIDERS } from '@/lib/audio/constants';
-import { IMAGE_PROVIDERS } from '@/lib/media/image-providers';
-import { VIDEO_PROVIDERS } from '@/lib/media/video-providers';
 import { PDF_PROVIDERS } from '@/lib/pdf/constants';
 import { WEB_SEARCH_PROVIDERS } from '@/lib/web-search/constants';
 import {
@@ -29,11 +27,7 @@ import {
   type TokenPlanModality,
   type TokenPlanPreset,
 } from '@/lib/config/token-plan-presets';
-import {
-  OPENAI_COMPATIBLE_IMAGE_PRESET_ID,
-  presetIdFor,
-  tokenPlanPresetId,
-} from '@/lib/config/preset-ids';
+import { presetIdFor, tokenPlanPresetId } from '@/lib/config/preset-ids';
 import { STAGE_SLOTS, type SlotCapability, type SlotId } from '@/lib/config/model-slots';
 import type { LlmStage } from '@/lib/server/model-routes';
 import { getCatalogThinkingCapability } from '@/lib/ai/model-metadata';
@@ -90,14 +84,12 @@ const REGISTRIES: Record<SlotCapability, Record<string, RegistryEntry>> = {
   chat: PROVIDERS,
   tts: TTS_PROVIDERS,
   asr: ASR_PROVIDERS,
-  image: IMAGE_PROVIDERS,
-  video: VIDEO_PROVIDERS,
   webSearch: WEB_SEARCH_PROVIDERS,
   document: PDF_PROVIDERS,
   webFetch: WEB_FETCH_PROVIDERS,
 };
 
-export { OPENAI_COMPATIBLE_IMAGE_PRESET_ID, PRESET_ID_OVERRIDES } from '@/lib/config/preset-ids';
+export { PRESET_ID_OVERRIDES } from '@/lib/config/preset-ids';
 
 /**
  * Registry entries with no usable default endpoint, besides those whose
@@ -112,8 +104,6 @@ const REQUIRES_BASE_URL: Partial<Record<SlotCapability, readonly string[]>> = {
 
 const MODALITY_CAPABILITY: Record<TokenPlanModality, SlotCapability> = {
   llm: 'chat',
-  image: 'image',
-  video: 'video',
   tts: 'tts',
   asr: 'asr',
   document: 'document',
@@ -148,15 +138,6 @@ function singlePresets(): ProviderPreset[] {
     name: 'OpenAI-compatible endpoint',
     kind: 'single',
     capabilities: { chat: { registryId: 'openai' } },
-    requiresBaseUrl: true,
-    trustsModelCatalogue: false,
-    apiKeyOptional: true,
-  });
-  presets.push({
-    id: OPENAI_COMPATIBLE_IMAGE_PRESET_ID,
-    name: 'OpenAI-compatible image endpoint',
-    kind: 'single',
-    capabilities: { image: { registryId: 'openai-image' } },
     requiresBaseUrl: true,
     trustsModelCatalogue: false,
     apiKeyOptional: true,

@@ -8,7 +8,12 @@
  * nearer.
  */
 import { ModelAuthorizationError } from './model-authorization';
-import { slotForStage, type SlotCapability, type SlotId } from '@/lib/config/model-slots';
+import {
+  retiredSlotReason,
+  slotForStage,
+  type SlotCapability,
+  type SlotId,
+} from '@/lib/config/model-slots';
 import { PROVIDER_MIGRATION_NOTICE } from '@/lib/config/provider-migration';
 import { createLogger } from '@/lib/logger';
 import type { LlmStage } from '@/lib/server/model-routes';
@@ -181,15 +186,26 @@ export function usableWorkspace(
 ): ModelConfigLayer | null {
   if (!stored) return stored;
   const retired = retiredProviderIds([deployment, stored]);
-  const workspace: ModelConfigLayer = retired.size
-    ? {
-        ...stored,
-        config: {
-          ...stored.config,
-          slots: withoutAssignmentsNaming(stored.config.slots, retired),
-        } as ModelConfigFile,
-      }
-    : stored;
+  const retiredSlots = Object.keys(stored.config.slots ?? {}).filter((slot) =>
+    retiredSlotReason(slot),
+  );
+  const workspace: ModelConfigLayer =
+    retired.size || retiredSlots.length
+      ? {
+          ...stored,
+          config: {
+            ...stored.config,
+            slots: withoutAssignmentsNaming(
+              Object.fromEntries(
+                Object.entries(stored.config.slots ?? {}).filter(
+                  ([slot]) => !retiredSlotReason(slot),
+                ),
+              ),
+              retired,
+            ),
+          } as ModelConfigFile,
+        }
+      : stored;
   if (userKeysAllowed(deployment)) return workspace;
   const own = workspaceOnlyProviders(workspace, deployment);
   if (!own.size && !workspace.config.providers) return workspace;

@@ -75,15 +75,13 @@ function serverApply(initial: ModelConfigFile | null) {
 }
 
 describe('token plan recommendation', () => {
-  it('covers the default model, the course stages it names and every media service', async () => {
+  it('covers the default model, the course stages it names and every service it offers', async () => {
     const view = viewOf(await configure(addPlan('tokendance')));
     expect(recommendationIn(view, 'tokendance')).toEqual({
       llm: 'tokendance:cogevol-base',
       'course.content.slide': 'tokendance:cogevol-slide-0828',
       'course.content.interactive': 'tokendance:cogevol-interactive-0828',
       agent: 'tokendance:deepseek-v4.1-flash',
-      image: 'tokendance:seedream-5.0-flash',
-      video: 'tokendance:minimax-h3',
       tts: 'tokendance:minimax-speech-2.8-turbo',
       webSearch: 'tokendance',
     });
@@ -142,7 +140,7 @@ describe('token plan recommendation', () => {
     // With only MiniMax ahead of it, Kimi yields the default model MiniMax recommends.
     const two = viewOf(await configure(addPlan('minimax'), addPlan('kimi-coding-plan')));
     expect([...slotsHeldByHigherPlans(two, 'kimi-coding-plan')]).toEqual(
-      expect.arrayContaining(['llm', 'image', 'video', 'tts', 'webSearch']),
+      expect.arrayContaining(['llm', 'tts', 'webSearch']),
     );
     expect(recommendationIn(two, 'kimi-coding-plan')).toEqual({
       webFetch: 'kimi-coding-plan',
@@ -159,46 +157,46 @@ describe('token plan recommendation', () => {
   });
 
   it('a higher-priority plan holds no capability its account turned out not to have', async () => {
-    const minimaxWithoutVideo = await applyModelSettingsChange(null, addPlan('minimax'), {
-      unsupportedCapabilities: ['video'],
+    const minimaxWithoutSpeech = await applyModelSettingsChange(null, addPlan('minimax'), {
+      unsupportedCapabilities: ['tts'],
     });
-    const config = await applyModelSettingsChange(minimaxWithoutVideo, addPlan('volcengine-ark'));
+    const config = await applyModelSettingsChange(minimaxWithoutSpeech, addPlan('volcengine-ark'));
     const held = slotsHeldByHigherPlans(viewOf(config), 'volcengine-ark');
-    expect(held).not.toContain('video');
-    expect(held).toContain('image');
-    expect(recommendationIn(viewOf(config), 'volcengine-ark')).toHaveProperty('video');
+    expect(held).not.toContain('tts');
+    expect(held).toContain('webSearch');
+    expect(recommendationIn(viewOf(config), 'volcengine-ark')).toHaveProperty('tts');
   });
 
   it('a higher-priority plan holds a capability while any of its accounts has it', async () => {
     // The deployment serves MiniMax on a full tier; the workspace's own MiniMax is a Go plan.
     deployment({ providers: { operator: { preset: 'minimax', apiKey: 'sk-operator-full' } } });
     const config = await applyModelSettingsChange(null, addPlan('minimax'), {
-      unsupportedCapabilities: ['video'],
+      unsupportedCapabilities: ['tts'],
     });
     const view = viewOf(await applyModelSettingsChange(config, addPlan('volcengine-ark')));
     expect(view.providers.filter((provider) => provider.preset === 'minimax')).toHaveLength(2);
-    // Whichever comes first, video stays held by MiniMax.
-    expect(slotsHeldByHigherPlans(view, 'volcengine-ark')).toContain('video');
+    // Whichever comes first, speech stays held by MiniMax.
+    expect(slotsHeldByHigherPlans(view, 'volcengine-ark')).toContain('tts');
     const reversed = { ...view, providers: [...view.providers].reverse() };
-    expect(slotsHeldByHigherPlans(reversed, 'volcengine-ark')).toContain('video');
+    expect(slotsHeldByHigherPlans(reversed, 'volcengine-ark')).toContain('tts');
   });
 
   it('a new key with a capability the old one lacked keeps the choice made for it', async () => {
-    // Connected on a tier without video, with video turned off.
+    // Connected on a tier without speech, with narration turned off.
     let config = await applyModelSettingsChange(null, addPlan('minimax-intl'), {
-      unsupportedCapabilities: ['video'],
+      unsupportedCapabilities: ['tts'],
     });
-    config = await applyModelSettingsChange(config, { kind: 'slots', set: { video: null } });
+    config = await applyModelSettingsChange(config, { kind: 'slots', set: { tts: null } });
     const view = viewOf(config);
     const preset = view.presets.find((entry) => entry.id === 'minimax-intl')!;
-    // Nothing about video to ask: the plan does not offer it yet.
+    // Nothing about speech to ask: the plan does not offer it yet.
     expect(connectConflicts(view, preset).map((conflict) => conflict.slot.slot)).not.toContain(
-      'video',
+      'tts',
     );
-    // The new key's tier includes video (the vendor reports nothing missing).
+    // The new key's tier includes speech (the vendor reports nothing missing).
     const server = serverApply(config);
     await connectTokenPlan(server.apply, view, preset, 'sk-cp-plus-0002', 'overwrite');
-    expect(server.config()?.slots?.video).toBeNull();
+    expect(server.config()?.slots?.tts).toBeNull();
   });
 
   it('a higher-priority plan without a usable key holds nothing', async () => {
@@ -228,7 +226,7 @@ describe('token plan assignments', () => {
             thinking: { enabled: true },
           },
           'course.content.slide': 'ds:deepseek-v4-pro',
-          image: null,
+          webSearch: null,
         },
       },
       addPlan('tokendance'),
@@ -248,7 +246,7 @@ describe('token plan assignments', () => {
         'tokendance:cogevol-base',
       ],
       ['course.content.slide', 'ds:deepseek-v4-pro', 'tokendance:cogevol-slide-0828'],
-      ['image', null, 'tokendance:seedream-5.0-flash'],
+      ['webSearch', null, 'tokendance'],
     ]);
 
     const overwrite = tokenPlanAssignments(view, recommendation, 'overwrite');
@@ -258,9 +256,7 @@ describe('token plan assignments', () => {
     expect(keep).toEqual({
       'course.content.interactive': 'tokendance:cogevol-interactive-0828',
       agent: 'tokendance:deepseek-v4.1-flash',
-      video: 'tokendance:minimax-h3',
       tts: 'tokendance:minimax-speech-2.8-turbo',
-      webSearch: 'tokendance',
     });
     // Both resolve on the server.
     await applyModelSettingsChange(config, { kind: 'slots', set: overwrite });
@@ -659,12 +655,12 @@ describe('DeepSeek token plan', () => {
     },
   );
 
-  it('leaves image, video and a personal DeepSeek provider untouched', async () => {
+  it('leaves a personal DeepSeek provider untouched', async () => {
     const initial = await configure(
       { kind: 'provider', id: 'deepseek', preset: 'deepseek', apiKey: 'sk-personal-0001' },
       {
         kind: 'slots',
-        set: { llm: 'deepseek:deepseek-v4-pro', image: null, video: null, tts: null },
+        set: { llm: 'deepseek:deepseek-v4-pro', tts: null },
       },
     );
     const view = viewOf(initial);
@@ -682,8 +678,6 @@ describe('DeepSeek token plan', () => {
     expect(result).toMatchObject({ status: 'done', providerId: 'deepseek-token-plan' });
     expect(server.config()?.slots).toEqual({
       llm: 'deepseek-token-plan:deepseek-flash',
-      image: null,
-      video: null,
       tts: 'deepseek-token-plan',
       asr: 'deepseek-token-plan',
       document: 'deepseek-token-plan',
@@ -695,7 +689,7 @@ describe('DeepSeek token plan', () => {
     expect(server.config()?.providers?.deepseek).toEqual(initial.providers?.deepseek);
     // The plan replaced the turned-off TTS slot; disconnecting drops its
     // assignment, so the slot follows the server again.
-    expect(server.config()?.slots).toEqual({ image: null, video: null });
+    expect(server.config()?.slots ?? {}).toEqual({});
   });
 
   it('yields the slots a higher-priority connected plan recommends', async () => {
@@ -719,7 +713,7 @@ describe('Xiaomi MiMo token plan', () => {
   it('lights chat, TTS and ASR with one key and leaves a personal Xiaomi provider untouched', async () => {
     const initial = await configure(
       { kind: 'provider', id: 'xiaomi', preset: 'xiaomi', apiKey: 'sk-personal-0001' },
-      { kind: 'slots', set: { llm: 'xiaomi:mimo-v2.6-flash', image: null, video: null } },
+      { kind: 'slots', set: { llm: 'xiaomi:mimo-v2.6-flash', webSearch: null } },
     );
     const view = viewOf(initial);
     // A personal Xiaomi key is not the plan: the plan is not connected yet.
@@ -731,8 +725,7 @@ describe('Xiaomi MiMo token plan', () => {
     expect(result).toMatchObject({ status: 'done', providerId: 'xiaomi-token-plan' });
     expect(server.config()?.slots).toEqual({
       llm: 'xiaomi-token-plan:mimo-v2.6-pro',
-      image: null,
-      video: null,
+      webSearch: null,
       tts: 'xiaomi-token-plan:mimo-v2.5-tts',
       asr: 'xiaomi-token-plan:mimo-v2.5-asr',
     });
@@ -753,6 +746,6 @@ describe('Xiaomi MiMo token plan', () => {
 
     await server.apply({ kind: 'remove-provider', id: 'xiaomi-token-plan' });
     expect(server.config()?.providers).toEqual(initial.providers);
-    expect(server.config()?.slots).toEqual({ image: null, video: null });
+    expect(server.config()?.slots).toEqual({ webSearch: null });
   });
 });

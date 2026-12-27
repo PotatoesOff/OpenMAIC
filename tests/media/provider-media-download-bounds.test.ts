@@ -1,8 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { MAX_PROVIDER_MEDIA_BYTES, readResponseBodyWithLimit } from '@/lib/media/bounded-download';
-import { generateWithComfyuiImage } from '@/lib/media/adapters/comfyui-image-adapter';
-import { generateWithOpenRouterVideo } from '@/lib/media/adapters/openrouter-video-adapter';
 
 /** A response whose body streams `chunkCount` chunks of `chunkSize` bytes. */
 function streamedResponse(chunkCount: number, chunkSize: number, contentType = 'video/mp4') {
@@ -100,106 +98,5 @@ describe('readResponseBodyWithLimit', () => {
     // A clip the persist path accepts (MAX_GENERATED_VIDEO_BYTES) must not be
     // refused one step earlier at the adapter download.
     expect(MAX_PROVIDER_MEDIA_BYTES).toBe(200 * 1024 * 1024);
-  });
-});
-
-describe('the media adapters refuse an oversized provider download', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
-    vi.useRealTimers();
-  });
-
-  /** A download response declaring one byte over the shared ceiling. */
-  function oversizedDownload(): Response {
-    return new Response(null, {
-      status: 200,
-      headers: {
-        'content-type': 'video/mp4',
-        'content-length': String(MAX_PROVIDER_MEDIA_BYTES + 1),
-      },
-    });
-  }
-
-  it('OpenRouter: a content download over the ceiling is refused', async () => {
-    vi.useFakeTimers();
-    const fetchMock = vi.fn(async (url: string) => {
-      if (url.endsWith('/videos/job-b/content?index=0')) {
-        return oversizedDownload();
-      }
-      if (url.endsWith('/videos')) {
-        return new Response(JSON.stringify({ id: 'job-b', status: 'pending' }), {
-          status: 202,
-          headers: { 'content-type': 'application/json' },
-        });
-      }
-      return new Response(JSON.stringify({ id: 'job-b', status: 'completed' }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      });
-    });
-    vi.stubGlobal('fetch', fetchMock);
-
-    const promise = generateWithOpenRouterVideo(
-      { providerId: 'openrouter-video', apiKey: 'k', model: 'google/veo-3.1' },
-      { prompt: 'a fox running', aspectRatio: '16:9', duration: 5 },
-    );
-    // Attach the rejection handler before advancing: the download refusal
-    // fires during the timer run, and a late handler reads as unhandled.
-    const rejection = expect(promise).rejects.toThrow(
-      'OpenRouter video download: Download exceeded the',
-    );
-    await vi.advanceTimersByTimeAsync(30_000);
-    await rejection;
-  });
-
-  it('ComfyUI: a /view download over the ceiling is refused', async () => {
-    vi.useFakeTimers();
-    const fetchMock = vi.fn(async (url: string) => {
-      if (url.includes('/view?')) {
-        return oversizedDownload();
-      }
-      if (url.endsWith('/prompt')) {
-        return new Response(JSON.stringify({ prompt_id: 'p1', node_errors: {} }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        });
-      }
-      return new Response(
-        JSON.stringify({
-          // /history/{id} answers keyed by the prompt id.
-          p1: {
-            outputs: {
-              node9: { images: [{ filename: 'img.png', subfolder: '', type: 'output' }] },
-            },
-            status: { status_str: 'success', completed: true },
-          },
-        }),
-        { status: 200, headers: { 'content-type': 'application/json' } },
-      );
-    });
-    vi.stubGlobal('fetch', fetchMock);
-
-    const promise = generateWithComfyuiImage(
-      {
-        providerId: 'comfyui-image',
-        apiKey: '',
-        model: 'comfyui-workflow.json',
-        // The workflowJson fast path skips the file-system workflow load.
-        // Titles live under _meta.title (ComfyUI's API-format workflow).
-        workflowJson: {
-          '1': {
-            _meta: { title: 'Input Prompt' },
-            inputs: { text: '' },
-          },
-        },
-      } as Parameters<typeof generateWithComfyuiImage>[0],
-      { prompt: 'a paper city' },
-    );
-    const rejection = expect(promise).rejects.toThrow(
-      'ComfyUI image "img.png": Download exceeded the',
-    );
-    await vi.advanceTimersByTimeAsync(30_000);
-    await rejection;
   });
 });

@@ -87,8 +87,8 @@ describe('model settings', () => {
               models: ['deepseek-v4-pro', 'deepseek-flash'],
             },
           },
-          slots: { video: null },
-          lock: ['video'],
+          slots: { document: null },
+          lock: ['document'],
         },
       },
       legacy: false,
@@ -210,20 +210,20 @@ describe('model settings', () => {
   });
 
   it('keeps each workspace to its own settings', async () => {
-    await put('alice', 0, { kind: 'slots', set: { image: null } });
+    await put('alice', 0, { kind: 'slots', set: { asr: null } });
     const bob = await (await get('bob')).json();
     expect(bob.seq).toBe(0);
     expect(
-      bob.slots.find((slot: { slot: string }) => slot.slot === 'image').assignment,
+      bob.slots.find((slot: { slot: string }) => slot.slot === 'asr').assignment,
     ).toBeUndefined();
   });
 
   it('refuses stale revisions and locked slots', async () => {
-    await put('alice', 0, { kind: 'slots', set: { image: null } });
+    await put('alice', 0, { kind: 'slots', set: { asr: null } });
     const stale = await put('alice', 0, { kind: 'slots', set: { tts: null } });
     expect(stale.status).toBe(409);
     expect((await stale.json()).error.code).toBe('CONFLICT');
-    const locked = await put('alice', 1, { kind: 'slots', set: { video: 'operator:x' } });
+    const locked = await put('alice', 1, { kind: 'slots', set: { document: 'operator:x' } });
     expect(locked.status).toBe(409);
     expect((await locked.json()).error.code).toBe('SLOT_LOCKED');
     // A slot below a locked one is fixed with it.
@@ -296,8 +296,6 @@ describe('model settings', () => {
       await import('@/lib/server/model-config/model-authorization');
     const slots = {
       llm: 'openai',
-      image: 'seedream',
-      video: 'seedance',
       tts: 'openai-tts',
       asr: 'openai-whisper',
       webSearch: 'claude',
@@ -611,7 +609,7 @@ describe('model settings', () => {
       const view = await response.json();
       const go = view.providers.find((entry: { id: string }) => entry.id === 'go');
       expect(go.capabilities.video).toBeUndefined();
-      expect(go.capabilities.image).toBeDefined();
+      expect(go.capabilities.tts).toBeDefined();
       expect(vendor).toHaveBeenCalledTimes(1);
 
       const status = (user: string) =>

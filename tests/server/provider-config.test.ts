@@ -152,28 +152,6 @@ describe('provider-config', () => {
     });
   });
 
-  describe('media model resolution', () => {
-    it('lets the client image model win when nothing is pinned server-side', async () => {
-      const { resolveImageModel } = await import('@/lib/server/provider-config');
-      expect(resolveImageModel('seedream', 'client-model')).toBe('client-model');
-    });
-
-    it('returns undefined for the image model when neither client nor server provides one', async () => {
-      const { resolveImageModel } = await import('@/lib/server/provider-config');
-      expect(resolveImageModel('seedream')).toBeUndefined();
-    });
-
-    it('lets the client video model win when nothing is pinned server-side', async () => {
-      const { resolveVideoModel } = await import('@/lib/server/provider-config');
-      expect(resolveVideoModel('seedance', 'client-model')).toBe('client-model');
-    });
-
-    it('returns undefined for the video model when neither client nor server provides one', async () => {
-      const { resolveVideoModel } = await import('@/lib/server/provider-config');
-      expect(resolveVideoModel('seedance')).toBeUndefined();
-    });
-  });
-
   describe('getServerTTSProviders force-disable (#665)', () => {
     it('reports nothing when no TTS provider is configured or disabled', async () => {
       const { getServerTTSProviders } = await import('@/lib/server/provider-config');
@@ -236,7 +214,7 @@ describe('provider-config', () => {
       ]);
     });
 
-    it('maps each YAML disable to the switch that replaces it', async () => {
+    it('maps each YAML disable to the switch that replaces it, ignoring retired sections', async () => {
       yamlOverride =
         'tts:\n  azure-tts: { enabled: false }\n' +
         'asr:\n  browser-native: { enabled: false }\n' +
@@ -249,7 +227,6 @@ describe('provider-config', () => {
       ).toEqual([
         ['tts.azure-tts.enabled: false', 'TTS_AZURE_ENABLED'],
         ['asr.browser-native.enabled: false', 'ASR_BROWSER_NATIVE_ENABLED'],
-        ['image.comfyui-image.enabled: false', 'IMAGE_COMFYUI_ENABLED'],
         ['web-search.kimi.enabled: false', 'WEB_SEARCH_KIMI_ENABLED'],
         ['web-search.minimax.enabled: false', 'WEB_SEARCH_MINIMAX_ENABLED'],
       ]);
@@ -273,39 +250,6 @@ describe('provider-config', () => {
   });
 
   describe('per-capability force-disable (#665)', () => {
-    it('image: force-disables via IMAGE_<P>_ENABLED=false even when it has a key', async () => {
-      vi.stubEnv('IMAGE_OPENAI_API_KEY', 'sk-img');
-      vi.stubEnv('IMAGE_OPENAI_ENABLED', 'false');
-      const { getServerImageProviders } = await import('@/lib/server/provider-config');
-      expect(getServerImageProviders()['openai-image']).toEqual({ disabled: true });
-    });
-
-    it('image: force-disables the keyless client-only ComfyUI provider via env', async () => {
-      vi.stubEnv('IMAGE_COMFYUI_ENABLED', 'false');
-      const { getServerImageProviders } = await import('@/lib/server/provider-config');
-      expect(getServerImageProviders()['comfyui-image']).toEqual({ disabled: true });
-    });
-
-    it('image: force-disables via YAML image.<id>.enabled: false', async () => {
-      yamlOverride = 'image:\n  seedream:\n    enabled: false\n';
-      const { getServerImageProviders } = await import('@/lib/server/provider-config');
-      expect(getServerImageProviders()['seedream']).toEqual({ disabled: true });
-    });
-
-    it('image: env ENABLED=true overrides a YAML disable', async () => {
-      yamlOverride = 'image:\n  openai-image:\n    enabled: false\n    apiKey: sk-yaml\n';
-      vi.stubEnv('IMAGE_OPENAI_ENABLED', 'true');
-      const { getServerImageProviders } = await import('@/lib/server/provider-config');
-      expect(getServerImageProviders()['openai-image']).toBeUndefined();
-    });
-
-    it('image: an empty IMAGE_<P>_ENABLED does NOT override a YAML disable', async () => {
-      yamlOverride = 'image:\n  openai-image:\n    enabled: false\n    apiKey: sk-yaml\n';
-      vi.stubEnv('IMAGE_OPENAI_ENABLED', '');
-      const { getServerImageProviders } = await import('@/lib/server/provider-config');
-      expect(getServerImageProviders()['openai-image']).toEqual({ disabled: true });
-    });
-
     it('asr: force-disables a keyed provider via ASR_<P>_ENABLED=false even when it has a key', async () => {
       vi.stubEnv('ASR_OPENAI_API_KEY', 'sk-asr');
       vi.stubEnv('ASR_OPENAI_ENABLED', 'false');
@@ -317,19 +261,6 @@ describe('provider-config', () => {
       vi.stubEnv('ASR_BROWSER_NATIVE_ENABLED', 'false');
       const { getServerASRProviders } = await import('@/lib/server/provider-config');
       expect(getServerASRProviders()['browser-native']).toEqual({ disabled: true });
-    });
-
-    it('video: force-disables via VIDEO_<P>_ENABLED=false even when it has a key', async () => {
-      vi.stubEnv('VIDEO_GROK_API_KEY', 'xai-video');
-      vi.stubEnv('VIDEO_GROK_ENABLED', 'false');
-      const { getServerVideoProviders } = await import('@/lib/server/provider-config');
-      expect(getServerVideoProviders()['grok-video']).toEqual({ disabled: true });
-    });
-
-    it('video: force-disables via YAML video.<id>.enabled: false', async () => {
-      yamlOverride = 'video:\n  kling:\n    enabled: false\n    apiKey: sk-yaml\n';
-      const { getServerVideoProviders } = await import('@/lib/server/provider-config');
-      expect(getServerVideoProviders()['kling']).toEqual({ disabled: true });
     });
 
     it('web-search: force-disables a keyed provider via <P>_ENABLED=false even when it has a key', async () => {
@@ -389,14 +320,8 @@ describe('provider-config', () => {
     });
 
     it('isServerProviderDisabled reflects the per-section force-disable set', async () => {
-      vi.stubEnv('IMAGE_OPENAI_API_KEY', 'sk-img');
-      vi.stubEnv('IMAGE_OPENAI_ENABLED', 'false');
-      vi.stubEnv('VIDEO_GROK_ENABLED', 'false');
       vi.stubEnv('ASR_OPENAI_ENABLED', 'false');
       const { isServerProviderDisabled } = await import('@/lib/server/provider-config');
-      expect(isServerProviderDisabled('image', 'openai-image')).toBe(true);
-      expect(isServerProviderDisabled('image', 'seedream')).toBe(false);
-      expect(isServerProviderDisabled('video', 'grok-video')).toBe(true);
       expect(isServerProviderDisabled('asr', 'openai-whisper')).toBe(true);
       expect(isServerProviderDisabled('tts', 'openai-tts')).toBe(false);
     });

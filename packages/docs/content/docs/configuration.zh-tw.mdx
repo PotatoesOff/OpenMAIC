@@ -202,8 +202,6 @@ IMAGE_COMFYUI_ENABLED=false
 | --- | --- |
 | TTS | `TTS_OPENAI_ENABLED` (openai-tts), `TTS_AZURE_ENABLED` (azure-tts), `TTS_GLM_ENABLED` (glm-tts), `TTS_QWEN_ENABLED` (qwen-tts), `TTS_VOXCPM_ENABLED` (voxcpm-tts), `TTS_DOUBAO_ENABLED` (doubao-tts), `TTS_ELEVENLABS_ENABLED` (elevenlabs-tts), `TTS_MINIMAX_ENABLED` (minimax-tts), `TTS_XIAOMI_ENABLED` (xiaomi-tts), `TTS_DEEPSEEK_ENABLED` (deepseek-tts), `TTS_GOOGLE_ENABLED` (google-tts), `TTS_LEMONADE_ENABLED` (lemonade-tts), `TTS_BROWSER_NATIVE_ENABLED` (browser-native-tts) |
 | ASR | `ASR_OPENAI_ENABLED` (openai-whisper), `ASR_QWEN_ENABLED` (qwen-asr), `ASR_AZURE_ENABLED` (azure-asr), `ASR_FUNASR_ENABLED` (funasr-asr), `ASR_LEMONADE_ENABLED` (lemonade-asr), `ASR_XIAOMI_ENABLED` (xiaomi-asr), `ASR_DEEPSEEK_ENABLED` (deepseek-asr), `ASR_BROWSER_NATIVE_ENABLED` (browser-native) |
-| 圖像 | `IMAGE_OPENAI_ENABLED` (openai-image), `IMAGE_SEEDREAM_ENABLED` (seedream), `IMAGE_QWEN_IMAGE_ENABLED` (qwen-image), `IMAGE_NANO_BANANA_ENABLED` (nano-banana), `IMAGE_MINIMAX_ENABLED` (minimax-image), `IMAGE_GROK_ENABLED` (grok-image), `IMAGE_GLM_ENABLED` (glm-image), `IMAGE_LEMONADE_ENABLED` (lemonade), `IMAGE_OPENROUTER_ENABLED` (openrouter-image), `IMAGE_COMFYUI_ENABLED` (comfyui-image) |
-| 影片 | `VIDEO_SEEDANCE_ENABLED` (seedance), `VIDEO_KLING_ENABLED` (kling), `VIDEO_MINIMAX_ENABLED` (minimax-video), `VIDEO_GROK_ENABLED` (grok-video), `VIDEO_HAPPYHORSE_ENABLED` (happyhorse), `VIDEO_OPENROUTER_ENABLED` (openrouter-video) |
 | 網路搜尋 | `TAVILY_ENABLED`, `EXA_ENABLED`, `FIRECRAWL_ENABLED`, `JINA_ENABLED`, `BOCHA_ENABLED`, `BRAVE_ENABLED`, `BAIDU_ENABLED`, `SEARXNG_ENABLED` （ID 相同，小寫）, `WEB_SEARCH_CLAUDE_ENABLED` (claude), `WEB_SEARCH_MINIMAX_ENABLED` (minimax), `WEB_SEARCH_DOUBAO_ENABLED` (doubao), `WEB_SEARCH_KIMI_ENABLED` (kimi), `WEB_SEARCH_DEEPSEEK_ENABLED` (deepseek) |
 
 ### 預設值、鎖定與模型設定
@@ -677,59 +675,9 @@ slots:
   asr: my-asr:whisper-1
 ```
 
-### 圖像生成供應商
+### 圖像與影片生成
 
-圖像生成供應商使用 `IMAGE_<PROVIDER>_API_KEY`，可選 `IMAGE_<PROVIDER>_BASE_URL`。支援的字首包括：
-
-`IMAGE_OPENAI_`、`IMAGE_SEEDREAM_`、`IMAGE_QWEN_IMAGE_`、`IMAGE_NANO_BANANA_`、`IMAGE_MINIMAX_`、`IMAGE_GROK_`、`IMAGE_GLM_` 和 `IMAGE_LEMONADE_`。
-
-GLM 圖像（智譜 CogView）使用 CogView 模型（`cogview-3-flash`、`cogview-4`）產生圖片：
-
-```yaml title="openmaic.yml"
-providers:
-  glm-image-service:
-    preset: glm-image
-    apiKey: ${IMAGE_GLM_API_KEY}
-    # 可選:
-    baseUrl: https://open.bigmodel.cn/api/paas/v4
-
-slots:
-  image: glm-image-service:cogview-3-flash
-```
-
-也可以透過環境變數設定：
-
-```bash
-IMAGE_GLM_API_KEY=
-# 可選:
-IMAGE_GLM_BASE_URL=https://open.bigmodel.cn/api/paas/v4
-```
-
-Lemonade 是本機服務，不需要 key：
-
-```bash
-IMAGE_LEMONADE_BASE_URL=http://localhost:13305/v1
-```
-
-ComfyUI Image 不需要 API key。它執行在你自己的網路中，因此由部署設定：在 `openmaic.yml` 中用 ComfyUI 服務的位址宣告它，並把 `image` 插槽指派給它。
-
-```yaml title="openmaic.yml"
-providers:
-  comfyui:
-    preset: comfyui-image
-    baseUrl: http://host.docker.internal:8188
-
-slots:
-  image: comfyui
-```
-
-把以 API 格式匯出的工作流程 JSON 放到 OpenMAIC 的 `public/` 目錄中，檔名需符合 `comfyui-*.json` 或包含 `workflow`；OpenMAIC 會自動偵測這些檔案並作為工作流程提供。使用 Docker 時，請在建置映像檔前加入工作流程，或把單一工作流程檔案掛載到容器內的 `/app/public/`。由於該供應商由部署宣告，執行在主機或內網中的 ComfyUI 不需要 `ALLOW_LOCAL_NETWORKS`。工作流程節點命名與 API 格式匯出步驟見 [ComfyUI Image](./comfyui.mdx)。
-
-### 影片生成供應商
-
-影片生成供應商使用 `VIDEO_<PROVIDER>_API_KEY`，可選 `VIDEO_<PROVIDER>_BASE_URL`。支援的字首包括：
-
-`VIDEO_SEEDANCE_`、`VIDEO_KLING_`、`VIDEO_SORA_`、`VIDEO_MINIMAX_`、`VIDEO_GROK_` 和 `VIDEO_HAPPYHORSE_`。
+本版本不再用 AI 生成圖片或影片。舊版本的圖片和影片範本、`image` 與 `video` 槽位、`IMAGE_*` 與 `VIDEO_*` 變數都會被忽略，伺服器啟動時會列出仍在使用的項目。投影片使用上傳的圖片和課程資料中的圖片。
 
 ### 文件和媒體解析
 

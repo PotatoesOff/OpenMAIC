@@ -33,14 +33,10 @@ function server(tts: ServerConfig['tts'], disabledTts: string[] = []): ServerCon
     tts,
     asr: {},
     pdf: {},
-    image: {},
-    video: {},
     webSearch: {},
     disabled: {
       tts: new Set(disabledTts),
       asr: new Set(),
-      image: new Set(),
-      video: new Set(),
       webSearch: new Set(),
     },
   };

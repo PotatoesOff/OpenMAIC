@@ -104,8 +104,6 @@ export async function authorizeTurn({ ownerId }: OwnerPrincipal): Promise<void> 
   await assertWorkspaceModelsAuthorized(ownerId, [
     'agent',
     'agent.title',
-    'image',
-    'video',
     'tts',
     'asr',
     'webSearch',

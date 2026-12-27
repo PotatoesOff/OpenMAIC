@@ -45,14 +45,15 @@ const componentStores = vi.hoisted(() => ({
   media: { tasks: {} as Record<string, MediaTask> },
 }));
 
-/** Which media the workspace can generate (its image and video slots). */
+/**
+ * Which media the resolver is told can still be generated. The app always
+ * passes off (AI image and video generation were removed); the resolver keeps
+ * the switch for media an earlier version left pending.
+ */
 const generation = { image: false, video: false };
 function setMediaGeneration(next: Partial<typeof generation>) {
   Object.assign(generation, next);
-  setModelSettingsViewForTests({
-    ...(generation.image ? { image: { registryId: 'seedream' } } : {}),
-    ...(generation.video ? { video: { registryId: 'seedance' } } : {}),
-  });
+  setModelSettingsViewForTests({});
 }
 setMediaGeneration({});
 

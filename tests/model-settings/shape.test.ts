@@ -53,8 +53,6 @@ describe('settingsShape', () => {
       expect(sections.tokenPlan).toBe(true);
       expect(sections.modelServices).toEqual([
         'chat',
-        'image',
-        'video',
         'tts',
         'asr',
         'document',
@@ -92,7 +90,7 @@ describe('settingsShape', () => {
       modelServices: [],
     });
     // Unwritten roots resolve to nothing, and are shown so.
-    expect(slot(view, 'image')).toMatchObject({
+    expect(slot(view, 'asr')).toMatchObject({
       locked: true,
       effective: { status: 'unassigned' },
     });
@@ -117,15 +115,15 @@ describe('a mixed deployment (llm locked, user keys allowed)', () => {
       expect(slotEditable(slot(view, id))).toBe(false);
     }
     expect(capabilityEditable(view, 'chat')).toBe(false);
-    expect(capabilityEditable(view, 'image')).toBe(true);
+    expect(capabilityEditable(view, 'tts')).toBe(true);
   });
 
   it('offers adding a service only where a slot can still be set', () => {
     const view = viewFor(config);
     expect(canAddService(view, 'chat')).toBe(false);
-    expect(canAddService(view, 'image')).toBe(true);
+    expect(canAddService(view, 'tts')).toBe(true);
     expect(settingsSections(view).modelServices).not.toContain('chat');
-    expect(settingsSections(view).modelServices).toContain('image');
+    expect(settingsSections(view).modelServices).toContain('tts');
   });
 
   it('keeps plans that can still fill media or search slots', () => {

@@ -99,20 +99,6 @@ export const StartGenerationBody = Type.Object({
 });
 export type StartGenerationBody = Static<typeof StartGenerationBody>;
 
-const MediaElementId = Type.String({ minLength: 1, maxLength: 128 });
-
-/** The body of `POST /v1/generations/media`. */
-export const StartMediaGenerationBody = Type.Object({
-  courseId: Type.String({ minLength: 1 }),
-  elementIds: Type.Array(MediaElementId, {
-    minItems: 1,
-    maxItems: 100,
-    description:
-      'The images and videos to generate, by the `elementId` the course’s outline asks for them with.',
-  }),
-});
-export type StartMediaGenerationBody = Static<typeof StartMediaGenerationBody>;
-
 /** The input as the job stored it, with its defaults applied. */
 export const GenerationInput = Type.Object({
   requirement: Type.String(),
@@ -338,15 +324,11 @@ export const ConfirmOutlineBody = Type.Object({
 });
 export type ConfirmOutlineBody = Static<typeof ConfirmOutlineBody>;
 
-/** `POST /v1/generations/{id}/retry`. */
-export const RetryGenerationBody = Type.Object({
-  media: Type.Optional(
-    Type.Object(
-      { elementId: MediaElementId },
-      { description: 'Retry this failed image or video only; nothing else runs again.' },
-    ),
-  ),
-});
+/**
+ * `POST /v1/generations/{id}/retry`: no fields. (The `media` field of earlier
+ * versions is refused: AI image and video generation were removed.)
+ */
+export const RetryGenerationBody = Type.Record(Type.String(), Type.Never());
 export type RetryGenerationBody = Static<typeof RetryGenerationBody>;
 
 /** A body-less command: hold-outline, cancel. */

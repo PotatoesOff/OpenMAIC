@@ -83,7 +83,7 @@ Load [references/provider-keys.md](references/provider-keys.md).
 
 Use this before starting classroom generation. Recommend a provider path and tell the user exactly what to edit themselves (`openmaic.yml` and `.env.local`, or the model settings in the web app). If generation later fails due to provider/model/auth issues, return to this phase and direct the user to update the same configuration.
 
-After the core LLM key is configured, ask the user if they want to enable optional features (web search, image generation, video generation, TTS). Each is a slot with its own provider — see the "Optional Features" section in provider-keys.md.
+After the core LLM key is configured, ask the user if they want to enable optional features (web search, TTS). This build does not generate images or videos with AI. Each is a slot with its own provider — see the "Optional Features" section in provider-keys.md.
 
 ### 4. Start And Verify OpenMAIC
 

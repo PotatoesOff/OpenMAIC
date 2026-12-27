@@ -9,9 +9,6 @@ import { pdfDocumentExtractorProviders } from '@/lib/document/extractors/pdf';
 import { DOCUMENT_MIME_TYPES } from '@/lib/document/mime';
 import { parsePDF } from '@/lib/pdf/pdf-providers';
 import { fetchAndExtractUrl } from '@/lib/server/agent-runtime/fetch-url';
-import { generateVideoStep, type VideoProviderTask } from '@/lib/server/generation/steps/video';
-import { generateImage } from '@/lib/server/media/image-registry';
-import { withMediaProviderFetch } from '@/lib/server/media-provider-fetch';
 import { runSourceExtraction } from '@/lib/server/material-extraction/extract';
 import { serviceCallRefusal } from '@/lib/server/service-calls/refusal';
 import { resetServiceCallsForTests } from '@/lib/server/service-calls/registry';
@@ -81,17 +78,6 @@ const CALLS: Record<string, { told: object; call: () => Promise<unknown> }> = {
         Buffer.from('sound'),
       ),
   },
-  'an image': {
-    told: { kind: 'image', purpose: 'image' },
-    call: () =>
-      generateImage(
-        withMediaProviderFetch(
-          { providerId: 'grok-image', model: 'grok-image', ...connection() } as const,
-          true,
-        ),
-        { prompt: 'A river' },
-      ),
-  },
   'a search': {
     told: { kind: 'web-search', purpose: 'search' },
     call: () => searchWeb({ providerId: 'tavily', query: 'tides', ...connection() }),
@@ -154,58 +140,6 @@ describe('a search', () => {
     expect(calls.length).toBeGreaterThan(0);
     for (const call of calls) expect(call).toMatchObject({ kind: 'web-search', purpose: 'search' });
     expect(service.received).toEqual([]);
-  });
-});
-
-describe('a video', () => {
-  const step = (more: object = {}) =>
-    generateVideoStep(
-      {
-        options: { prompt: 'A river' },
-        connection: {
-          providerId: 'grok-video',
-          modelId: 'grok-imagine-video',
-          ...connection(),
-          managed: false,
-        } as never,
-        ...more,
-      },
-      { log: { info() {}, warn() {}, error() {}, debug() {} } as never },
-    );
-  const answerVideo: Service['answer'] = ({ method }, response) =>
-    sendJson(
-      response,
-      method === 'POST'
-        ? { request_id: 'task-1' }
-        : { status: 'done', video: { url: 'https://cdn.example.com/a.mp4', duration: 5 } },
-    );
-
-  it('keeps the id of its submission while it is waited for, after a restart too', async () => {
-    // Only the wait between two polls is cut short: the requests go over a real socket.
-    const later = globalThis.setTimeout;
-    vi.stubGlobal('setTimeout', (run: () => void, delay?: number, ...rest: []) =>
-      later(run, delay === 10_000 ? 0 : delay, ...rest),
-    );
-    service.answer = answerVideo;
-    const calls = registerHost();
-    let task: VideoProviderTask | undefined;
-    await step({ onProviderTask: (submitted: VideoProviderTask) => void (task = submitted) });
-    const [{ callId }] = calls;
-    expect(calls.map((call) => [call.kind, call.callId, call.followUp])).toEqual([
-      ['video', callId, false],
-      ['video', callId, true],
-    ]);
-    expect(task).toMatchObject({ taskId: 'task-1', callId });
-
-    // Another process: only what was stored with the task is left.
-    calls.length = 0;
-    const { callId: _stored, ...older } = task!;
-    await step({ resume: JSON.parse(JSON.stringify(task)) });
-    await step({ resume: older });
-    expect(calls.map((call) => [call.callId, call.followUp])).toEqual([
-      [callId, true],
-      ['grok-video:task-1', true],
-    ]);
   });
 });
 

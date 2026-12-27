@@ -16,10 +16,7 @@ import * as providerFetchModule from '@/lib/server/provider-fetch';
 import { destroyAudioProviderDispatchersForTests } from '@/lib/server/provider-fetch';
 import { fetchProviderResultUrl } from '@/lib/server/provider-result-fetch';
 import { UnsafeNetworkTargetError } from '@/lib/server/ssrf-guard';
-import { defaultPersistGeneratedImage } from '@/lib/server/agent-runtime/generate-image';
-import { defaultPersistGeneratedVideo } from '@/lib/server/agent-runtime/generate-video';
 import { answerWith, LOOPBACK_ANSWER, PUBLIC_ANSWER } from '@/tests/helpers/loopback-servers';
-import { createFakeAssetStore } from '@/tests/agent-runtime/_fake-asset-store';
 
 const mocks = vi.hoisted(() => ({
   promisesLookup: vi.fn(),
@@ -155,52 +152,4 @@ describe('fetchProviderResultUrl', () => {
     );
     expect(connections).toBe(0);
   });
-});
-
-describe('agent-runtime persistence of provider-returned URLs', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  const base = {
-    stageId: 'stage-owner',
-    ownerId: 'user:test-owner',
-    signal: new AbortController().signal,
-  };
-
-  it('stores a data: video URL without a network request', async () => {
-    const spy = vi.spyOn(providerFetchModule, 'providerFetch');
-    const pool = createFakeAssetStore();
-
-    await expect(
-      defaultPersistGeneratedVideo(
-        {
-          ...base,
-          result: {
-            url: `data:video/mp4;base64,${Buffer.from('inline-video').toString('base64')}`,
-            duration: 6,
-            width: 1280,
-            height: 720,
-          },
-        },
-        pool.store,
-      ),
-    ).resolves.toMatchObject({ mime: 'video/mp4' });
-    expect(pool.puts[0]!.bytes).toEqual(Buffer.from('inline-video'));
-    expect(spy).not.toHaveBeenCalled();
-  });
-
-  it.each(['http://cdn.example.com/x.png', 'https://10.0.0.8/x.png'])(
-    'refuses to download a generated image from %s',
-    async (url) => {
-      const spy = vi.spyOn(providerFetchModule, 'providerFetch');
-      const pool = createFakeAssetStore();
-
-      await expect(
-        defaultPersistGeneratedImage({ ...base, result: { url, width: 1, height: 1 } }, pool.store),
-      ).rejects.toThrow();
-      expect(spy).not.toHaveBeenCalled();
-      expect(pool.puts).toHaveLength(0);
-    },
-  );
 });

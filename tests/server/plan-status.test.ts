@@ -51,9 +51,10 @@ const counted = (
 });
 
 describe('MiniMax remains', () => {
-  it('reads a plan without a video bucket as one without video', () => {
+  it('reads the quota of a plan without a video bucket', () => {
     const status = parseMinimaxRemains(GO_PLAN)!;
-    expect(status.unsupported).toEqual(['video']);
+    // Video is no capability of this build: nothing is reported missing.
+    expect(status).not.toHaveProperty('unsupported');
     expect(status.quota).toEqual({
       status: 'available',
       balances: [],
@@ -73,17 +74,17 @@ describe('MiniMax remains', () => {
     });
   });
 
-  it('keeps video when the plan has a video bucket, even one used up', () => {
+  it('reads the video bucket of a plan that has one, even one used up', () => {
     const status = parseMinimaxRemains({
       model_remains: [counted('general'), counted('video', { current_interval_status: 2 })],
       base_resp: { status_code: 0 },
     })!;
-    expect(status.unsupported).toEqual([]);
+    expect(status).not.toHaveProperty('unsupported');
     const video = status.quota.status === 'available' ? status.quota.windows[2] : undefined;
     expect(video).toMatchObject({ category: 'video', period: 'hours', remainingPercent: 0 });
   });
 
-  it('reads a video bucket with both windows unlimited and no totals as not included', () => {
+  it('leaves out a video bucket with both windows unlimited and no totals', () => {
     const status = parseMinimaxRemains({
       model_remains: [
         counted('general'),
@@ -96,7 +97,8 @@ describe('MiniMax remains', () => {
       ],
       base_resp: { status_code: 0 },
     })!;
-    expect(status.unsupported).toEqual(['video']);
+    // Video is no capability of this build: nothing is reported missing.
+    expect(status).not.toHaveProperty('unsupported');
     if (status.quota.status !== 'available') throw new Error('expected a quota');
     expect(status.quota.windows.map((window) => window.category)).toEqual([undefined, undefined]);
   });
@@ -299,7 +301,8 @@ describe('fetchPlanStatus', () => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify(GO_PLAN), { status: 200 }));
     const { fetchPlanStatus } = await import('@/lib/server/plan-status');
     const status = await fetchPlanStatus('minimax-intl', 'sk-cp-go');
-    expect(status.unsupported).toEqual(['video']);
+    // Video is no capability of this build: nothing is reported missing.
+    expect(status).not.toHaveProperty('unsupported');
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('https://api.minimax.io/v1/token_plan/remains');
     expect(init.method).toBe('GET');

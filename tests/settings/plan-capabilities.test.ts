@@ -29,7 +29,7 @@ async function workspace(slots: Record<string, string | null>) {
   let config = await applyModelSettingsChange(
     null,
     { kind: 'provider', id: 'minimax-intl', preset: 'minimax-intl', apiKey: 'sk-cp-go-0001' },
-    { unsupportedCapabilities: ['video'] },
+    { unsupportedCapabilities: ['tts'] },
   );
   config = await applyModelSettingsChange(config, {
     kind: 'provider',
@@ -45,7 +45,6 @@ describe('plan capability cards', () => {
   it('reads what the plan offers apart from where each default goes', async () => {
     const view = await workspace({
       llm: 'minimax-intl:MiniMax-M3',
-      image: null,
       webFetch: 'kimi-intl',
     });
     const provider = view.providers.find((entry) => entry.id === 'minimax-intl');
@@ -56,16 +55,25 @@ describe('plan capability cards', () => {
       offer: 'included',
       route: { kind: 'this', modelId: 'MiniMax-M3' },
     });
-    // Offered, but turned off.
-    expect(states.image).toMatchObject({ offer: 'included', route: { kind: 'off' } });
     // The tier lacks it.
-    expect(states.video.offer).toBe('not-in-tier');
+    expect(states.tts.offer).toBe('not-in-tier');
     // Not set by anyone.
-    expect(states.tts).toMatchObject({ offer: 'included', route: { kind: 'unset' } });
+    expect(states.webSearch).toMatchObject({ offer: 'included', route: { kind: 'unset' } });
     // Not offered by the plan; another plan serves it.
     expect(states.webFetch).toMatchObject({
       offer: 'not-offered',
       route: { kind: 'other', providerId: 'kimi-intl' },
+    });
+    // Offered, but turned off.
+    const off = await workspace({ llm: 'minimax-intl:MiniMax-M3', webSearch: null });
+    const offStates = planCapabilityStates(
+      off,
+      minimaxIntl,
+      off.providers.find((entry) => entry.id === 'minimax-intl'),
+    );
+    expect(offStates.find((state) => state.capability === 'webSearch')).toMatchObject({
+      offer: 'included',
+      route: { kind: 'off' },
     });
   });
 
@@ -74,8 +82,6 @@ describe('plan capability cards', () => {
     const states = planCapabilityStates(view, kimiIntl, undefined);
     expect(states.map((state) => [state.capability, state.offer])).toEqual([
       ['chat', 'included'],
-      ['image', 'not-offered'],
-      ['video', 'not-offered'],
       ['tts', 'not-offered'],
       ['webSearch', 'included'],
       ['webFetch', 'included'],

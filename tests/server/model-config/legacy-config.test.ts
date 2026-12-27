@@ -13,14 +13,10 @@ function server(overrides: Partial<ServerConfig> = {}): ServerConfig {
     tts: {},
     asr: {},
     pdf: {},
-    image: {},
-    video: {},
     webSearch: {},
     disabled: {
       tts: new Set(),
       asr: new Set(),
-      image: new Set(),
-      video: new Set(),
       webSearch: new Set(),
     },
     ...overrides,
@@ -35,15 +31,12 @@ const withProviders = server({
   },
   tts: { 'minimax-tts': { apiKey: 'sk-mm' } },
   webSearch: { minimax: { apiKey: 'sk-mm' }, tavily: { apiKey: 'tv' } },
-  image: { lemonade: { apiKey: '', baseUrl: 'http://lemonade:8000' } },
   pdf: { alidocmind: { apiKey: '', accessKeyId: 'ak', accessKeySecret: 'sk' } },
 });
 
 const noDisabled = (): ServerConfig['disabled'] => ({
   tts: new Set(),
   asr: new Set(),
-  image: new Set(),
-  video: new Set(),
   webSearch: new Set(),
 });
 
@@ -63,7 +56,6 @@ describe('translateLegacyConfig: providers', () => {
       'minimax-tts': { preset: 'minimax-tts', apiKey: 'sk-mm' },
       'minimax-search': { preset: 'minimax-search', apiKey: 'sk-mm' },
       tavily: { preset: 'tavily', apiKey: 'tv' },
-      'lemonade-image': { preset: 'lemonade-image', baseUrl: 'http://lemonade:8000' },
       alidocmind: {
         preset: 'alidocmind',
         credentials: { accessKeyId: 'ak', accessKeySecret: 'sk' },
@@ -120,14 +112,12 @@ describe('translateLegacyConfig: media defaults', () => {
     const { config } = translateLegacyConfig(
       server({
         tts: { 'minimax-tts': { apiKey: 'sk', models: ['speech-2.8-turbo'] } },
-        image: { seedream: { apiKey: 'sk' }, 'qwen-image': { apiKey: 'sk' } },
         webSearch: { claude: { apiKey: 'c' }, exa: { apiKey: 'e' } },
         pdf: { mineru: { apiKey: 'm', baseUrl: 'https://mineru.example' } },
       }),
     );
     expect(config.slots).toEqual({
       tts: 'minimax-tts:speech-2.8-turbo',
-      image: 'seedream',
       // By the old priority, not by order: exa before claude.
       webSearch: 'exa',
       document: 'mineru',
@@ -197,19 +187,6 @@ describe('translateLegacyConfig: media defaults', () => {
     });
   });
 
-  it('prefers DEFAULT_IMAGE_PROVIDER when it names a usable image provider', () => {
-    const images = server({
-      image: { seedream: { apiKey: 'sk' }, 'qwen-image': { apiKey: 'sk' } },
-    });
-    expect(
-      translateLegacyConfig(images, { defaultImageProvider: 'qwen-image' }).config.slots,
-    ).toEqual({ image: 'qwen-image' });
-    // One that is not usable leaves the slot unassigned, never another vendor.
-    const unusable = translateLegacyConfig(images, { defaultImageProvider: 'grok-image' });
-    expect(unusable.config.slots).toBeUndefined();
-    expect(unusable.notices.join('\n')).toContain('DEFAULT_IMAGE_PROVIDER "grok-image"');
-  });
-
   it('prefers MinerU Cloud, then self-hosted MinerU, for the document root', () => {
     const document = (pdf: ServerConfig['pdf']) =>
       translateLegacyConfig(server({ pdf })).config.slots?.document;
@@ -228,30 +205,27 @@ describe('translateLegacyConfig: media defaults', () => {
   it('skips providers that were switched off or did not carry over', () => {
     const { config } = translateLegacyConfig(
       server({
-        video: { seedance: { apiKey: 'sk' }, kling: { apiKey: 'sk' } },
-        disabled: { ...noDisabled(), video: new Set(['seedance']) },
+        tts: { 'minimax-tts': { apiKey: 'sk' }, 'openai-tts': { apiKey: 'sk' } },
+        disabled: { ...noDisabled(), tts: new Set(['minimax-tts']) },
       }),
     );
-    expect(config.slots).toEqual({ video: 'kling' });
+    expect(config.slots).toEqual({ tts: 'openai-tts' });
   });
 });
 
 describe('translateLegacyConfig: media defaults after an upgrade', () => {
-  // Before the server-side settings, the browser switched image, video and
-  // narration on at its first sync with the server whenever the server had a
+  // Before the server-side settings, the browser switched narration on at its first sync with the server whenever the server had a
   // provider for them, and the classroom chat and the agent searched the web
   // whenever a search provider was configured. The translated defaults keep
   // those capabilities on, and switchable by each workspace.
   const legacy = server({
     tts: { 'minimax-tts': { apiKey: 'sk' } },
-    image: { seedream: { apiKey: 'sk' } },
-    video: { seedance: { apiKey: 'sk' } },
     webSearch: { tavily: { apiKey: 'tv' } },
   });
   const { config } = translateLegacyConfig(legacy);
   // Translated, they are server defaults exactly as `slots` in openmaic.yml.
   const deployment = { source: 'deployment' as const, config };
-  const slots = ['tts', 'image', 'video', 'webSearch'] as const;
+  const slots = ['tts', 'webSearch'] as const;
 
   it('starts on with the configured provider, as a server default locking nothing', () => {
     for (const slot of slots) {
@@ -266,7 +240,7 @@ describe('translateLegacyConfig: media defaults after an upgrade', () => {
   it('is switched off by a workspace', () => {
     const workspace = {
       source: 'workspace' as const,
-      config: { slots: { tts: null, image: null, video: null, webSearch: null } },
+      config: { slots: { tts: null, webSearch: null } },
     };
     for (const slot of slots) {
       expect(lookupFromLayers(slot, { deployment, workspace })).toMatchObject({
@@ -280,23 +254,23 @@ describe('translateLegacyConfig: media defaults after an upgrade', () => {
     const file = {
       source: 'deployment' as const,
       config: {
-        providers: { sd: { preset: 'seedream', apiKey: 'sk' } },
-        slots: { image: 'sd', video: null },
+        providers: { mm: { preset: 'minimax-tts', apiKey: 'sk' } },
+        slots: { tts: 'mm', webSearch: null },
       },
     };
-    const workspace = { source: 'workspace' as const, config: { slots: { image: null } } };
-    expect(lookupFromLayers('image', { deployment: file, workspace })).toMatchObject({
+    const workspace = { source: 'workspace' as const, config: { slots: { tts: null } } };
+    expect(lookupFromLayers('tts', { deployment: file, workspace })).toMatchObject({
       status: 'disabled',
       source: 'workspace',
       locked: false,
     });
-    const locked = { ...file, config: { ...file.config, lock: ['image', 'video'] } };
-    expect(lookupFromLayers('image', { deployment: locked, workspace })).toMatchObject({
+    const locked = { ...file, config: { ...file.config, lock: ['tts', 'webSearch'] } };
+    expect(lookupFromLayers('tts', { deployment: locked, workspace })).toMatchObject({
       status: 'assigned',
       source: 'locked',
       locked: true,
     });
-    expect(lookupFromLayers('video', { deployment: locked, workspace: null })).toMatchObject({
+    expect(lookupFromLayers('webSearch', { deployment: locked, workspace: null })).toMatchObject({
       status: 'disabled',
       locked: true,
     });

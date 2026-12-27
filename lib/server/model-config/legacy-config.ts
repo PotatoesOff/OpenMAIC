@@ -29,8 +29,6 @@ export interface LegacyModelSettings {
   defaultModel?: string;
   /** `MODEL_FALLBACK`: the retry model. */
   globalFallback?: string;
-  /** `DEFAULT_IMAGE_PROVIDER`: the image provider to prefer. */
-  defaultImageProvider?: string;
 }
 
 export interface LegacyTranslation {
@@ -46,16 +44,12 @@ const SECTION_CAPABILITY: Record<Section, SlotCapability> = {
   tts: 'tts',
   asr: 'asr',
   pdf: 'document',
-  image: 'image',
-  video: 'video',
   webSearch: 'webSearch',
 };
 
 const DISABLE_SECTION: Partial<Record<Section, keyof ServerConfig['disabled']>> = {
   tts: 'tts',
   asr: 'asr',
-  image: 'image',
-  video: 'video',
   webSearch: 'webSearch',
 };
 
@@ -90,8 +84,6 @@ function rejectedFields(error: { issues: readonly { path: readonly PropertyKey[]
 const MEDIA_DEFAULTS: ReadonlyArray<[Section, SlotId]> = [
   ['tts', 'tts'],
   ['asr', 'asr'],
-  ['image', 'image'],
-  ['video', 'video'],
   ['webSearch', 'webSearch'],
   ['pdf', 'document'],
 ];
@@ -257,21 +249,11 @@ export function translateLegacyConfig(
         ? WEB_SEARCH_PRIORITY.map((id) => usable.find(([registryId]) => registryId === id)).find(
             (entry) => entry?.[1].apiKey,
           )
-        : section === 'image' && settings.defaultImageProvider
-          ? usable.find(([registryId]) => registryId === settings.defaultImageProvider)
-          : section === 'pdf'
-            ? DOCUMENT_PRIORITY.map((id) => usable.find(([registryId]) => registryId === id)).find(
-                Boolean,
-              )
-            : undefined;
-    // An explicit image default that is not configured stays unassigned (the
-    // agent's image tool failed on it before): never another vendor instead.
-    if (section === 'image' && settings.defaultImageProvider && !preferred) {
-      notices.push(
-        `DEFAULT_IMAGE_PROVIDER "${settings.defaultImageProvider}" has no usable configuration, so no image model is assigned; set the image slot in openmaic.yml`,
-      );
-      continue;
-    }
+        : section === 'pdf'
+          ? DOCUMENT_PRIORITY.map((id) => usable.find(([registryId]) => registryId === id)).find(
+              Boolean,
+            )
+          : undefined;
     const picked = preferred ?? usable[0];
     if (!picked) continue;
     const [registryId, entry] = picked;

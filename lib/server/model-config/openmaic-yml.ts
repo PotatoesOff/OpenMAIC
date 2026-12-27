@@ -21,6 +21,7 @@ import { sandboxConfigurationSchema } from '@/lib/sandbox/config-schema';
 import {
   getSlot,
   isSlotId,
+  retiredSlotReason,
   slotRefusesThinkingEffort,
   type SlotCapability,
   type SlotId,
@@ -125,12 +126,13 @@ const SLOT_CAPABILITIES = [
   'chat',
   'tts',
   'asr',
-  'image',
-  'video',
   'webSearch',
   'webFetch',
   'document',
 ] as const satisfies readonly SlotCapability[];
+
+/** Capabilities earlier files could list, still accepted and ignored (see RETIRED_SLOTS). */
+const RETIRED_CAPABILITIES = ['image', 'video'] as const;
 
 const providerVoicesSchema = z
   .array(
@@ -207,7 +209,13 @@ const rawProviderSchema = z
      * as the plan's vendor reported when the key was saved (a token plan tier
      * without video, for example). The provider does not offer them.
      */
-    unsupportedCapabilities: z.array(z.enum(SLOT_CAPABILITIES)).min(1).optional(),
+    unsupportedCapabilities: z
+      .array(z.enum([...SLOT_CAPABILITIES, ...RETIRED_CAPABILITIES]))
+      .min(1)
+      .transform((list) =>
+        list.filter((capability): capability is SlotCapability => !retiredSlotReason(capability)),
+      )
+      .optional(),
   })
   .strict();
 
@@ -511,7 +519,7 @@ function crossCheck(
     const written = config.slots ?? {};
     config.lock.forEach((slot, index) => {
       const at = `lock.${index}`;
-      if (slot === 'sandbox') return;
+      if (slot === 'sandbox' || retiredSlotReason(slot)) return;
       if (!isSlotId(slot)) {
         issues.push(`${at}: unknown slot ${shown(slot, at)}`);
       } else if (!Object.hasOwn(written, slot)) {
@@ -559,7 +567,7 @@ function checkKeys(document: Record<string, unknown>, issues: string[]): void {
   }
   if (isPlainMapping(document.slots)) {
     for (const slot of Object.keys(document.slots)) {
-      if (!isSlotId(slot)) issues.push(`slots.${slot}: unknown slot`);
+      if (!isSlotId(slot) && !retiredSlotReason(slot)) issues.push(`slots.${slot}: unknown slot`);
     }
   }
 }

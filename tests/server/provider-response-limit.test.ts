@@ -17,8 +17,6 @@ import { generateText } from 'ai';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { DownloadSizeLimitError, limitResponseBody } from '@/lib/media/bounded-download';
-import { pollSeedanceTask } from '@/lib/media/adapters/seedance-adapter';
-import { runPolledTask } from '@/lib/media/polled-task';
 import {
   DEFAULT_MAX_PROVIDER_RESPONSE_BYTES,
   destroyAudioProviderDispatchersForTests,
@@ -26,7 +24,6 @@ import {
 } from '@/lib/server/provider-fetch';
 import { clientBaseUrlLlmFetch, toCallerSafeTransportError } from '@/lib/server/llm-provider-fetch';
 import { fetchModels, ModelListTooLargeError } from '@/lib/server/model-fetch';
-import { MAX_MEDIA_PROVIDER_RESPONSE_BYTES } from '@/lib/server/media-provider-fetch';
 
 const MiB = 1024 * 1024;
 // Larger than every ceiling, including the transport default.
@@ -378,35 +375,4 @@ describe('toCallerSafeTransportError', () => {
 
     expect(toCallerSafeTransportError(refusal)).toBe(refusal);
   });
-});
-
-describe('video adapter polling', () => {
-  it('stops polling at the first oversized status answer', async () => {
-    const server = await startLoopback((_req, res) => sendOversized(res, 'gzip'));
-    const config = {
-      providerId: 'seedance',
-      apiKey: 'key',
-      baseUrl: `${server.origin}/api/v3`,
-      fetchImpl: (input: string | URL, init?: RequestInit) =>
-        providerFetch(input, init, {
-          ...LOCAL,
-          rejectRedirects: true,
-          maxResponseBytes: MAX_MEDIA_PROVIDER_RESPONSE_BYTES,
-        }),
-    } as Parameters<typeof pollSeedanceTask>[0];
-
-    const error = await runPolledTask({
-      submit: async () => ({ status: 'submitted', taskId: 'task-1' }),
-      poll: async (taskId) => {
-        const result = await pollSeedanceTask(config, taskId);
-        return result ? { status: 'done', result } : { status: 'pending' };
-      },
-      intervalMs: 1,
-      maxAttempts: 60,
-      label: 'Seedance video generation',
-    }).catch((e: unknown) => e);
-
-    expect(error).toBeInstanceOf(DownloadSizeLimitError);
-    expect(server.requests()).toBe(1);
-  }, 30_000);
 });

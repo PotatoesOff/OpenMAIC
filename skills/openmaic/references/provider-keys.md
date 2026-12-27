@@ -58,7 +58,7 @@ Slots written in `openmaic.yml` are server defaults that users may still change 
 
 ### 1. One Key for Everything (token plan)
 
-Recommended when the user wants illustrations, narration, video and web search with the least setup. A token plan preset covers several capabilities with one key:
+Recommended when the user wants narration and web search with the least setup. A token plan preset covers several capabilities with one key:
 
 ```yaml
 providers:
@@ -68,8 +68,6 @@ providers:
 
 slots:
   llm: minimax:MiniMax-M3
-  image: minimax
-  video: minimax
   tts: minimax
   webSearch: minimax
 ```
@@ -120,8 +118,6 @@ These features need their own slot assigned, usually with a provider of their ow
 | Feature | Slot | Example presets |
 |---------|------|-----------------|
 | Web Search | `webSearch` | `tavily`, `exa`, `firecrawl`, `jina`, `bocha`, `brave`, `baidu` |
-| Image Generation | `image` | `seedream`, `qwen-image`, `nano-banana`, `openai-image` |
-| Video Generation | `video` | `seedance`, `kling`, `minimax-video` |
 | TTS | `tts` | `openai-tts`, `azure-tts`, `glm-tts`, `qwen-tts`, `minimax-tts` |
 | Speech Recognition | `asr` | `openai-whisper`, `qwen-asr`, `funasr-asr` |
 | Document Parsing | `document` | `mineru-cloud`, `mineru`, `alidocmind` |
@@ -133,14 +129,16 @@ providers:
   tavily:
     preset: tavily
     apiKey: ${TAVILY_API_KEY}
-  seedream:
-    preset: seedream
-    apiKey: ${IMAGE_SEEDREAM_API_KEY}
+  openai-tts:
+    preset: openai-tts
+    apiKey: ${OPENAI_API_KEY}
 
 slots:
   webSearch: tavily
-  image: seedream
+  tts: openai-tts
 ```
+
+AI image and video generation were removed from this build: `image` and `video` slots and their presets are ignored.
 
 These are all optional. Classroom generation works without them — they only unlock richer content. To turn one off explicitly, set its slot to `null`.
 

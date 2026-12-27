@@ -10,12 +10,10 @@ import {
   CircleAlert,
   FileText,
   Globe,
-  Image as ImageIcon,
   MessageSquare,
   Minus,
   Mic,
   Search,
-  Video,
   Volume2,
   type LucideIcon,
 } from 'lucide-react';
@@ -42,20 +40,6 @@ export const CARD_CAPABILITIES: ReadonlyArray<{
     label: `${tp}.capLlm`,
     short: `${tp}.capLlmShort`,
     icon: MessageSquare,
-  },
-  {
-    capability: 'image',
-    modality: 'image',
-    label: `${tp}.capImage`,
-    short: `${tp}.capImageShort`,
-    icon: ImageIcon,
-  },
-  {
-    capability: 'video',
-    modality: 'video',
-    label: `${tp}.capVideo`,
-    short: `${tp}.capVideoShort`,
-    icon: Video,
   },
   {
     capability: 'tts',
@@ -89,8 +73,6 @@ const EXTRA_CAPABILITIES: ReadonlyArray<{ modality: 'asr' | 'document'; label: s
 /** What the root slot of a capability's slot tree is the root slot id of. */
 const ROOT_SLOT: Record<SlotCapability, string> = {
   chat: 'llm',
-  image: 'image',
-  video: 'video',
   tts: 'tts',
   asr: 'asr',
   document: 'document',

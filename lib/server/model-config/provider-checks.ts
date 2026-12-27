@@ -12,16 +12,10 @@
  */
 import { callLLM } from '@/lib/ai/llm';
 import { createLogger } from '@/lib/logger';
-import { IMAGE_PROVIDERS } from '@/lib/media/image-providers';
-import type { ImageProviderId, VideoProviderId } from '@/lib/media/types';
-import { VIDEO_PROVIDERS } from '@/lib/media/video-providers';
 import type { PlanQuota } from '@/lib/model-settings/plan-status';
 import { getServerPersistenceProvider } from '@/lib/persistence/server-provider';
 import { readWorkspaceModelConfig } from '@/lib/persistence/workspace-model-config';
 import { providerActionRequired, upstreamHttpStatus } from '@/lib/server/llm-error-response';
-import { withMediaProviderFetch } from '@/lib/server/media-provider-fetch';
-import { testImageConnectivity } from '@/lib/server/media/image-registry';
-import { testVideoConnectivity } from '@/lib/server/media/video-registry';
 import { fetchModels, ModelFetchError, ModelListTooLargeError } from '@/lib/server/model-fetch';
 import { fetchPlanStatus, hasPlanStatus } from '@/lib/server/plan-status';
 import type { ProviderActionRequiredError } from '@/lib/server/provider-action';
@@ -30,7 +24,7 @@ import { hostErrorCode, type ErrorCode } from '@/runtime/contract/schema/error-c
 
 import { checkDocument } from './document-check';
 import { ModelConfigurationError } from './llm';
-import { WorkspaceEndpointError, type MediaConnection } from './media';
+import { WorkspaceEndpointError } from './media';
 import { ModelAuthorizationError } from './model-authorization';
 import { missing, ProviderCheckError, withoutKeys } from './provider-check-error';
 import { SlotResolutionError } from './resolve-slot';
@@ -46,14 +40,12 @@ import { serverLanguageModelAdapter, type ServerLanguageModelAdapter } from './s
 const log = createLogger('ProviderChecks');
 
 export interface ProviderCheckRequest {
-  capability: 'chat' | 'image' | 'video' | 'document';
+  capability: 'chat' | 'document';
   model?: string;
 }
 
 const WHAT = {
   chat: 'language model',
-  image: 'image',
-  video: 'video',
   document: 'document',
 } as const;
 
@@ -117,7 +109,7 @@ export async function checkSavedProvider(
     WHAT[capability],
     savedMediaConnection(workspaceId, capability, ref),
   );
-  return capability === 'document' ? checkDocument(connection) : checkMedia(capability, connection);
+  return checkDocument(connection);
 }
 
 async function checkChat(workspaceId: string | null, providerId: string, model?: string) {
@@ -171,34 +163,6 @@ function chatFailure(status: number | undefined): ProviderCheckError {
     502,
     'Cannot connect to API server, please check the Base URL',
   );
-}
-
-async function checkMedia(capability: 'image' | 'video', connection: MediaConnection) {
-  const { apiKey = '', baseUrl, managed, userEndpoint } = connection;
-  let result: { success: boolean; message: string };
-  try {
-    if (capability === 'image') {
-      const providerId = connection.providerId as ImageProviderId;
-      const model =
-        connection.modelId ??
-        (connection.trustsModelCatalogue === false
-          ? undefined
-          : IMAGE_PROVIDERS[providerId]?.models?.[0]?.id);
-      const config = { providerId, apiKey, baseUrl, model };
-      result = await testImageConnectivity(withMediaProviderFetch(config, managed, userEndpoint));
-    } else {
-      const providerId = connection.providerId as VideoProviderId;
-      const model = connection.modelId ?? VIDEO_PROVIDERS[providerId]?.models?.[0]?.id;
-      const config = { providerId, apiKey, baseUrl, model };
-      result = await testVideoConnectivity(withMediaProviderFetch(config, managed));
-    }
-  } catch (error) {
-    log.error(`The ${capability} provider check failed:`, withoutKeys(String(error), connection));
-    throw new ProviderCheckError('UPSTREAM_ERROR', 502, 'Connectivity test error');
-  }
-  const message = withoutKeys(result.message, connection);
-  if (!result.success) throw new ProviderCheckError('UPSTREAM_ERROR', 502, message);
-  return { message };
 }
 
 /** Model ids that are not chat models. */

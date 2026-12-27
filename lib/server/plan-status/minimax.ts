@@ -16,7 +16,6 @@
  *   (1500 = 1.5x), so a boosted plan can have more than 100% of its base left.
  *   Absent means no boost.
  */
-import type { SlotCapability } from '@/lib/config/model-slots';
 import type { PlanQuotaWindow, PlanStatus } from '@/lib/model-settings/plan-status';
 
 /** The quota endpoint per plan: each site takes only its own accounts' keys. */
@@ -170,15 +169,7 @@ export function parseMinimaxRemains(body: unknown): PlanStatus | undefined {
     );
   }
   const quota = { status: 'available' as const, windows, balances: [] };
-  // Only an answer this reading knows says anything about video: a readable
-  // `general` bucket, and a `video` bucket (if any) that is readable too.
-  // Anything else leaves the plan's capabilities as declared.
-  const named = (name: string) => entries.find((remain) => remain.model_name === name);
-  const general = named('general');
-  const video = named('video');
-  if (!general || !readable(general) || (video && !readable(video))) return { quota };
-  // Only video has a bucket of its own; the `general` bucket does not tell
-  // which of the other capabilities the plan includes.
-  const unsupported: SlotCapability[] = video && !notIncluded(video) ? [] : ['video'];
-  return { quota, unsupported };
+  // The plan's `video` bucket said whether it includes video, which this
+  // build no longer generates; no other bucket names a capability.
+  return { quota };
 }

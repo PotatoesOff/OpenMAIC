@@ -313,11 +313,9 @@ describe('the settings sections', () => {
         slots: {
           llm: 'operator:deepseek-v4-pro',
           tts: 'voice:speech-2.8-turbo',
-          image: null,
-          video: null,
           webSearch: null,
         },
-        lock: ['llm', 'tts', 'asr', 'image', 'video', 'webSearch', 'webFetch', 'document'],
+        lock: ['llm', 'tts', 'asr', 'webSearch', 'webFetch', 'document'],
       }),
     );
     expect(nav).not.toContain('token-plan');
@@ -334,15 +332,11 @@ describe('the settings sections', () => {
     await flush();
     const tabs = [...document.body.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent);
     expect(tabs).not.toContain('settings.providers');
-    expect(tabs).toContain('settings.imageSettings');
-    // Image is unlocked and supports adding custom OpenAI-compatible image providers.
-    expect(document.body.textContent).toContain('settings.addProviderButton');
-    const videoTab = [...document.body.querySelectorAll<HTMLElement>('[role="tab"]')].find(
-      (tab) => tab.textContent === 'settings.videoSettings',
-    );
-    expect(videoTab).toBeDefined();
-    click(videoTab!);
-    await flush();
+    expect(tabs).toContain('settings.ttsSettings');
+    // AI image and video generation were removed: no tabs for them.
+    expect(tabs).not.toContain('settings.imageSettings');
+    expect(tabs).not.toContain('settings.videoSettings');
+    // Only chat takes a custom OpenAI-compatible provider, and chat is locked.
     expect(document.body.textContent).not.toContain('settings.addProviderButton');
   });
 
@@ -357,7 +351,7 @@ describe('the settings sections', () => {
     expect(document.body.querySelector('[data-locked-slot="llm"]')?.textContent).toMatch(
       /DeepSeek V4 Pro/,
     );
-    expect(document.body.querySelector('[data-locked-slot="image"]')?.textContent).toContain(
+    expect(document.body.querySelector('[data-locked-slot="tts"]')?.textContent).toContain(
       'settings.modelSettings.card.unassigned',
     );
     expect(document.body.querySelector('[data-slot-id]')).toBeNull();
@@ -418,8 +412,8 @@ describe('the course model map', () => {
     // The outline follows the locked root: nothing to open on it either.
     expect(document.body.querySelector('[data-locked-slot="course.outline"]')).not.toBeNull();
     expect(document.body.querySelector('[data-slot-id="course.outline"]')).toBeNull();
-    // Image is not locked: its line is a picker.
-    expect(document.body.querySelector('[data-slot-id="image"]')).not.toBeNull();
+    // Narration is not locked: its line is a picker.
+    expect(document.body.querySelector('[data-slot-id="tts"]')).not.toBeNull();
   });
 
   it('says a value is the server default', () => {
@@ -492,7 +486,7 @@ describe('the course model map', () => {
     const { apply } = recordingApply(view);
     mount(createElement(CourseModelMap, { view, apply, onManageProviders: () => {} }));
     expect(document.body.querySelector('[data-admin-notice]')).toBeNull();
-    expect(document.body.querySelector('[data-slot-id="image"]')).not.toBeNull();
+    expect(document.body.querySelector('[data-slot-id="tts"]')).not.toBeNull();
   });
 });
 

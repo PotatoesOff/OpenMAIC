@@ -25,7 +25,7 @@ import {
   type TargetView,
 } from './client';
 
-export type MediaRoot = 'tts' | 'asr' | 'image' | 'video' | 'webSearch' | 'webFetch' | 'document';
+export type MediaRoot = 'tts' | 'asr' | 'webSearch' | 'webFetch' | 'document';
 
 /** The provider and model a slot resolves to, without anything secret. */
 export type EffectiveTarget = TargetView;
@@ -44,8 +44,6 @@ export interface ModelCapabilities {
   /** In-memory scope when the speech provider ties rejected voices to the current settings view. */
   ttsVoiceRejectionScope?: string;
   asr: EffectiveTarget | null;
-  image: EffectiveTarget | null;
-  video: EffectiveTarget | null;
   webFetch: EffectiveTarget | null;
   webSearch: EffectiveTarget | null;
   document: EffectiveTarget | null;
@@ -133,8 +131,6 @@ export function modelCapabilities(view: ModelSettingsView | null | undefined): M
     ...(ttsVoiceRejectionScope ? { ttsVoiceRejectionScope } : {}),
     ...(ttsVoiceAccount ? { ttsVoiceAccount } : {}),
     asr: speechInput(view),
-    image: effectiveTarget(view, 'image'),
-    video: effectiveTarget(view, 'video'),
     webFetch: effectiveTarget(view, 'webFetch'),
     webSearch: effectiveTarget(view, 'webSearch'),
     document: effectiveTarget(view, 'document'),
@@ -186,15 +182,12 @@ export function classroomChatUsable(capabilities: ModelCapabilities): boolean {
 }
 
 /**
- * Whether the workspace cannot generate this kind of media: known to resolve
- * to nothing. While the settings are unknown (not read yet), media is not
- * reported as disabled.
+ * Whether a generated-media placeholder can still be filled. AI image and
+ * video generation were removed, so a placeholder left by an older course
+ * always renders as disabled.
  */
-export function mediaGenerationDisabled(
-  capabilities: ModelCapabilities,
-  kind: 'image' | 'video',
-): boolean {
-  return capabilities.known && !capabilities[kind];
+export function mediaGenerationDisabled(): boolean {
+  return true;
 }
 
 /** Whether the settings for a state could be read (ready, or an earlier view kept). */

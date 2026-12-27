@@ -48,8 +48,6 @@ import type { GenerationRunInput } from './types';
 
 export const GENERATION_MODEL_SLOTS: readonly SlotId[] = [
   ...MODEL_SLOTS.filter((slot) => slot.id.startsWith('course.')).map((slot) => slot.id as SlotId),
-  'image',
-  'video',
   'tts',
   'webSearch',
 ];

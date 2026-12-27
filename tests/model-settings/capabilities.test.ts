@@ -30,7 +30,8 @@ describe('modelCapabilities', () => {
     expect(capabilities.known).toBe(false);
     expect(courseGenerationUsable(capabilities)).toBe(true);
     expect(classroomChatUsable(capabilities)).toBe(true);
-    expect(mediaGenerationDisabled(capabilities, 'image')).toBe(false);
+    // AI image and video generation were removed: always off.
+    expect(mediaGenerationDisabled()).toBe(true);
   });
 
   it("keeps the browser's own speech recognition while the asr slot is unassigned", () => {
@@ -54,7 +55,6 @@ describe('modelCapabilities', () => {
   it('reads the target each root resolves to', () => {
     const view = modelSettingsViewFor({
       llm: { registryId: 'openai', providerId: 'my-openai', modelId: 'gpt-5' },
-      image: { registryId: 'seedream', modelId: 'seedream-5' },
     });
     const capabilities = modelCapabilities(view);
     expect(capabilities.known).toBe(true);
@@ -64,10 +64,8 @@ describe('modelCapabilities', () => {
       modelId: 'gpt-5',
     });
     expect(capabilities.llm).not.toHaveProperty('status');
-    expect(capabilities.image?.registryId).toBe('seedream');
-    expect(capabilities.video).toBeNull();
-    expect(mediaGenerationDisabled(capabilities, 'image')).toBe(false);
-    expect(mediaGenerationDisabled(capabilities, 'video')).toBe(true);
+    expect(capabilities).not.toHaveProperty('image');
+    expect(capabilities).not.toHaveProperty('video');
     expect(slotsUsable(capabilities, ['llm'])).toBe(true);
   });
 

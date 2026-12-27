@@ -100,7 +100,6 @@ const NOT_FROM_THE_RUNTIME = new Set([...CONNECTION_HEADERS, 'content-encoding',
 /** The commands `authorizeStart` is asked about. */
 const ADMITTED_WITH_COOKIES: ReadonlySet<OperationId> = new Set<OperationId>([
   'startGeneration',
-  'startMediaGeneration',
   'confirmGenerationOutline',
   'retryGeneration',
 ]);

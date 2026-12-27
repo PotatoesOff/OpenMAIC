@@ -50,10 +50,10 @@ providers:
   #   preset: tavily
   #   apiKey: ${TAVILY_API_KEY}
 
-  # Most presets cover one capability: OpenAI images are a second provider
-  # with the openai-image preset (the same key works).
-  # openai-image:
-  #   preset: openai-image
+  # Most presets cover one capability: OpenAI speech is a second provider
+  # with the openai-tts preset (the same key works).
+  # openai-tts:
+  #   preset: openai-tts
   #   apiKey: ${OPENAI_API_KEY}
 
   # An OpenAI-compatible TTS service can override its displayed voice list.
@@ -74,13 +74,9 @@ providers:
   #     - id: serena
   #       name: Serena
 
-  # Zhipu GLM CogView image generation:
-  # glm-image:
-  #   preset: glm-image
-  #   apiKey: ${IMAGE_GLM_API_KEY}
-
-  # A token plan covers several capabilities with one key: chat, images,
-  # video, text to speech and web search for MiniMax.
+  # A token plan covers several capabilities with one key: chat, text to
+  # speech and web search for MiniMax. (AI image and video generation were
+  # removed from this build; image and video presets and slots are ignored.)
   # minimax:
   #   preset: minimax
   #   apiKey: ${MINIMAX_API_KEY}
@@ -136,16 +132,15 @@ slots:
   # document services mostly have none to pick).
   # webSearch: tavily
   # document: minicpm-ocr
-  # image: openai-image:gpt-image-2
   # tts: minimax:speech-2.8-turbo
 
   # null turns a capability off by default; users may still turn it on
   # unless lock names it.
-  # video: null
+  # asr: null
 
 # Slots fixed for everyone, with every slot below them ("lock: all" fixes
 # every slot). Each must be written under slots above (null counts).
-# lock: [video]
+# lock: [asr]
 
 # false: users cannot add providers, keys or token plans; they only choose
 # among the providers declared above, for the slots lock leaves open.

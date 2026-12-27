@@ -199,16 +199,16 @@ describe('the map', () => {
 
   it('opens the picker when nothing can serve a slot switched off elsewhere', async () => {
     const view = withSlots(makeView(), {
-      image: { assignment: null, effective: offEffective('image') },
+      webSearch: { assignment: null, effective: offEffective('webSearch') },
     });
     const { apply } = recordingApply(view);
     mount(map(view, apply));
 
-    click(byLabel('settings.modelSettings.card.toggle|image'));
+    click(byLabel('settings.modelSettings.card.toggle|webSearch'));
     await flush();
 
     expect(apply).not.toHaveBeenCalled();
-    expect(document.body.querySelector('[data-slot-picker="image"]')).not.toBeNull();
+    expect(document.body.querySelector('[data-slot-picker="webSearch"]')).not.toBeNull();
   });
 
   it('keeps what it would restore when turning back on is refused', async () => {

@@ -143,7 +143,6 @@ jobs:
             tests/kernel/server/courses.pg.test.ts \
             tests/kernel/server/generations.pg.test.ts \
             tests/kernel/server/materials.pg.test.ts \
-            tests/kernel/server/media-generations.pg.test.ts \
             tests/kernel/server/model-settings.pg.test.ts \
             tests/kernel/server/notifications.pg.test.ts \
             tests/kernel/server/pbl-studies.pg.test.ts \

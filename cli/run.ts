@@ -44,7 +44,6 @@ const HELP = `Usage: openmaic <command> [options]
   runs confirm <id>            Confirm the outline the generation waits on
       --revision <n>           Only if this is still its revision
   runs retry <id>              Run the failed step of a paused generation again
-      --media <element-id>     Only this failed image or video
   runs cancel <id>             End a generation that has no course yet
 
   sessions new <message>       Start a conversation with the agent and print its id
@@ -292,10 +291,8 @@ const GENERATION_COMMANDS: Record<string, Command> = {
 
   'runs retry': {
     arguments: ['<id>'],
-    options: { media: { type: 'string' } },
-    async run(context, [id = ''], values) {
-      const media = typeof values.media === 'string' ? { media: { elementId: values.media } } : {};
-      const command = { id, idempotencyKey: randomUUID(), body: media };
+    async run(context, [id = '']) {
+      const command = { id, idempotencyKey: randomUUID(), body: {} };
       const receipt = await context.connection.request((client, options) =>
         client.retryGeneration(command, options),
       );

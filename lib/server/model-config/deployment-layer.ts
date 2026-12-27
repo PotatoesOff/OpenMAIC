@@ -12,6 +12,7 @@ import {
 import { ModelConfigError } from './openmaic-yml';
 import { loadModelConfigFile } from '@/lib/server/model-config/openmaic-yml';
 import { RETIRED_PRESETS, retiredPresetReason } from '@/lib/config/preset-ids';
+import { retiredSlotReason } from '@/lib/config/model-slots';
 import { usesServerCredentials, selectsUpstreamModel } from './model-authorization';
 import { getProviderPreset } from '@/lib/config/provider-presets';
 import type { SlotCapability } from '@/lib/config/model-slots';
@@ -67,14 +68,32 @@ function withoutRetiredAssignments(file: ModelConfigFile): {
   config: ModelConfigFile;
   notices: string[];
 } {
+  const slotNotices = Object.keys(file.slots ?? {}).flatMap((slot) => {
+    const reason = retiredSlotReason(slot);
+    return reason ? [`slots.${slot} is not used: ${reason}; remove it from openmaic.yml`] : [];
+  });
+  if (slotNotices.length || (Array.isArray(file.lock) && file.lock.some(retiredSlotReason))) {
+    file = {
+      ...file,
+      slots: Object.fromEntries(
+        Object.entries(file.slots ?? {}).filter(([slot]) => !retiredSlotReason(slot)),
+      ),
+      ...(Array.isArray(file.lock)
+        ? { lock: file.lock.filter((slot) => !retiredSlotReason(slot)) }
+        : {}),
+    } as ModelConfigFile;
+  }
   const retired = retiredProviderIds([{ source: 'deployment', config: file }]);
-  if (!retired.size) return { config: file, notices: [] };
+  if (!retired.size) return { config: file, notices: slotNotices };
   return {
     config: { ...file, slots: withoutAssignmentsNaming(file.slots, retired) } as ModelConfigFile,
-    notices: [...retired].map(
-      (id) =>
-        `providers.${id} is not used: ${retiredPresetReason(file.providers![id].preset)}. Slots that named it follow their parents again; remove it from openmaic.yml and assign another provider`,
-    ),
+    notices: [
+      ...slotNotices,
+      ...[...retired].map(
+        (id) =>
+          `providers.${id} is not used: ${retiredPresetReason(file.providers![id].preset)}. Slots that named it follow their parents again; remove it from openmaic.yml and assign another provider`,
+      ),
+    ],
   };
 }
 

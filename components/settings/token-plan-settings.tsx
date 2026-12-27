@@ -134,8 +134,6 @@ const MODEL_PLAN_STAGE_LABEL_KEYS: Record<string, string> = {
 
 const MODEL_PLAN_CAPABILITY_LABEL_KEYS: Record<TokenPlanModality, string> = {
   llm: 'settings.tokenPlan.capLlm',
-  image: 'settings.tokenPlan.capImage',
-  video: 'settings.tokenPlan.capVideo',
   tts: 'settings.tokenPlan.capTts',
   asr: 'settings.tokenPlan.capAsr',
   document: 'settings.tokenPlan.capDocument',
@@ -146,8 +144,6 @@ const MODEL_PLAN_CAPABILITY_LABEL_KEYS: Record<TokenPlanModality, string> = {
 /** The slot capability a modality's provider serves. */
 const MODALITY_CAPABILITY = {
   llm: 'chat',
-  image: 'image',
-  video: 'video',
   tts: 'tts',
   asr: 'asr',
   document: 'document',
@@ -167,7 +163,7 @@ function modelPlanItems(
       items.push({ capability: 'llm', stageId, model });
     }
   }
-  for (const capability of ['image', 'video', 'tts', 'asr'] as const) {
+  for (const capability of ['tts', 'asr'] as const) {
     const target = offered(capability) ? preset.modalities[capability] : undefined;
     if (target) {
       items.push({

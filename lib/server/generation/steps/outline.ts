@@ -27,7 +27,6 @@ import {
   uniquifyMediaElementIds,
   formatTeacherPersonaForPrompt,
   formatOutlineAspectRatios,
-  OUTLINE_ASPECT_RATIOS,
 } from '@openmaic/generation';
 import type { AgentInfo } from '@openmaic/generation';
 import { DEFAULT_LANGUAGE_DIRECTIVE } from '@openmaic/generation';
@@ -40,11 +39,7 @@ import type {
   SceneOutline,
   ImageMapping,
 } from '@/lib/types/generation';
-import { resolveServerGenerationCapabilities } from '@/lib/server/generation-capabilities';
-import { resolveMediaSlot } from '@/lib/server/model-config/media';
-import { videoOptionsForSlot } from '@/lib/server/media/video-registry';
-import { videoOptionChoices } from '@/lib/media/video-capabilities';
-import type { MediaGenerationRequest, VideoProviderId } from '@/lib/media/types';
+import type { MediaGenerationRequest } from '@/lib/media/types';
 import { isNonRetryableHostFailure } from '@/lib/server/generation-run-hooks/runtime';
 import { providerActionRequired } from '@/lib/server/llm-error-response';
 import { sortDocumentImagesForVision } from '@/lib/document/bundle';
@@ -58,7 +53,6 @@ import {
   type StepLanguageModel,
   type WorkspaceStepContext,
 } from './context';
-import { resolveVideoStepModel } from './video';
 
 const MAX_STREAM_RETRIES = 2;
 // Hard ceiling on the accumulated stream buffer. Legitimate outline JSON is
@@ -333,13 +327,6 @@ export interface OutlineInput {
   agents?: AgentInfo[];
   /** The scene-outlines-stream stage's model. */
   model: StepLanguageModel;
-  /**
-   * Whether the outline may plan generated images and videos, as far as the
-   * caller is concerned (default true). It only opts out: the workspace's
-   * image and video slots decide whether media is offered at all.
-   */
-  allowImageGeneration?: boolean;
-  allowVideoGeneration?: boolean;
 }
 
 /** The prompts and attachments one outline generation streams from. */
@@ -377,30 +364,6 @@ export class OutlineGenerationError extends Error {
     super(message, options);
     this.name = 'OutlineGenerationError';
   }
-}
-
-/**
- * Use the intersection of the outline format and the video model's ratios.
- * Without a model constraint, leave the prompt and the video step's fallback alone.
- */
-async function outlineVideoAspectRatios(
-  workspaceId: string | null,
-  log: StepContext['log'],
-): Promise<string[] | undefined> {
-  try {
-    const connection = await resolveMediaSlot('video', { workspaceId });
-    const model = resolveVideoStepModel(connection);
-    const choices =
-      (await videoOptionsForSlot(connection, model)) ??
-      videoOptionChoices(connection.providerId as VideoProviderId, model ?? '');
-    const accepted = choices.aspectRatios;
-    if (!accepted || choices.source === 'legacy') return undefined;
-    // An empty intersection asks the outline to omit the ratio altogether.
-    return OUTLINE_ASPECT_RATIOS.filter((ratio) => accepted.includes(ratio));
-  } catch (error) {
-    log.warn('Could not read the video model for the outline aspect ratios:', error);
-  }
-  return undefined;
 }
 
 /**
@@ -504,20 +467,12 @@ async function prepareOutline(
     }
   }
 
-  // Build media snippet conditions based on enabled flags.
-  // The workspace's image and video slots decide whether the outline may
-  // plan media (the same facts the generation pipeline and the capabilities
-  // endpoint read). The caller may still opt out; it never turns on what the
-  // slots do not offer.
-  const capabilities = await resolveServerGenerationCapabilities(ctx.workspaceId);
-  const imageGenerationEnabled =
-    capabilities.imageGeneration && input.allowImageGeneration !== false;
-  const videoGenerationEnabled =
-    capabilities.videoGeneration && input.allowVideoGeneration !== false;
-  const mediaGenerationEnabled = imageGenerationEnabled || videoGenerationEnabled;
-  const videoAspectRatios = videoGenerationEnabled
-    ? await outlineVideoAspectRatios(ctx.workspaceId, ctx.log)
-    : undefined;
+  // AI image and video generation were removed: the outline never plans
+  // generated media. Material images and uploads are still offered above.
+  const imageGenerationEnabled = false;
+  const videoGenerationEnabled = false;
+  const mediaGenerationEnabled = false;
+  const videoAspectRatios: readonly string[] | undefined = undefined;
   const hasSourceImages = (pdfImages?.length ?? 0) > 0;
 
   // Build teacher context from agents (if available)

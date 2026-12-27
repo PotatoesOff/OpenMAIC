@@ -15,6 +15,14 @@ import { TOKEN_PLAN_PRESETS } from '@/lib/config/token-plan-presets';
 
 import { MemoryStorage } from './harness';
 
+/**
+ * Settings an earlier build saved in the browser, with the image and video
+ * fields this build no longer reads: the import leaves them behind.
+ */
+const oldBrowserState = (
+  state: LegacyModelSettingsState & Record<string, unknown>,
+): LegacyModelSettingsState => state;
+
 describe('buildModelSettingsProposal', () => {
   it('proposes nothing for a browser that never configured a model', () => {
     expect(buildModelSettingsProposal(undefined)).toBeUndefined();
@@ -175,35 +183,36 @@ describe('buildModelSettingsProposal', () => {
 
   it('imports an enrolled token plan as one provider covering its services', () => {
     const planKey = 'sk-plan';
-    const proposal = buildModelSettingsProposal({
-      providerId: 'minimax',
-      modelId: 'MiniMax-M3',
-      tokenPlanEnrollments: { minimax: 'minimax' },
-      providersConfig: {
-        minimax: { apiKey: planKey, baseUrl: 'https://api.minimaxi.com/anthropic/v1' },
-      },
-      ttsEnabled: true,
-      ttsProviderId: 'minimax-tts',
-      ttsProvidersConfig: {
-        'minimax-tts': {
-          apiKey: planKey,
-          baseUrl: 'https://api.minimaxi.com',
-          modelId: 'speech-2.8-turbo',
+    const proposal = buildModelSettingsProposal(
+      oldBrowserState({
+        providerId: 'minimax',
+        modelId: 'MiniMax-M3',
+        tokenPlanEnrollments: { minimax: 'minimax' },
+        providersConfig: {
+          minimax: { apiKey: planKey, baseUrl: 'https://api.minimaxi.com/anthropic/v1' },
         },
-      },
-      imageGenerationEnabled: true,
-      imageProviderId: 'minimax-image',
-      imageModelId: 'image-01',
-      imageProvidersConfig: {
-        'minimax-image': { apiKey: planKey, baseUrl: 'https://api.minimaxi.com' },
-      },
-    });
+        ttsEnabled: true,
+        ttsProviderId: 'minimax-tts',
+        ttsProvidersConfig: {
+          'minimax-tts': {
+            apiKey: planKey,
+            baseUrl: 'https://api.minimaxi.com',
+            modelId: 'speech-2.8-turbo',
+          },
+        },
+        imageGenerationEnabled: true,
+        imageProviderId: 'minimax-image',
+        imageModelId: 'image-01',
+        imageProvidersConfig: {
+          'minimax-image': { apiKey: planKey, baseUrl: 'https://api.minimaxi.com' },
+        },
+      }),
+    );
     expect(proposal).toEqual({
       providers: { minimax: { preset: 'minimax', apiKey: planKey } },
       slots: {
         llm: 'minimax:MiniMax-M3',
         tts: 'minimax:speech-2.8-turbo',
-        image: 'minimax:image-01',
       },
     });
   });
@@ -249,8 +258,8 @@ describe('buildModelSettingsProposal', () => {
     ).toEqual({ providers: { tokendance: { preset: 'tokendance', apiKey: 'sk-own' } } });
   });
 
-  it('imports keyed services and the enabled selections as media roots', () => {
-    const state: LegacyModelSettingsState = {
+  it('imports keyed services and the enabled selections as media roots, leaving image and video behind', () => {
+    const state = oldBrowserState({
       ttsEnabled: true,
       ttsProviderId: 'openai-tts',
       ttsProvidersConfig: {
@@ -279,13 +288,11 @@ describe('buildModelSettingsProposal', () => {
         'mineru-cloud': { apiKey: 'sk-doc', baseUrl: '' },
         alidocmind: { apiKey: '', baseUrl: '', accessKeyId: 'ak', accessKeySecret: 'sk' },
       },
-    };
+    });
     expect(buildModelSettingsProposal(state)).toEqual({
       providers: {
         'openai-tts': { preset: 'openai-tts', apiKey: 'sk-tts' },
         'qwen-asr': { preset: 'qwen-asr', apiKey: 'sk-asr' },
-        seedream: { preset: 'seedream', apiKey: 'sk-img' },
-        kling: { preset: 'kling', apiKey: 'sk-video' },
         'minimax-search': { preset: 'minimax-search', apiKey: 'sk-search' },
         claude: { preset: 'claude', apiKey: 'sk-claude' },
         'mineru-cloud': { preset: 'mineru-cloud', apiKey: 'sk-doc' },
@@ -293,10 +300,6 @@ describe('buildModelSettingsProposal', () => {
       slots: {
         tts: 'openai-tts:gpt-4o-mini-tts',
         asr: 'qwen-asr',
-        // Image generation was switched off with a usable provider: the
-        // provider comes, and the slot stays off.
-        image: null,
-        video: 'kling:kling-v2',
         webSearch: 'minimax-search',
         document: 'mineru-cloud',
       },
@@ -381,7 +384,7 @@ describe('buildModelSettingsProposal', () => {
     expect(buildModelSettingsProposal({ asrEnabled: true })).toBeUndefined();
   });
 
-  it('carries narration, images and video over as off when the user turned them off', () => {
+  it('carries narration over as off when the user turned it off', () => {
     // A usable provider was there, so earlier builds had switched these on:
     // `false` is the user's choice.
     expect(
@@ -390,13 +393,8 @@ describe('buildModelSettingsProposal', () => {
         ttsProvidersConfig: {
           'minimax-tts': { apiKey: '', baseUrl: '', isServerConfigured: true },
         },
-        imageGenerationEnabled: false,
-        imageProviderId: 'seedream',
-        imageProvidersConfig: { seedream: { apiKey: 'sk-img', baseUrl: '' } },
-        videoGenerationEnabled: false,
-        videoProvidersConfig: { kling: { apiKey: '', baseUrl: '', isServerConfigured: true } },
       })?.slots,
-    ).toEqual({ tts: null, image: null, video: null });
+    ).toEqual({ tts: null });
   });
 
   it('reads `false` without a usable provider as the default, not a choice', () => {
@@ -406,13 +404,6 @@ describe('buildModelSettingsProposal', () => {
         ttsEnabled: false,
         ttsProviderId: 'browser-native-tts',
         ttsProvidersConfig: { 'browser-native-tts': { apiKey: '', baseUrl: '' } },
-        // Switched off by the operator, or by the user per provider: not usable.
-        imageGenerationEnabled: false,
-        imageProvidersConfig: {
-          seedream: { apiKey: '', baseUrl: '', isServerConfigured: true, serverDisabled: true },
-        },
-        videoGenerationEnabled: false,
-        videoProvidersConfig: { kling: { apiKey: 'sk-video', baseUrl: '', enabled: false } },
       })?.slots,
     ).toBeUndefined();
   });
@@ -432,8 +423,6 @@ describe('buildModelSettingsProposal', () => {
     expect(
       buildModelSettingsProposal({
         ttsEnabled: false,
-        imageGenerationEnabled: false,
-        videoGenerationEnabled: false,
         webSearchEnabled: false,
       }),
     ).toBeUndefined();
@@ -465,15 +454,10 @@ describe('buildModelSettingsProposal', () => {
         webSearchProvidersConfig: {
           minimax: { apiKey: '', baseUrl: '', isServerConfigured: true },
         },
-        imageGenerationEnabled: true,
-        imageProviderId: 'seedream',
-        imageModelId: 'seedream-5',
-        imageProvidersConfig: { seedream: { apiKey: '', baseUrl: '', isServerConfigured: true } },
       }),
     ).toEqual({
       slots: {
         tts: 'minimax-tts:speech-2.8-hd',
-        image: 'seedream:seedream-5',
         webSearch: 'minimax-search',
       },
     });

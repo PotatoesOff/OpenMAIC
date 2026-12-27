@@ -1,15 +1,11 @@
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import type { TSchema } from 'typebox';
 import { createLogger } from '@/lib/logger';
-import type { VideoOptionChoices } from '@/lib/media/video-capabilities';
-import { videoOptionsForSlot } from '@/lib/server/media/video-registry';
 import type { MediaConnection } from '@/lib/server/model-config/media';
 import { serverMediaConnection } from '@/lib/server/model-config/media';
 import { getRenderServiceCapability } from '@/lib/server/render-service';
 import { resolveWebSearchCapability, type WebSearchCapability } from './web-search';
 import { resolveWebFetchCapability, untrustedContentPolicyPromptBlock } from './fetch-url';
-import { hasConfiguredImageGeneration } from './generate-image';
-import { hasConfiguredVideoGeneration } from './generate-video';
 import { hasConfiguredTtsCapability } from './scene-tts';
 import { hasConfiguredVoiceRegistrationCapability } from './voice-clone-tools';
 import { courseSystemPrompt, DSL_TOOLS_PROMPT, type CoursePromptBlocks } from './course-tools';
@@ -19,24 +15,14 @@ const log = createLogger('AgentCapabilities');
 export const NO_TTS_PROMPT_BLOCK =
   'Audio-generation steps described in skills do not apply, generate_tts must not be called, and the agent should continue without TTS.';
 
-export const NO_IMAGE_PROMPT_BLOCK =
-  'Image-generation steps described in skills (such as page-clone) do not apply, generate_image must not be called, and the agent should continue without image generation.';
-
 export function noTtsPromptBlock(): string {
   return NO_TTS_PROMPT_BLOCK;
-}
-
-export function noImagePromptBlock(): string {
-  return NO_IMAGE_PROMPT_BLOCK;
 }
 
 export function buildUnavailableCapabilitiesInstruction(capabilities: {
   isAvailable(cap: CapabilityRequirement): boolean;
 }): string | undefined {
   const parts: string[] = [];
-  if (!capabilities.isAvailable('image')) {
-    parts.push(NO_IMAGE_PROMPT_BLOCK);
-  }
   if (!capabilities.isAvailable('tts')) {
     parts.push(NO_TTS_PROMPT_BLOCK);
   }
@@ -47,8 +33,6 @@ export const unavailableCapabilitiesPromptBlock = buildUnavailableCapabilitiesIn
 
 export type CapabilityRequirement =
   | 'tts'
-  | 'image'
-  | 'video'
   | 'web_search'
   | 'web_fetch'
   | 'voice_registration'
@@ -68,20 +52,17 @@ export function isCapabilityTool(tool: unknown): tool is CapabilityDependentTool
 }
 
 export interface ResolvedCapabilityMap {
-  videoOptions?: VideoOptionChoices;
   connections: {
     web_search: WebSearchCapability | null;
     web_fetch: MediaConnection | null;
     tts: MediaConnection | 'off' | null;
-    image: MediaConnection | 'off' | null;
-    video: MediaConnection | 'off' | null;
   };
   available: Record<CapabilityRequirement, boolean>;
   isAvailable(capability: CapabilityRequirement): boolean;
 }
 
 async function resolveMediaSlotConnection(
-  slot: 'tts' | 'image' | 'video',
+  slot: 'tts',
   ownerId?: string,
 ): Promise<MediaConnection | 'off' | null> {
   try {
@@ -99,23 +80,10 @@ export async function resolveRunnerCapabilities({
   ownerId?: string;
   workspaceId: string | null;
 }): Promise<ResolvedCapabilityMap> {
-  // Start model discovery as soon as the video slot resolves, alongside the other probes.
-  const videoSlot = resolveMediaSlotConnection('video', ownerId);
-  const [
-    search,
-    fetchConnection,
-    ttsConnection,
-    imageConnection,
-    videoConnection,
-    videoOptions,
-    renderService,
-  ] = await Promise.all([
+  const [search, fetchConnection, ttsConnection, renderService] = await Promise.all([
     resolveWebSearchCapability(workspaceId),
     resolveWebFetchCapability(workspaceId),
     resolveMediaSlotConnection('tts', ownerId),
-    resolveMediaSlotConnection('image', ownerId),
-    videoSlot,
-    videoSlot.then(videoOptionsForSlot),
     // A configured RENDER_SERVICE_URL is not enough: the service must pass the
     // same /health probe the MP4 export capability uses (#2108).
     getRenderServiceCapability(),
@@ -125,8 +93,6 @@ export async function resolveRunnerCapabilities({
     web_search: search !== null,
     web_fetch: fetchConnection !== null,
     tts: hasConfiguredTtsCapability(ttsConnection),
-    image: hasConfiguredImageGeneration({ imageConnection }),
-    video: hasConfiguredVideoGeneration({ videoConnection }),
     voice_registration: hasConfiguredVoiceRegistrationCapability(ttsConnection),
     render_service: renderService.enabled,
     interactive_runtime_check:
@@ -136,13 +102,10 @@ export async function resolveRunnerCapabilities({
   };
 
   return {
-    videoOptions,
     connections: {
       web_search: search,
       web_fetch: fetchConnection,
       tts: ttsConnection,
-      image: imageConnection,
-      video: videoConnection,
     },
     available,
     isAvailable: (cap: CapabilityRequirement) => available[cap] ?? false,
@@ -157,8 +120,6 @@ export function createCapabilityMap(
     web_search: false,
     web_fetch: false,
     tts: false,
-    image: false,
-    video: false,
     voice_registration: false,
     render_service: false,
     interactive_runtime_check: false,
@@ -169,8 +130,6 @@ export function createCapabilityMap(
       web_search: null,
       web_fetch: null,
       tts: null,
-      image: null,
-      video: null,
       ...connections,
     },
     available: fullAvailable,
@@ -233,12 +192,6 @@ export function assembleCapabilityRuntime(
       ...base,
       search: capabilityPromptBlocks.web_search,
       fetch: capabilityPromptBlocks.web_fetch,
-      image:
-        capabilityPromptBlocks.image ??
-        (options.capabilities.isAvailable('image') ? base.image : undefined),
-      video:
-        capabilityPromptBlocks.video ??
-        (options.capabilities.isAvailable('video') ? base.video : undefined),
       tts:
         capabilityPromptBlocks.tts ??
         (options.capabilities.isAvailable('tts') ? base.tts : undefined),

@@ -27,9 +27,9 @@ import {
   isSlotId,
   type SlotCapability,
   type SlotId,
+  retiredSlotReason,
 } from '@/lib/config/model-slots';
 import {
-  OPENAI_COMPATIBLE_IMAGE_PRESET_ID,
   PROVIDER_PRESETS,
   catalogueModel,
   getProviderPreset,
@@ -39,18 +39,13 @@ import {
   type CatalogueModel,
   type ProviderPreset,
 } from '@/lib/config/provider-presets';
-import { validateClientBaseUrl, validatePublicUrlForSSRF } from '@/lib/server/ssrf-guard';
+import { validateClientBaseUrl } from '@/lib/server/ssrf-guard';
 import {
   presetOfficialRegionalEndpoint,
   presetRegionalEndpointTemplate,
 } from '@/lib/config/official-endpoints';
 
-import {
-  acceptsWorkspaceToolBaseUrl,
-  isForceDisabled,
-  isLocalEndpoint,
-  isWorkspaceCustomImagePreset,
-} from './media';
+import { acceptsWorkspaceToolBaseUrl, isForceDisabled, isLocalEndpoint } from './media';
 import { serverLanguageModelAdapter } from './server-adapters';
 import { isPersonalInstallationOwner, type OwnerPrincipal } from '@/lib/server/identity';
 import {
@@ -349,7 +344,6 @@ function capabilityModels(
     if (
       chatOnly &&
       capability !== 'chat' &&
-      !isWorkspaceCustomImagePreset(capability, preset.id) &&
       !acceptsWorkspaceToolBaseUrl(capability, preset.capabilities[capability]!.registryId, baseUrl)
     )
       continue;
@@ -362,12 +356,7 @@ function capabilityModels(
       providerId && registryId
         ? providerModelAllowlist(deployment, providerId, registryId, capability)
         : undefined;
-    let ids =
-      (capability === 'chat' ||
-        (capability === 'image' && preset.trustsModelCatalogue === false)) &&
-      pinned?.length
-        ? pinned
-        : undefined;
+    let ids = capability === 'chat' && pinned?.length ? pinned : undefined;
     if (allowed) ids = workspace ? ids?.filter((id) => allowed.includes(id)) : allowed;
     const models = ids
       ? ids.map(
@@ -457,11 +446,7 @@ function workspacePresetProblem(preset: ProviderPreset): string | undefined {
   if (preset.requiresCredentials) {
     return `${preset.name} authenticates with a key pair, which only the deployment (openmaic.yml) can configure`;
   }
-  if (
-    preset.requiresBaseUrl &&
-    !preset.capabilities.chat &&
-    preset.id !== OPENAI_COMPATIBLE_IMAGE_PRESET_ID
-  ) {
+  if (preset.requiresBaseUrl && !preset.capabilities.chat) {
     return `A custom endpoint for ${preset.name} can only be configured by the deployment (openmaic.yml)`;
   }
   for (const [capability, target] of Object.entries(preset.capabilities) as [
@@ -708,10 +693,7 @@ export function modelSettingsView(
           kind: preset.kind,
           capabilities,
           requiresBaseUrl: needsOwnEndpoint(preset),
-          customEndpoint:
-            Boolean(preset.capabilities.chat) ||
-            preset.id === OPENAI_COMPATIBLE_IMAGE_PRESET_ID ||
-            regionalEndpoint !== undefined,
+          customEndpoint: Boolean(preset.capabilities.chat) || regionalEndpoint !== undefined,
           ...(regionalEndpoint ? { regionalEndpoint } : {}),
           // Only what can be assigned: a capability the operator switched off is out.
           recommended: Object.fromEntries(
@@ -750,8 +732,7 @@ async function checkProvider(id: string, provider: Provider): Promise<void> {
   // (lib/server/model-config/media.ts refuses anything else at run time). A
   // regional service's own endpoint names its region on the official host.
   const regional = presetRegionalEndpointTemplate(preset);
-  const customImagePreset = preset.id === OPENAI_COMPATIBLE_IMAGE_PRESET_ID;
-  if (provider.baseUrl && !preset.capabilities.chat && !customImagePreset) {
+  if (provider.baseUrl && !preset.capabilities.chat) {
     if (regional && presetOfficialRegionalEndpoint(preset, provider.baseUrl)) return;
     throw new ModelSettingsError(
       'INVALID_PROVIDER',
@@ -778,25 +759,8 @@ async function checkProvider(id: string, provider: Provider): Promise<void> {
         'Put credentials in the API key, not in the base URL',
       );
     }
-    if (customImagePreset) {
-      if (provider.baseUrl.includes('?') || provider.baseUrl.includes('#')) {
-        throw new ModelSettingsError(
-          'INVALID_PROVIDER',
-          'Base URL must not contain a query string or fragment',
-        );
-      }
-      if (isLocalEndpoint(provider.baseUrl)) {
-        throw new ModelSettingsError(
-          'INVALID_PROVIDER',
-          `The ${preset.name} preset cannot target a local network from workspace settings; configure local endpoints in openmaic.yml`,
-        );
-      }
-      const problem = await validatePublicUrlForSSRF(provider.baseUrl);
-      if (problem) throw new ModelSettingsError('INVALID_PROVIDER', problem);
-    } else {
-      const problem = await validateClientBaseUrl(provider.baseUrl);
-      if (problem) throw new ModelSettingsError('INVALID_PROVIDER', problem);
-    }
+    const problem = await validateClientBaseUrl(provider.baseUrl);
+    if (problem) throw new ModelSettingsError('INVALID_PROVIDER', problem);
   }
   void id;
 }
@@ -848,6 +812,9 @@ export async function applyModelSettingsChange(
   };
   const slots = (next.slots ??= {}) as Record<string, SlotAssignment>;
   const providers = (next.providers ??= {});
+  // Slots this build retired (AI image and video generation) are dropped from
+  // what the workspace saved earlier, with any change.
+  for (const slot of Object.keys(slots)) if (retiredSlotReason(slot)) delete slots[slot];
 
   if (change.kind === 'slots') {
     // Without user keys, an assignment may not name a provider the workspace
@@ -873,7 +840,9 @@ export async function applyModelSettingsChange(
       }
     }
     for (const slot of change.clear ?? []) {
-      if (!isSlotId(slot)) throw new ModelSettingsError('UNKNOWN_SLOT', `Unknown slot ${slot}`);
+      if (!isSlotId(slot) && !retiredSlotReason(slot)) {
+        throw new ModelSettingsError('UNKNOWN_SLOT', `Unknown slot ${slot}`);
+      }
     }
     // A locked slot fixes its whole subtree: no slot under it may be set
     // either. Clearing one is allowed: it only drops a stale assignment the
@@ -1105,7 +1074,6 @@ export async function applyModelSettingsChange(
           if (
             target?.providerSource === 'workspace' &&
             target.customBaseUrl &&
-            !isWorkspaceCustomImagePreset(capability, target.presetId) &&
             !acceptsWorkspaceToolBaseUrl(capability, target.registryId, target.baseUrl)
           ) {
             throw new ModelSettingsError(

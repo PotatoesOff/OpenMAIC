@@ -42,28 +42,6 @@ vi.mock('@/lib/pbl/v2/api/sse', () => ({
   },
 }));
 vi.mock('@/lib/pbl/v2/api/locale', () => ({ applyRequestLocaleToProject: () => {} }));
-vi.mock('@/lib/server/media/image-registry', async (original) => ({
-  ...(await original<typeof import('@/lib/server/media/image-registry')>()),
-  generateImage: async () => {
-    mocks.upstream();
-    return { url: 'https://cdn.example/image.png', width: 1024, height: 1024 };
-  },
-  testImageConnectivity: async () => {
-    mocks.upstream();
-    return { success: true, message: 'OK' };
-  },
-}));
-vi.mock('@/lib/server/media/video-registry', async (original) => ({
-  ...(await original<typeof import('@/lib/server/media/video-registry')>()),
-  generateVideo: async () => {
-    mocks.upstream();
-    return { url: 'https://cdn.example/video.mp4', duration: 5 };
-  },
-  testVideoConnectivity: async () => {
-    mocks.upstream();
-    return { success: true, message: 'OK' };
-  },
-}));
 vi.mock('@/lib/audio/tts-providers', async (original) => ({
   ...(await original<typeof import('@/lib/audio/tts-providers')>()),
   generateTTS: async () => {
@@ -174,8 +152,6 @@ const contractRefusal = { error: { code: refusal.errorCode, message: refusal.err
 const SLOT_PROVIDERS = {
   llm: 'openai',
   agent: 'openai',
-  image: 'seedream',
-  video: 'seedance',
   tts: 'openai-tts',
   asr: 'openai-whisper',
   webSearch: 'claude',
@@ -288,13 +264,7 @@ const ROUTES: RouteCase[] = [
 ];
 
 /** The checks of a provider, which the Runtime serves to the settings. */
-const CHECKS: RouteCase[] = (
-  [
-    ['chat', 'openai'],
-    ['image', 'seedream'],
-    ['video', 'seedance'],
-  ] as const
-).map(([capability, provider]) => ({
+const CHECKS: RouteCase[] = ([['chat', 'openai']] as const).map(([capability, provider]) => ({
   path: `the ${capability} check of a provider`,
   contract: true,
   invoke: (model) => check(provider, capability, model),
@@ -358,7 +328,7 @@ describe('server model authorization coverage matrix', () => {
       expect(admission ? mocks.admitted : mocks.upstream).toHaveBeenCalled();
     },
   );
-  it.each(['image', 'video', 'tts', 'asr', 'webSearch', 'llm'] as const)(
+  it.each(['tts', 'asr', 'webSearch', 'llm'] as const)(
     'workspace %s assignments cannot expand a deployment list',
     (slot) => {
       const providerId = SLOT_PROVIDERS[slot];
@@ -409,7 +379,7 @@ describe('server model authorization coverage matrix', () => {
     expect(mocks.upstream).toHaveBeenCalled();
   });
 
-  it.each(['image', 'video', 'tts', 'asr', 'webSearch'] as const)(
+  it.each(['tts', 'asr', 'webSearch'] as const)(
     '%s BYOK keeps arbitrary model ids usable',
     (slot) => {
       const preset = SLOT_PROVIDERS[slot];
@@ -480,14 +450,10 @@ describe('server model authorization coverage matrix', () => {
         tts: {},
         asr: {},
         pdf: {},
-        image: {},
-        video: {},
         webSearch: {},
         disabled: {
           tts: new Set(),
           asr: new Set(),
-          image: new Set(),
-          video: new Set(),
           webSearch: new Set(),
         },
       },

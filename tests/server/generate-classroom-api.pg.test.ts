@@ -125,13 +125,6 @@ function fakeServices(overrides: Partial<RunStepServices> = {}) {
     narrationTarget: async () => null,
     narrateClip: async () => null,
     releaseAssets: defaultRunStepServices.releaseAssets,
-    mediaConnections: async () => ({ image: { status: 'off' }, video: { status: 'off' } }),
-    generateImage: async () => {
-      throw new Error('no image slot in this test');
-    },
-    generateVideo: async () => {
-      throw new Error('no video slot in this test');
-    },
     parallelSceneConcurrency: () => 0,
     sleep: async () => undefined,
     ...overrides,
