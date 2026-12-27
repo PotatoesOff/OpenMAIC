@@ -81,7 +81,6 @@ import {
   RetryGenerationBody,
   SceneOutline,
   StartGenerationBody,
-  StartMediaGenerationBody,
 } from './schema/generations';
 import { ConnectionFile } from './schema/connection';
 import {
@@ -200,7 +199,6 @@ export const namedSchemas = {
   GenerationAgents,
   OutlineReview,
   StartGenerationBody,
-  StartMediaGenerationBody,
   GenerationInput,
   SceneOutline,
   GenerationOutline,
@@ -417,19 +415,6 @@ export const operations = {
     response: receipt('Accepted; the receipt names the new generation'),
     errors: [400, 403, 409, 413, 429],
   },
-  startMediaGeneration: {
-    method: 'POST',
-    path: '/v1/generations/media',
-    tag: 'generations',
-    summary: 'Generate images and videos an existing course is still waiting for',
-    description:
-      'For a course the caller owns; any other answers 404. The requests are taken from the course’s stored outline, and nothing else of the course is generated or changed. The generation is `completed` from the start, as the course is: follow its `media` events, and retry a failed element with `{ media: { elementId } }`. An element another generation of the course already works on, or can retry, is left to that one, and one that is already in the course is left out. The receipt names the new generation, or the existing one when no new one was needed. 409 RUN_STATE_CONFLICT when no element is left to generate or the outline does not ask for one of them. Limits and refusals are those of `POST /v1/generations`; it counts as in progress until its media is settled.',
-    body: StartMediaGenerationBody,
-    maxBodyBytes: START_BODY_BYTES,
-    command: true,
-    response: receipt('Accepted; the receipt names the generation'),
-    errors: [400, 403, 404, 409, 413, 429, 503],
-  },
   confirmGenerationOutline: {
     method: 'POST',
     path: '/v1/generations/{id}/confirm-outline',
@@ -460,7 +445,7 @@ export const operations = {
     method: 'POST',
     path: '/v1/generations/{id}/retry',
     tag: 'generations',
-    summary: 'Run the failed step of a paused generation again, or one failed image or video',
+    summary: 'Run the failed step of a paused generation again',
     params: GenerationParams,
     body: RetryGenerationBody,
     maxBodyBytes: COMMAND_BODY_BYTES,

@@ -10,22 +10,12 @@ import type { Queryable } from '@openmaic/storage/document/pg';
 
 import type { AgentConfig } from '@/lib/orchestration/registry/types';
 import { MAX_EXTRACT_DOCUMENT_FILE_SIZE_BYTES } from '@/lib/constants/generation';
-import type { MediaGenerationRequest } from '@/lib/media/types';
 import { assetPrincipalForOwner } from '@/lib/persistence/owner-assets';
 import { resolveOwnedAsset } from '@/lib/persistence/resolve-server-asset';
 import { getServerPersistenceProvider } from '@/lib/persistence/server-provider';
 import { extractionFinished } from '@/lib/persistence/material-extraction-format';
 import { getReadyOwnerMaterials } from '@/lib/persistence/owner-materials';
-import {
-  DownloadByteBudget,
-  MAX_REMOTE_IMAGE_BATCH_BYTES,
-  MAX_REMOTE_IMAGE_BYTES,
-  readResponseBodyWithLimit,
-} from '@/lib/server/bounded-download';
-import { MAX_GENERATED_VIDEO_BYTES } from '@/lib/server/agent-runtime/generate-video';
-import { generateImageStep } from '@/lib/server/generation/steps/image';
-import { generateVideoStep, type VideoProviderTask } from '@/lib/server/generation/steps/video';
-import { decodeDataUrl, fetchProviderResultUrl } from '@/lib/server/provider-result-fetch';
+import { decodeDataUrl } from '@/lib/server/provider-result-fetch';
 import type { PdfImage } from '@/lib/types/generation';
 
 import { TTS_PROVIDERS } from '@/lib/audio/constants';
@@ -71,12 +61,7 @@ import {
 import { readCourseMaterial } from '@/lib/server/materials/course-materials';
 import { imagesAreInline, inlineRemoteImages } from '@/lib/server/materials/inline-images';
 import { awaitOwnerMaterialExtractions } from '@/lib/server/materials/await-extraction';
-import {
-  resolveMediaSlot,
-  WorkspaceEndpointError,
-  type MediaConnection,
-} from '@/lib/server/model-config/media';
-import { InvalidOwnerCredentialError } from '@/lib/server/identity/resolve';
+import { resolveMediaSlot } from '@/lib/server/model-config/media';
 import {
   backgroundWorkspaceId,
   SlotDisabledError,
@@ -134,37 +119,6 @@ export interface MaterialTruncation {
   images?: { total: number; max: number };
 }
 
-/**
- * One media slot as the media pass reads it: a connection, `off` (turned off
- * or unassigned: the kind is not generated), or `refused` with what the
- * browser's generation route answers for it (an endpoint or a credential it
- * refuses), which each item of the kind fails with.
- */
-export type RunMediaSlot =
-  | { status: 'ready'; connection: MediaConnection }
-  | { status: 'off' }
-  | { status: 'refused'; message: string; errorCode: string };
-
-export interface RunMediaConnections {
-  image: RunMediaSlot;
-  video: RunMediaSlot;
-}
-
-export interface GenerateRunImageInput {
-  request: MediaGenerationRequest;
-  stageId: string;
-  connection: MediaConnection;
-}
-
-export interface GenerateRunVideoInput {
-  request: MediaGenerationRequest;
-  connection: MediaConnection;
-  /** Wait on this task (submitted before a takeover) instead of submitting one. */
-  resume?: VideoProviderTask;
-  /** Told the provider task once it is submitted, before the wait. */
-  onProviderTask: (task: VideoProviderTask) => Promise<void>;
-}
-
 export interface RunStepServices {
   /**
    * Whether each of the owner's materials (in order) is audio or video, which
@@ -216,20 +170,6 @@ export interface RunStepServices {
   narrateClip(ownerId: string, input: NarrateClipInput, ctx: StepContext): Promise<string | null>;
   /** Release allocations no commit names (a narration attempt's clips, unused material images). */
   releaseAssets(ownerId: string, assetIds: readonly string[], ctx: StepContext): Promise<void>;
-  /** The slots the media pass generates with, read once per pass. */
-  mediaConnections(ownerId: string): Promise<RunMediaConnections>;
-  /** Generate one image and download its bytes. */
-  generateImage(
-    ownerId: string,
-    input: GenerateRunImageInput,
-    ctx: StepContext,
-  ): Promise<RunMediaBytes>;
-  /** Generate (or resume waiting on) one video, and download it and its poster. */
-  generateVideo(
-    ownerId: string,
-    input: GenerateRunVideoInput,
-    ctx: StepContext,
-  ): Promise<{ video: RunMediaBytes; poster?: RunMediaBytes }>;
   /** How many scenes (and clips) may generate at once; 0 or 1 is serial. */
   parallelSceneConcurrency(): number;
   /** The wait between retries. */
@@ -288,45 +228,6 @@ function ownerVisionImages(ownerId: string, log: StepContext['log']): VisionImag
     }
     return resolved;
   };
-}
-
-/** The media type of downloaded bytes: what the response declares, else `fallback`. */
-function declaredType(response: Response, fallback: string): string {
-  const declared = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
-  return declared && declared !== 'application/octet-stream' ? declared : fallback;
-}
-
-/** Download a provider's result URL (or decode its data URL) under a byte limit. */
-async function downloadResult(
-  url: string,
-  options: {
-    maxBytes: number;
-    fallbackType: string;
-    signal?: AbortSignal;
-    budget?: DownloadByteBudget;
-  },
-): Promise<RunMediaBytes> {
-  if (url.startsWith('data:')) {
-    const decoded = decodeDataUrl(url, options.maxBytes);
-    return {
-      bytes: decoded.bytes,
-      mimeType:
-        decoded.mimeType && decoded.mimeType !== 'application/octet-stream'
-          ? decoded.mimeType
-          : options.fallbackType,
-    };
-  }
-  const response = await fetchProviderResultUrl(url, {
-    maxBytes: options.maxBytes,
-    ...(options.signal ? { signal: options.signal } : {}),
-  });
-  if (!response.ok) throw new Error(`Download failed: HTTP ${response.status}`);
-  const mimeType = declaredType(response, options.fallbackType);
-  const bytes = await readResponseBodyWithLimit(response, {
-    maxBytes: options.maxBytes,
-    ...(options.budget ? { aggregateBudget: options.budget } : {}),
-  });
-  return { bytes, mimeType };
 }
 
 const sleep = (ms: number, signal?: AbortSignal) =>
@@ -590,101 +491,6 @@ export const defaultRunStepServices: RunStepServices = {
         ctx.log.warn(`Could not release asset ${assetId}:`, error);
       }
     }
-  },
-
-  async mediaConnections(ownerId) {
-    const workspaceId = await backgroundWorkspaceId(ownerId);
-    // As the generation routes map a resolution failure
-    // (`mediaResolutionResponse`); anything else is a fault, not an answer.
-    const slot = async (kind: 'image' | 'video'): Promise<RunMediaSlot> => {
-      try {
-        return { status: 'ready', connection: await resolveMediaSlot(kind, { workspaceId }) };
-      } catch (error) {
-        if (error instanceof SlotDisabledError || error instanceof SlotUnassignedError) {
-          return { status: 'off' };
-        }
-        if (error instanceof WorkspaceEndpointError) {
-          return { status: 'refused', message: error.message, errorCode: 'INVALID_URL' };
-        }
-        if (error instanceof InvalidOwnerCredentialError) {
-          return { status: 'refused', message: 'invalid owner credential', errorCode: error.code };
-        }
-        throw error;
-      }
-    };
-    const [image, video] = await Promise.all([slot('image'), slot('video')]);
-    return { image, video };
-  },
-
-  async generateImage(_ownerId, input, ctx) {
-    const connections = [addressed('image', input.connection.providerId, input.connection)];
-    return hidingConnections(connections, async () => {
-      const result = await generateImageStep(
-        {
-          options: {
-            prompt: input.request.prompt,
-            ...(input.request.aspectRatio ? { aspectRatio: input.request.aspectRatio } : {}),
-            ...(input.request.style ? { style: input.request.style } : {}),
-            stageId: input.stageId,
-            ...(ctx.signal ? { signal: ctx.signal } : {}),
-          },
-          connection: input.connection,
-        },
-        ctx,
-      );
-      if (result.base64) {
-        const bytes = Buffer.from(result.base64, 'base64');
-        if (bytes.byteLength === 0) throw new Error('The image provider returned empty image data');
-        if (bytes.byteLength > MAX_REMOTE_IMAGE_BYTES) {
-          throw new Error(`The generated image exceeds the ${MAX_REMOTE_IMAGE_BYTES}-byte limit`);
-        }
-        return { bytes, mimeType: result.mimeType || 'image/png' };
-      }
-      if (!result.url) throw new Error('No image URL in response');
-      return downloadResult(result.url, {
-        maxBytes: MAX_REMOTE_IMAGE_BYTES,
-        fallbackType: 'image/png',
-        ...(ctx.signal ? { signal: ctx.signal } : {}),
-      });
-    });
-  },
-
-  async generateVideo(_ownerId, input, ctx) {
-    const connections = [addressed('video', input.connection.providerId, input.connection)];
-    return hidingConnections(connections, async () => {
-      const result = await generateVideoStep(
-        {
-          options: {
-            prompt: input.request.prompt,
-            aspectRatio: input.request.aspectRatio,
-            ...(ctx.signal ? { signal: ctx.signal } : {}),
-          },
-          connection: input.connection,
-          onProviderTask: input.onProviderTask,
-          ...(input.resume ? { resume: input.resume } : {}),
-        },
-        ctx,
-      );
-      if (!result.url) throw new Error('No video URL in response');
-      const video = await downloadResult(result.url, {
-        maxBytes: MAX_GENERATED_VIDEO_BYTES,
-        fallbackType: 'video/mp4',
-        ...(ctx.signal ? { signal: ctx.signal } : {}),
-      });
-      // A poster that cannot be fetched costs the poster only.
-      const poster = result.poster
-        ? await downloadResult(result.poster, {
-            maxBytes: MAX_REMOTE_IMAGE_BYTES,
-            fallbackType: 'image/jpeg',
-            budget: new DownloadByteBudget(MAX_REMOTE_IMAGE_BATCH_BYTES),
-            ...(ctx.signal ? { signal: ctx.signal } : {}),
-          }).catch((error) => {
-            ctx.log.warn('The video poster could not be downloaded:', error);
-            return undefined;
-          })
-        : undefined;
-      return { video, ...(poster ? { poster } : {}) };
-    });
   },
 
   parallelSceneConcurrency: getParallelSceneConcurrency,

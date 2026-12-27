@@ -3,7 +3,7 @@
  * TypeBox schemas in runtime/contract; do not edit.
  */
 
-export const CONTRACT_VERSION = '0.35.0';
+export const CONTRACT_VERSION = '0.36.0';
 
 export const IDEMPOTENCY_KEY_HEADER = 'idempotency-key';
 export const PRINCIPAL_HEADER = 'x-openmaic-principal';
@@ -346,12 +346,6 @@ export type StartGenerationBody = {
   };
 };
 
-export type StartMediaGenerationBody = {
-  courseId: string;
-  /** The images and videos to generate, by the `elementId` the course’s outline asks for them with. */
-  elementIds: string[];
-};
-
 export type GenerationInput = {
   requirement: string;
   materialIds: string[];
@@ -530,12 +524,7 @@ export type ConfirmOutlineBody = {
   outlines?: SceneOutline[];
 };
 
-export type RetryGenerationBody = {
-  /** Retry this failed image or video only; nothing else runs again. */
-  media?: {
-    elementId: string;
-  };
-};
+export type RetryGenerationBody = Record<string, never>;
 
 export type GenerationEvent = {
   generationId: string;
@@ -1805,15 +1794,7 @@ export type UpdatePreferencesBody = {
   }>;
 };
 
-export type ProviderCapability =
-  | 'chat'
-  | 'tts'
-  | 'asr'
-  | 'image'
-  | 'video'
-  | 'webSearch'
-  | 'webFetch'
-  | 'document';
+export type ProviderCapability = 'chat' | 'tts' | 'asr' | 'webSearch' | 'webFetch' | 'document';
 
 /** `provider:model`, a provider alone for its default model, or null for off. */
 export type SlotAssignment = string | null | Record<string, unknown>;
@@ -2035,7 +2016,7 @@ export type ProviderModels = {
 
 export type CheckProviderBody = {
   /** Speech is checked by using it: see `synthesizeSpeech` and `transcribe`. */
-  capability: 'chat' | 'image' | 'video' | 'document';
+  capability: 'chat' | 'document';
   /** Required for `chat`. */
   model?: string;
 };
@@ -2812,13 +2793,6 @@ export const OPERATIONS = {
   startGeneration: {
     method: 'POST',
     path: '/v1/generations',
-    query: [],
-    command: true,
-    answer: 'json',
-  },
-  startMediaGeneration: {
-    method: 'POST',
-    path: '/v1/generations/media',
     query: [],
     command: true,
     answer: 'json',
@@ -3941,12 +3915,6 @@ export type StartGenerationInput = {
   body: StartGenerationBody;
 };
 
-export type StartMediaGenerationInput = {
-  /** Chosen by the client, unique per intended action among all of the owner’s commands on this kind of resource. A command repeated with the same key is accepted only once and answers the original receipt; the key with another resource, action or body answers 409 IDEMPOTENCY_KEY_REUSED. A refused command does not use its key up. */
-  idempotencyKey: string;
-  body: StartMediaGenerationBody;
-};
-
 export type ConfirmGenerationOutlineInput = {
   id: string;
   /** Chosen by the client, unique per intended action among all of the owner’s commands on this kind of resource. A command repeated with the same key is accepted only once and answers the original receipt; the key with another resource, action or body answers 409 IDEMPOTENCY_KEY_REUSED. A refused command does not use its key up. */
@@ -4855,11 +4823,6 @@ export interface RuntimeClient {
   listGenerations(input?: ListGenerationsInput, options?: RequestOptions): Promise<GenerationList>;
   /** POST /v1/generations: Start generating a course. */
   startGeneration(input: StartGenerationInput, options?: RequestOptions): Promise<CommandReceipt>;
-  /** POST /v1/generations/media: Generate images and videos an existing course is still waiting for. */
-  startMediaGeneration(
-    input: StartMediaGenerationInput,
-    options?: RequestOptions,
-  ): Promise<CommandReceipt>;
   /** POST /v1/generations/{id}/confirm-outline: Confirm the outline the generation waits on, optionally edited. */
   confirmGenerationOutline(
     input: ConfirmGenerationOutlineInput,
@@ -4870,7 +4833,7 @@ export interface RuntimeClient {
     input: HoldGenerationOutlineInput,
     options?: RequestOptions,
   ): Promise<CommandReceipt>;
-  /** POST /v1/generations/{id}/retry: Run the failed step of a paused generation again, or one failed image or video. */
+  /** POST /v1/generations/{id}/retry: Run the failed step of a paused generation again. */
   retryGeneration(input: RetryGenerationInput, options?: RequestOptions): Promise<CommandReceipt>;
   /** POST /v1/generations/{id}/cancel: End a generation that has no course yet. */
   cancelGeneration(input: CancelGenerationInput, options?: RequestOptions): Promise<CommandReceipt>;

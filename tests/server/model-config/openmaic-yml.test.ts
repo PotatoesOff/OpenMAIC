@@ -70,16 +70,20 @@ describe('parseModelConfig', () => {
 
   it('accepts lock: all, and a locked slot written as null', () => {
     expect(parseModelConfig('lock: all\n', { env })).toEqual({ lock: 'all' });
-    expect(parseModelConfig('slots:\n  video: null\nlock: [video]\n', { env }).lock).toEqual([
-      'video',
-    ]);
+    expect(parseModelConfig('slots:\n  asr: null\nlock: [asr]\n', { env }).lock).toEqual(['asr']);
   });
 
   it('refuses locking an unknown slot or one not written under slots, by position', () => {
-    expect(issuesOf('slots:\n  video: null\nlock: [video, course.summary, image]\n')).toEqual([
+    expect(issuesOf('slots:\n  asr: null\nlock: [asr, course.summary, tts]\n')).toEqual([
       'lock.1: unknown slot "course.summary"',
-      'lock.2: image is locked but not written under slots; give it its value there (null keeps it off)',
+      'lock.2: tts is locked but not written under slots; give it its value there (null keeps it off)',
     ]);
+    // The image and video slots of earlier versions are no error: the
+    // deployment layer drops them with a notice.
+    expect(parseModelConfig('slots:\n  video: null\nlock: [video, image]\n', { env })).toEqual({
+      slots: { video: null },
+      lock: ['video', 'image'],
+    });
     expect(issuesOf('lock: everything\n')).toEqual(['lock: expected "all" or a list of slots']);
   });
 
@@ -156,7 +160,7 @@ describe('parseModelConfig', () => {
 
   it('refuses a fallback on every slot whose calls never use one', () => {
     const base = 'providers:\n  m:\n    preset: minimax\n    apiKey: k\nslots:\n';
-    for (const slot of ['tts', 'asr', 'image', 'video', 'webSearch', 'webFetch', 'document']) {
+    for (const slot of ['tts', 'asr', 'webSearch', 'webFetch', 'document']) {
       expect(issuesOf(`${base}  ${slot}:\n    model: m\n    fallback: m\n`)).toContain(
         `slots.${slot}.fallback: only language model slots use a fallback`,
       );

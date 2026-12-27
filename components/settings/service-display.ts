@@ -9,42 +9,15 @@ import { MONO_LOGO_PROVIDERS, PROVIDERS } from '@/lib/ai/providers';
 import { ASR_PROVIDERS, TTS_PROVIDERS } from '@/lib/audio/constants';
 import { resolveASRProviderName, resolveTTSProviderName } from '@/lib/audio/provider-display';
 import type { SlotCapability } from '@/lib/config/model-slots';
-import { OPENAI_COMPATIBLE_IMAGE_PRESET_ID, tokenPlanPresetId } from '@/lib/config/preset-ids';
+import { tokenPlanPresetId } from '@/lib/config/preset-ids';
 import { isAccountPlanService, TOKEN_PLAN_PRESETS } from '@/lib/config/token-plan-presets';
-import { IMAGE_PROVIDERS } from '@/lib/media/image-providers';
-import { VIDEO_PROVIDERS } from '@/lib/media/video-providers';
 import type { ModelSettingsView } from '@/lib/model-settings/client';
 import { isServerAccount } from '@/lib/model-settings/server-accounts';
 import { entryConfigured, serviceEntries, type ServiceEntry } from '@/lib/model-settings/services';
 import { PDF_PROVIDERS } from '@/lib/pdf/constants';
 import { WEB_SEARCH_PROVIDERS, getWebSearchProviderDisplayName } from '@/lib/web-search/constants';
 
-import { IMAGE_PROVIDER_NAMES, VIDEO_PROVIDER_NAMES } from './media-provider-names';
-
 type T = (key: string, options?: Record<string, unknown>) => string;
-
-const IMAGE_PROVIDER_ICONS: Record<string, string> = {
-  seedream: '/logos/doubao.svg',
-  'openai-image': '/logos/openai.svg',
-  'qwen-image': '/logos/bailian.svg',
-  'nano-banana': '/logos/gemini.svg',
-  'minimax-image': '/logos/minimax.svg',
-  'grok-image': '/logos/grok.svg',
-  'glm-image': '/logos/glm.svg',
-  'comfyui-image': '/logos/comfyui.svg',
-  'openrouter-image': '/logos/openrouter.svg',
-  lemonade: '/logos/lemonade.svg',
-};
-
-const VIDEO_PROVIDER_ICONS: Record<string, string> = {
-  seedance: '/logos/doubao.svg',
-  kling: '/logos/kling.svg',
-  'minimax-video': '/logos/minimax.svg',
-  'grok-video': '/logos/grok.svg',
-  'openrouter-video': '/logos/openrouter.svg',
-  happyhorse: '/logos/qwen.svg',
-  'olive-video': '/logos/olive.svg',
-};
 
 interface RegistryInfo {
   ids: readonly string[];
@@ -68,28 +41,6 @@ export const REGISTRY_INFO: Record<SlotCapability, RegistryInfo> = {
       translated(t, `settings.providerNames.${id}`, entryOf(PROVIDERS, id)?.name ?? id),
     icon: (id) => entryOf(PROVIDERS, id)?.icon,
     requiresApiKey: (id) => entryOf(PROVIDERS, id)?.requiresApiKey !== false,
-  },
-  image: {
-    ids: Object.keys(IMAGE_PROVIDERS),
-    name: (id, t) =>
-      translated(
-        t,
-        `settings.${(IMAGE_PROVIDER_NAMES as Record<string, string>)[id]}`,
-        entryOf(IMAGE_PROVIDERS, id)?.name ?? id,
-      ),
-    icon: (id) => IMAGE_PROVIDER_ICONS[id],
-    requiresApiKey: (id) => entryOf(IMAGE_PROVIDERS, id)?.requiresApiKey !== false,
-  },
-  video: {
-    ids: Object.keys(VIDEO_PROVIDERS),
-    name: (id, t) =>
-      translated(
-        t,
-        `settings.${(VIDEO_PROVIDER_NAMES as Record<string, string>)[id]}`,
-        entryOf(VIDEO_PROVIDERS, id)?.name ?? id,
-      ),
-    icon: (id) => VIDEO_PROVIDER_ICONS[id],
-    requiresApiKey: (id) => entryOf(VIDEO_PROVIDERS, id)?.requiresApiKey !== false,
   },
   tts: {
     ids: Object.keys(TTS_PROVIDERS),
@@ -140,7 +91,7 @@ export function entryName(entry: ServiceEntry, capability: SlotCapability, t: T)
     return REGISTRY_INFO[capability].name(entry.serviceId ?? entry.registryId, t);
   }
   const presetName =
-    provider.preset === 'openai-compatible' || provider.preset === OPENAI_COMPATIBLE_IMAGE_PRESET_ID
+    provider.preset === 'openai-compatible'
       ? t('settings.serverConfig.openaiCompatible')
       : (entry.metadata?.name ?? REGISTRY_INFO[capability].name(entry.registryId, t));
   return `${presetName} · ${provider.id}`;
@@ -152,18 +103,12 @@ export function entryIcon(entry: ServiceEntry, capability: SlotCapability): stri
   const plan = entry.provider ? PLAN_BY_PRESET.get(entry.provider.preset) : undefined;
   if (plan) return plan.icon;
   if (entry.serviceId) return REGISTRY_INFO[capability].icon(entry.serviceId);
-  if (
-    entry.provider?.preset === 'openai-compatible' ||
-    entry.provider?.preset === OPENAI_COMPATIBLE_IMAGE_PRESET_ID
-  )
-    return undefined;
+  if (entry.provider?.preset === 'openai-compatible') return undefined;
   return REGISTRY_INFO[capability].icon(entry.registryId);
 }
 
 export function isEntryConfigured(entry: ServiceEntry, capability: SlotCapability): boolean {
-  const keyOptional =
-    entry.provider?.preset === 'openai-compatible' ||
-    entry.provider?.preset === OPENAI_COMPATIBLE_IMAGE_PRESET_ID;
+  const keyOptional = entry.provider?.preset === 'openai-compatible';
   return entryConfigured(
     entry,
     keyOptional

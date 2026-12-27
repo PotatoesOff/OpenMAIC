@@ -143,17 +143,22 @@ describe('slot changes', () => {
 
   it('switches a slot that had nothing of its own back on by clearing it', () => {
     const memory = new Map();
-    const image = slot({ slot: 'image', parent: null, capability: 'image' });
-    switchOffChange(image, memory);
-    expect(switchOnChange({ ...image, assignment: null }, memory)).toEqual({
+    const asr = slot({ slot: 'asr', parent: null, capability: 'asr' });
+    switchOffChange(asr, memory);
+    expect(switchOnChange({ ...asr, assignment: null }, memory)).toEqual({
       kind: 'slots',
-      clear: ['image'],
+      clear: ['asr'],
     });
   });
 
   it('does not guess when it does not know what an off slot held', () => {
-    const video = slot({ slot: 'video', parent: null, capability: 'video', assignment: null });
-    expect(switchOnChange(video, new Map())).toBeUndefined();
+    const search = slot({
+      slot: 'webSearch',
+      parent: null,
+      capability: 'webSearch',
+      assignment: null,
+    });
+    expect(switchOnChange(search, new Map())).toBeUndefined();
   });
 });
 

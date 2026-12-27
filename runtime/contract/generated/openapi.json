@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "OpenMAIC Runtime",
-    "version": "0.35.0",
+    "version": "0.36.0",
     "description": "The public contract of the OpenMAIC Runtime kernel. Generated from the TypeBox schemas in runtime/contract; do not edit."
   },
   "security": [{ "bearer": [] }],
@@ -4028,88 +4028,6 @@
         }
       }
     },
-    "/v1/generations/media": {
-      "post": {
-        "operationId": "startMediaGeneration",
-        "tags": ["generations"],
-        "summary": "Generate images and videos an existing course is still waiting for",
-        "description": "For a course the caller owns; any other answers 404. The requests are taken from the course’s stored outline, and nothing else of the course is generated or changed. The generation is `completed` from the start, as the course is: follow its `media` events, and retry a failed element with `{ media: { elementId } }`. An element another generation of the course already works on, or can retry, is left to that one, and one that is already in the course is left out. The receipt names the new generation, or the existing one when no new one was needed. 409 RUN_STATE_CONFLICT when no element is left to generate or the outline does not ask for one of them. Limits and refusals are those of `POST /v1/generations`; it counts as in progress until its media is settled.",
-        "parameters": [
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "description": "Chosen by the client, unique per intended action among all of the owner’s commands on this kind of resource. A command repeated with the same key is accepted only once and answers the original receipt; the key with another resource, action or body answers 409 IDEMPOTENCY_KEY_REUSED. A refused command does not use its key up.",
-            "schema": { "type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$" }
-          }
-        ],
-        "requestBody": {
-          "description": "At most 65536 bytes.",
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": { "$ref": "#/components/schemas/StartMediaGenerationBody" }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "Accepted; the receipt names the generation",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/CommandReceipt" } }
-            }
-          },
-          "400": {
-            "description": "Refused",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid credential",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
-            }
-          },
-          "403": {
-            "description": "Refused",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
-            }
-          },
-          "404": {
-            "description": "Refused",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
-            }
-          },
-          "409": {
-            "description": "Refused",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
-            }
-          },
-          "413": {
-            "description": "Refused",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
-            }
-          },
-          "429": {
-            "description": "Refused",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
-            }
-          },
-          "503": {
-            "description": "Refused",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
-            }
-          }
-        }
-      }
-    },
     "/v1/generations/{id}/confirm-outline": {
       "post": {
         "operationId": "confirmGenerationOutline",
@@ -4249,7 +4167,7 @@
       "post": {
         "operationId": "retryGeneration",
         "tags": ["generations"],
-        "summary": "Run the failed step of a paused generation again, or one failed image or video",
+        "summary": "Run the failed step of a paused generation again",
         "parameters": [
           {
             "name": "id",
@@ -11989,20 +11907,6 @@
           }
         }
       },
-      "StartMediaGenerationBody": {
-        "type": "object",
-        "required": ["courseId", "elementIds"],
-        "properties": {
-          "courseId": { "type": "string", "minLength": 1 },
-          "elementIds": {
-            "type": "array",
-            "items": { "type": "string", "minLength": 1, "maxLength": 128 },
-            "minItems": 1,
-            "maxItems": 100,
-            "description": "The images and videos to generate, by the `elementId` the course’s outline asks for them with."
-          }
-        }
-      },
       "GenerationInput": {
         "type": "object",
         "required": [
@@ -12397,17 +12301,7 @@
           }
         }
       },
-      "RetryGenerationBody": {
-        "type": "object",
-        "properties": {
-          "media": {
-            "type": "object",
-            "required": ["elementId"],
-            "properties": { "elementId": { "type": "string", "minLength": 1, "maxLength": 128 } },
-            "description": "Retry this failed image or video only; nothing else runs again."
-          }
-        }
-      },
+      "RetryGenerationBody": { "type": "object", "patternProperties": { "^.*$": { "not": {} } } },
       "GenerationEvent": {
         "type": "object",
         "required": ["generationId", "seq", "ts", "type", "data", "phase"],
@@ -15168,8 +15062,6 @@
           { "type": "string", "const": "chat" },
           { "type": "string", "const": "tts" },
           { "type": "string", "const": "asr" },
-          { "type": "string", "const": "image" },
-          { "type": "string", "const": "video" },
           { "type": "string", "const": "webSearch" },
           { "type": "string", "const": "webFetch" },
           { "type": "string", "const": "document" }
@@ -15690,8 +15582,6 @@
           "capability": {
             "anyOf": [
               { "type": "string", "const": "chat" },
-              { "type": "string", "const": "image" },
-              { "type": "string", "const": "video" },
               { "type": "string", "const": "document" }
             ],
             "description": "Speech is checked by using it: see `synthesizeSpeech` and `transcribe`."

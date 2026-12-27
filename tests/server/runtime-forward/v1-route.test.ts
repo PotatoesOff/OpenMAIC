@@ -371,7 +371,6 @@ describe('what comes back', () => {
 
   it.each([
     ['a start', '/generations'],
-    ['a start of media', '/generations/media'],
     ['a confirmation', `/generations/${RUN}/confirm-outline`],
     ['a Retry', `/generations/${RUN}/retry`],
     ['an export', '/courses/course-1/exports'],

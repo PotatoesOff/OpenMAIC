@@ -55,8 +55,6 @@ export interface ServerConfig {
   tts: Record<string, ServerProviderEntry>;
   asr: Record<string, ServerProviderEntry>;
   pdf: Record<string, ServerProviderEntry>;
-  image: Record<string, ServerProviderEntry>;
-  video: Record<string, ServerProviderEntry>;
   webSearch: Record<string, ServerProviderEntry>;
   /** Provider IDs the operator force-disabled per capability section (server precedence). */
   disabled: Record<CapabilitySection, Set<string>>;
@@ -124,27 +122,6 @@ const PDF_LEGACY_ENV = Object.values(PDF_PROVIDERS).flatMap((provider) =>
 const PDF_ENV_MAP: Record<string, string> = Object.fromEntries(
   PDF_LEGACY_ENV.map(({ provider, env }) => [env.prefix, provider.id]),
 );
-const IMAGE_ENV_MAP: Record<string, string> = {
-  IMAGE_OPENAI: 'openai-image',
-  IMAGE_SEEDREAM: 'seedream',
-  IMAGE_QWEN_IMAGE: 'qwen-image',
-  IMAGE_NANO_BANANA: 'nano-banana',
-  IMAGE_MINIMAX: 'minimax-image',
-  IMAGE_GROK: 'grok-image',
-  IMAGE_GLM: 'glm-image',
-  IMAGE_LEMONADE: 'lemonade',
-  IMAGE_OPENROUTER: 'openrouter-image',
-};
-
-const VIDEO_ENV_MAP: Record<string, string> = {
-  VIDEO_SEEDANCE: 'seedance',
-  VIDEO_KLING: 'kling',
-  VIDEO_MINIMAX: 'minimax-video',
-  VIDEO_GROK: 'grok-video',
-  VIDEO_HAPPYHORSE: 'happyhorse',
-  VIDEO_OPENROUTER: 'openrouter-video',
-};
-
 const WEB_SEARCH_ENV_MAP: Record<string, string> = {
   TAVILY: 'tavily',
   EXA: 'exa',
@@ -174,13 +151,13 @@ const WEB_SEARCH_ENV_MAP: Record<string, string> = {
  * (`<CAP>_<PREFIX>_ENABLED=false`). LLM and PDF are intentionally not included:
  * their enablement stays purely credential-driven.
  */
-type CapabilitySection = 'tts' | 'asr' | 'image' | 'video' | 'webSearch';
+type CapabilitySection = 'tts' | 'asr' | 'webSearch';
 
 /**
  * Env prefixes of the operator force-off switch, per capability: the supported
  * way to turn one built-in provider off for the whole deployment, whoever
  * assigns it (#665). Built from the per-section env maps plus the client-only
- * keyless providers that have no credential env (browser-native, ComfyUI).
+ * keyless providers that have no credential env (browser-native).
  * `<PREFIX>_ENABLED=false` disables the provider; an unset or empty value turns
  * nothing off by itself, and the switch never force-enables a provider. Read
  * once per process, so a change applies on restart. The retired
@@ -195,13 +172,6 @@ const DISABLE_ENV_MAPS: Record<CapabilitySection, Record<string, string>> = {
     ...ASR_ENV_MAP,
     ASR_BROWSER_NATIVE: 'browser-native',
   },
-  image: {
-    ...IMAGE_ENV_MAP,
-    // comfyui-image lives in the client-side catalog only (no credential env),
-    // but operators may still want to force it off fleet-wide.
-    IMAGE_COMFYUI: 'comfyui-image',
-  },
-  video: { ...VIDEO_ENV_MAP },
   webSearch: {
     ...WEB_SEARCH_ENV_MAP,
     WEB_SEARCH_KIMI: 'kimi',
@@ -221,8 +191,6 @@ const DISABLE_ENV_BY_PROVIDER = Object.fromEntries(
 const YAML_SECTION_KEY: Record<CapabilitySection, string> = {
   tts: 'tts',
   asr: 'asr',
-  image: 'image',
-  video: 'video',
   webSearch: 'web-search',
 };
 
@@ -312,8 +280,6 @@ function collectDisabledProviders(
   const disabled: Record<CapabilitySection, Set<string>> = {
     tts: new Set<string>(),
     asr: new Set<string>(),
-    image: new Set<string>(),
-    video: new Set<string>(),
     webSearch: new Set<string>(),
   };
   for (const { section, id } of yamlEntries) disabled[section].add(id);
@@ -342,15 +308,9 @@ export function deprecatedProviderSettings(
   referencedEnv: ReadonlySet<string>,
 ): string[] {
   const prefixes = new Set(
-    [
-      LLM_ENV_MAP,
-      TTS_ENV_MAP,
-      ASR_ENV_MAP,
-      PDF_ENV_MAP,
-      IMAGE_ENV_MAP,
-      VIDEO_ENV_MAP,
-      WEB_SEARCH_ENV_MAP,
-    ].flatMap((map) => Object.keys(map)),
+    [LLM_ENV_MAP, TTS_ENV_MAP, ASR_ENV_MAP, PDF_ENV_MAP, WEB_SEARCH_ENV_MAP].flatMap((map) =>
+      Object.keys(map),
+    ),
   );
   const names = [
     ...Array.from(prefixes).flatMap((prefix) =>
@@ -415,8 +375,6 @@ function getConfig(): ServerConfig {
     tts: {},
     asr: {},
     pdf: {},
-    image: {},
-    video: {},
     webSearch: {},
     disabled: collectDisabledProviders(yamlForceOffEntries(loadYamlFile(DEFAULT_FILENAME) ?? {})),
   });
@@ -434,7 +392,7 @@ function getConfig(): ServerConfig {
 // server config (the bug class #533 patched route-by-route).
 // ---------------------------------------------------------------------------
 
-type ProviderSection = 'providers' | 'tts' | 'asr' | 'pdf' | 'image' | 'video' | 'webSearch';
+type ProviderSection = 'providers' | 'tts' | 'asr' | 'pdf' | 'webSearch';
 
 /**
  * The operator's entry for a provider, or undefined. Provider ids come from
@@ -651,62 +609,6 @@ export function resolvePDFBaseUrl(providerId: string, clientBaseUrl?: string): s
 }
 
 // ---------------------------------------------------------------------------
-// Public API — Image Generation
-// ---------------------------------------------------------------------------
-
-/**
- * Returns image providers the client must know about: server-managed providers
- * (allowed models only, no base URLs) plus operator force-disabled providers
- * (`{ disabled: true }`), mirroring the TTS listing — disable wins (#665).
- */
-export function getServerImageProviders(): Record<
-  string,
-  { models?: string[]; disabled?: boolean }
-> {
-  const cfg = getConfig();
-  const result: Record<string, { models?: string[]; disabled?: boolean }> = {};
-  for (const [id, entry] of Object.entries(cfg.image)) {
-    result[id] = {};
-    if (entry.models && entry.models.length > 0) result[id].models = entry.models;
-  }
-  for (const id of cfg.disabled.image) result[id] = { disabled: true };
-  return result;
-}
-
-/** Resolve the image model, refusing unlisted models on server-managed credentials. */
-export function resolveImageModel(providerId: string, clientModel?: string): string | undefined {
-  return resolveManagedMediaModel('image', providerId, clientModel);
-}
-
-// ---------------------------------------------------------------------------
-// Public API — Video Generation
-// ---------------------------------------------------------------------------
-
-/**
- * Returns video providers the client must know about: server-managed providers
- * (presence = managed flag) plus operator force-disabled providers
- * (`{ disabled: true }`), mirroring the TTS listing — disable wins (#665).
- */
-export function getServerVideoProviders(): Record<
-  string,
-  { models?: string[]; disabled?: boolean }
-> {
-  const cfg = getConfig();
-  const result: Record<string, { models?: string[]; disabled?: boolean }> = {};
-  for (const [id, entry] of Object.entries(cfg.video)) {
-    result[id] = {};
-    if (entry.models && entry.models.length > 0) result[id].models = entry.models;
-  }
-  for (const id of cfg.disabled.video) result[id] = { disabled: true };
-  return result;
-}
-
-/** Resolve the video model, refusing unlisted models on server-managed credentials. */
-export function resolveVideoModel(providerId: string, clientModel?: string): string | undefined {
-  return resolveManagedMediaModel('video', providerId, clientModel);
-}
-
-// ---------------------------------------------------------------------------
 // Public API — Web Search
 // ---------------------------------------------------------------------------
 
@@ -740,7 +642,7 @@ export function getParallelSceneConcurrency(): number {
 
 /** Legacy media requests may use only this deployment's capability models. */
 function resolveManagedMediaModel(
-  section: 'tts' | 'asr' | 'image' | 'video' | 'webSearch',
+  section: 'tts' | 'asr' | 'webSearch',
   providerId: string,
   clientModel?: string,
 ): string | undefined {

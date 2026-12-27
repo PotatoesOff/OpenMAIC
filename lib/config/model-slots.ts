@@ -17,15 +17,7 @@
  */
 import type { LlmStage } from '@/lib/server/model-routes';
 
-export type SlotCapability =
-  | 'chat'
-  | 'tts'
-  | 'asr'
-  | 'image'
-  | 'video'
-  | 'webSearch'
-  | 'webFetch'
-  | 'document';
+export type SlotCapability = 'chat' | 'tts' | 'asr' | 'webSearch' | 'webFetch' | 'document';
 
 /** A property the resolved model must have for the slot to be usable. */
 export type SlotRequirement = 'toolCalling';
@@ -77,8 +69,6 @@ export const MODEL_SLOTS = [
   { id: 'agent.title', capability: 'chat', parent: 'agent', configOnly: true },
   { id: 'tts', capability: 'tts', parent: null },
   { id: 'asr', capability: 'asr', parent: null },
-  { id: 'image', capability: 'image', parent: null },
-  { id: 'video', capability: 'video', parent: null },
   { id: 'webFetch', capability: 'webFetch', parent: null },
   { id: 'webSearch', capability: 'webSearch', parent: null },
   { id: 'document', capability: 'document', parent: null },
@@ -130,6 +120,21 @@ export function slotRefusesThinkingEffort(id: SlotId): boolean {
 
 export function isSlotId(value: string): value is SlotId {
   return SLOT_BY_ID.has(value);
+}
+
+/**
+ * Slots earlier versions had and this build removed, with why. A
+ * configuration that still assigns, locks or lists one keeps loading: the
+ * entry is ignored and a notice says so.
+ */
+export const RETIRED_SLOTS: Readonly<Record<string, string>> = {
+  image: 'AI image generation was removed from this build',
+  video: 'AI video generation was removed from this build',
+};
+
+/** Why a slot (or capability) was removed, when it is one this build retired. */
+export function retiredSlotReason(value: string): string | undefined {
+  return Object.hasOwn(RETIRED_SLOTS, value) ? RETIRED_SLOTS[value] : undefined;
 }
 
 /** The slot itself followed by its ancestors, ending at the capability root. */

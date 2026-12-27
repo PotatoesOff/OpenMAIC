@@ -2,8 +2,6 @@ import { WEB_FETCH_PROVIDERS } from '@/lib/web-fetch/registry';
 import { describe, expect, it } from 'vitest';
 import { PROVIDERS } from '@/lib/ai/providers';
 import { ASR_PROVIDERS, TTS_PROVIDERS } from '@/lib/audio/constants';
-import { IMAGE_PROVIDERS } from '@/lib/media/image-providers';
-import { VIDEO_PROVIDERS } from '@/lib/media/video-providers';
 import { PDF_PROVIDERS } from '@/lib/pdf/constants';
 import { WEB_SEARCH_PROVIDERS } from '@/lib/web-search/constants';
 import { tokenPlanPresetId } from '@/lib/config/preset-ids';
@@ -25,8 +23,6 @@ const REGISTRIES: Record<SlotCapability, Record<string, unknown>> = {
   chat: PROVIDERS,
   tts: TTS_PROVIDERS,
   asr: ASR_PROVIDERS,
-  image: IMAGE_PROVIDERS,
-  video: VIDEO_PROVIDERS,
   webSearch: WEB_SEARCH_PROVIDERS,
   webFetch: WEB_FETCH_PROVIDERS,
   document: PDF_PROVIDERS,
@@ -64,7 +60,7 @@ describe('provider presets', () => {
   it('renames registry ids that collide across capabilities', () => {
     expect(getProviderPreset('minimax-search')?.capabilities.webSearch?.registryId).toBe('minimax');
     expect(getProviderPreset('doubao-search')?.capabilities.webSearch?.registryId).toBe('doubao');
-    expect(getProviderPreset('lemonade-image')?.capabilities.image?.registryId).toBe('lemonade');
+    expect(getProviderPreset('lemonade-image')).toBeUndefined();
     expect(getProviderPreset('lemonade')?.capabilities.chat?.registryId).toBe('lemonade');
     expect(getProviderPreset('doubao')?.capabilities).toEqual({ chat: { registryId: 'doubao' } });
   });
@@ -75,9 +71,7 @@ describe('provider presets', () => {
     );
     const minimax = getProviderPreset('minimax')!;
     expect(minimax.kind).toBe('token-plan');
-    expect(Object.keys(minimax.capabilities).sort()).toEqual(
-      ['chat', 'image', 'tts', 'video', 'webSearch'].sort(),
-    );
+    expect(Object.keys(minimax.capabilities).sort()).toEqual(['chat', 'tts', 'webSearch'].sort());
     // The coding plan is not the Moonshot open platform, so the chat provider keeps its id.
     expect(getProviderPreset('kimi')?.kind).toBe('single');
     expect(Object.keys(getProviderPreset('kimi-coding-plan')!.capabilities)).toEqual([

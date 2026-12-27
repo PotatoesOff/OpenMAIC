@@ -1,8 +1,8 @@
 /**
  * Token Plan presets — multi-modal.
  *
- * A token plan (e.g. MiniMax) is often a single key that spans LLM + image +
- * video + TTS + ASR + document parsing + web search + web fetch. A preset declares, per modality, the
+ * A token plan (e.g. MiniMax) is often a single key that spans LLM +
+ * TTS + ASR + document parsing + web search + web fetch. A preset declares, per modality, the
  * target provider id + base URL in that modality's registry. "One-click apply" fills the key into
  * every declared modality and lights it up; modalities not declared here are
  * simply "not adapted yet" (at our best — add an entry later to extend).
@@ -19,19 +19,11 @@ import type { ProviderType } from '@/lib/types/provider';
 export type PresetCategory = 'official' | 'aggregator' | 'token_plan' | 'third_party';
 
 /** The modalities a token plan can be applied to. */
-export type TokenPlanModality =
-  | 'llm'
-  | 'image'
-  | 'video'
-  | 'tts'
-  | 'asr'
-  | 'document'
-  | 'webSearch'
-  | 'webFetch';
+export type TokenPlanModality = 'llm' | 'tts' | 'asr' | 'document' | 'webSearch' | 'webFetch';
 
 /** Where a token plan maps in one modality's provider registry. */
 export interface TokenPlanModalityTarget {
-  /** Provider id in that modality's registry (e.g. 'minimax-image'). */
+  /** Provider id in that modality's registry (e.g. 'minimax-tts'). */
   providerId: string;
   /** Base URL to fill for this modality. */
   baseUrl: string;
@@ -122,8 +114,6 @@ export function tokenPlanInRegion(plan: TokenPlanPreset, region: TokenPlanRegion
 /** Human-facing order of modalities in the apply result. */
 export const MODALITY_ORDER: TokenPlanModality[] = [
   'llm',
-  'image',
-  'video',
   'tts',
   'asr',
   'document',
@@ -140,10 +130,10 @@ export const MODALITY_ORDER: TokenPlanModality[] = [
  * covered by the add-provider flow, and listing them under "Token Plan"
  * muddied the "one key, every modality" promise.
  *
- * - Olive: LLM/image/video/TTS/ASR/document/web-search/web-fetch, connected by signing in.
- * - TokenDance: LLM/image/video/TTS/web-search through one gateway key.
- * - MiniMax: LLM/image/video/TTS/web-search adapters.
- * - Volcengine Ark Agent Plan: LLM/image/video/TTS/web-search via the plan key.
+ * - Olive: LLM/TTS/ASR/document/web-search/web-fetch, connected by signing in.
+ * - TokenDance: LLM/TTS/web-search through one gateway key.
+ * - MiniMax: LLM/TTS/web-search adapters.
+ * - Volcengine Ark Agent Plan: LLM/TTS/web-search via the plan key.
  * - Xiaomi MiMo Token Plan: LLM/TTS/ASR via the plan key.
  * - Kimi Coding Plan: LLM/web-search/web-fetch via the plan key.
  * - DeepSeek: LLM/TTS/ASR/document OCR/web-search/web-fetch via one platform API key.
@@ -176,16 +166,6 @@ export const TOKEN_PLAN_PRESETS: TokenPlanPreset[] = [
         apiFormat: 'openai',
         defaultModels: ['olive-chat'],
       },
-      image: {
-        providerId: 'openai-image',
-        baseUrl: OLIVE_API_BASE_URL,
-        defaultModels: ['olive-image'],
-      },
-      video: {
-        providerId: 'olive-video',
-        baseUrl: OLIVE_API_BASE_URL,
-        defaultModels: ['olive-video'],
-      },
       tts: { providerId: 'olive-tts', baseUrl: OLIVE_API_BASE_URL, defaultModels: ['olive-tts'] },
       asr: {
         providerId: 'openai-whisper',
@@ -200,14 +180,12 @@ export const TOKEN_PLAN_PRESETS: TokenPlanPreset[] = [
 
   // ── Gateway token plan (one key, vendor wire formats) ─────────────────────
   {
-    // TokenDance is a model gateway. Chat and image generation are
-    // OpenAI-compatible at /gateway/v1; the same key also authenticates
-    // vendor-protocol routes on the same host that keep each vendor's wire
-    // format, so the existing adapters are reused with the route prefix as
-    // their base URL: Ark (/gateway/ark/v3) for Seedream, MiniMax
-    // (/gateway/minimax) for TTS and video, Bocha (/gateway/bocha) for web
-    // search. The public catalogue is listed at /gateway/v1/models. Video
-    // models are the H3 family, which only speak MiniMax's v2 task API.
+    // TokenDance is a model gateway. Chat is OpenAI-compatible at
+    // /gateway/v1; the same key also authenticates vendor-protocol routes on
+    // the same host that keep each vendor's wire format, so the existing
+    // adapters are reused with the route prefix as their base URL: MiniMax
+    // (/gateway/minimax) for TTS, Bocha (/gateway/bocha) for web search. The
+    // public catalogue is listed at /gateway/v1/models.
     id: 'tokendance',
     name: 'TokenDance',
     websiteUrl: 'https://tokendance.space',
@@ -243,16 +221,6 @@ export const TOKEN_PLAN_PRESETS: TokenPlanPreset[] = [
           // The Pro agent needs dependable tool calling: a general model.
           'maic-agent-driver': 'deepseek-v4.1-flash',
         },
-      },
-      image: {
-        providerId: 'seedream',
-        baseUrl: 'https://tokendance.space/gateway/ark/v3',
-        defaultModels: ['seedream-5.0-flash', 'seedream-5.0-pro'],
-      },
-      video: {
-        providerId: 'minimax-video',
-        baseUrl: 'https://tokendance.space/gateway/minimax',
-        defaultModels: ['minimax-h3', 'minimax-h3-max'],
       },
       tts: {
         providerId: 'minimax-tts',
@@ -295,16 +263,6 @@ export const TOKEN_PLAN_PRESETS: TokenPlanPreset[] = [
           'MiniMax-M2',
         ],
       },
-      image: {
-        providerId: 'minimax-image',
-        baseUrl: 'https://api.minimaxi.com',
-        defaultModels: ['image-01', 'image-01-live'],
-      },
-      video: {
-        providerId: 'minimax-video',
-        baseUrl: 'https://api.minimaxi.com',
-        defaultModels: ['MiniMax-Hailuo-2.3', 'MiniMax-Hailuo-02', 'T2V-01-Director', 'T2V-01'],
-      },
       tts: {
         providerId: 'minimax-tts',
         baseUrl: 'https://api.minimaxi.com',
@@ -326,8 +284,6 @@ export const TOKEN_PLAN_PRESETS: TokenPlanPreset[] = [
     // api.minimax.io, authenticated by the M Plan key (`sk-cp-`); a
     // pay-as-you-go key (`sk-api-`) is charged to the account balance instead.
     // The international site no longer serves MiniMax-M2.1 or MiniMax-M2.
-    // Lower tiers may include no video model; generation then reports the
-    // tier, as with the domestic plan.
     id: 'minimax-intl',
     name: 'MiniMax',
     websiteUrl: 'https://platform.minimax.io',
@@ -350,16 +306,6 @@ export const TOKEN_PLAN_PRESETS: TokenPlanPreset[] = [
           'MiniMax-M2.5',
           'MiniMax-M2.5-highspeed',
         ],
-      },
-      image: {
-        providerId: 'minimax-image',
-        baseUrl: 'https://api.minimax.io',
-        defaultModels: ['image-01', 'image-01-live'],
-      },
-      video: {
-        providerId: 'minimax-video',
-        baseUrl: 'https://api.minimax.io',
-        defaultModels: ['MiniMax-Hailuo-2.3', 'MiniMax-Hailuo-02', 'T2V-01-Director', 'T2V-01'],
       },
       tts: {
         providerId: 'minimax-tts',
@@ -415,21 +361,7 @@ export const TOKEN_PLAN_PRESETS: TokenPlanPreset[] = [
         ],
         defaultModelId: 'doubao-seed-2.1-pro',
       },
-      // Image: the plan uses dotted aliases rather than dated catalog ids.
-      // The adapter routes /api/plan/v3 to /images/generations.
-      image: {
-        providerId: 'seedream',
-        baseUrl: 'https://ark.cn-beijing.volces.com/api/plan/v3',
-        defaultModels: ['doubao-seedream-5.0-pro'],
-      },
-      // Video: lower tiers can reject a model with UnsupportedModel;
-      // generation-time errors reflect the user's actual plan tier.
-      video: {
-        providerId: 'seedance',
-        baseUrl: 'https://ark.cn-beijing.volces.com/api/plan/v3',
-        defaultModels: ['doubao-seedance-2.0-mini', 'doubao-seedance-2.0'],
-      },
-      // Web search: 豆包搜索 (Custom 版). Unlike the LLM/image/video modalities,
+      // Web search: 豆包搜索 (Custom 版). Unlike the LLM modality,
       // this lives on its OWN host (open.feedcoopapi.com, not the ark plan
       // endpoint) and authenticates with the same Agent Plan key as a Bearer
       // token (verified). 500 free calls/month per Volcengine account.
@@ -462,7 +394,7 @@ export const TOKEN_PLAN_PRESETS: TokenPlanPreset[] = [
   // Chat, TTS and ASR share that base, so a provider in openmaic.yml can set
   // its `baseUrl` to another cluster for all three. UltraSpeed comes with the
   // Pro and Max tiers only. The voice clone and voice design TTS models have
-  // no adapter. Image, video and search are not declared and stay untouched.
+  // no adapter. Search is not declared and stay untouched.
   {
     id: 'xiaomi',
     name: 'Xiaomi MiMo',
@@ -541,7 +473,7 @@ export const TOKEN_PLAN_PRESETS: TokenPlanPreset[] = [
   // disconnecting removes the plan's assignments and restores server defaults
   // (the implicit builtin reader for fetch when no reader was configured).
   // The mainline defaults to `kimi-for-coding`; every follow-mainline LLM
-  // station inherits it. Image/video/TTS are not declared and stay untouched.
+  // station inherits it. TTS is not declared and stay untouched.
   // Priority note: ranked below the multi-modal plans, so Kimi yields only
   // slots that a higher-priority connected plan also recommends.
   {
@@ -602,7 +534,7 @@ export const TOKEN_PLAN_PRESETS: TokenPlanPreset[] = [
   // as a connected plan). The mainline defaults to `deepseek-flash` (vision,
   // tool calling); every follow-mainline LLM station inherits it. The speech
   // and OCR tools have no model parameter, so their slots get the provider
-  // itself. Image and video are not declared and stay untouched.
+  // itself.
   // Priority note: placed LAST in TOKEN_PLAN_PRESETS, so DeepSeek yields the
   // slots any other connected plan also recommends.
   {
@@ -650,8 +582,6 @@ export function tokenPlanSeedFingerprint(preset: TokenPlanPreset): string {
   const m = preset.modalities;
   return JSON.stringify({
     llm: [m.llm?.defaultModelId, m.llm?.defaultModels, m.llm?.stageRoutes],
-    image: m.image?.defaultModels,
-    video: m.video?.defaultModels,
     tts: [m.tts?.defaultModelId, m.tts?.defaultModels],
   });
 }

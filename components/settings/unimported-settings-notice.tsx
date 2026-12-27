@@ -39,8 +39,6 @@ const CAPABILITY_LABEL: Record<SlotCapability, string> = {
   chat: 'settings.providers',
   tts: 'settings.ttsSettings',
   asr: 'settings.asrSettings',
-  image: 'settings.imageSettings',
-  video: 'settings.videoSettings',
   webFetch: 'settings.webFetchSettings',
   webSearch: 'settings.webSearchSettings',
   document: 'settings.documentParsingSettings',

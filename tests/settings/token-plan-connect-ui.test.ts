@@ -159,8 +159,6 @@ describe('Token Plan → connecting applies the plan’s recommended configurati
           'course.content.interactive': 'tokendance:cogevol-interactive-0828',
           agent: 'tokendance:deepseek-v4.1-flash',
           tts: 'tokendance:minimax-speech-2.8-turbo',
-          image: 'tokendance:seedream-5.0-flash',
-          video: 'tokendance:minimax-h3',
           webSearch: 'tokendance',
         },
       },
@@ -213,7 +211,7 @@ describe('Token Plan → connecting applies the plan’s recommended configurati
     expect(set).not.toHaveProperty('course.content.slide');
     expect(set).toMatchObject({
       'course.content.interactive': 'tokendance:cogevol-interactive-0828',
-      image: 'tokendance:seedream-5.0-flash',
+      tts: 'tokendance:minimax-speech-2.8-turbo',
     });
     expect(panel.config()?.slots).toMatchObject({
       llm: 'ds:deepseek-v4-pro',
@@ -462,7 +460,7 @@ it("asks the plan's quota again after a new key is saved for it", async () => {
 });
 
 describe('the plan page tells a tier without a capability from one switched off', () => {
-  const videoCard = () => byText('settings.tokenPlan.capVideoShort', 'li');
+  const ttsCard = () => byText('settings.tokenPlan.capTtsShort', 'li');
   const minimaxRow = () => byText('MiniMax', '[role="tab"]');
 
   beforeEach(() => {
@@ -474,22 +472,22 @@ describe('the plan page tells a tier without a capability from one switched off'
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('a Go plan the vendor reported without video: not in tier, and a warning in the list', async () => {
+  it('a plan the vendor reported without speech: not in tier, and a warning in the list', async () => {
     const config = await applyModelSettingsChange(
       null,
       { kind: 'provider', id: 'minimax-intl', preset: 'minimax-intl', apiKey: 'sk-cp-go-0001' },
-      { unsupportedCapabilities: ['video'] },
+      { unsupportedCapabilities: ['tts'] },
     );
     mountView(viewOf(config));
     await flush();
-    expect(videoCard().textContent).toContain('settings.tokenPlan.capNotInTier');
+    expect(ttsCard().textContent).toContain('settings.tokenPlan.capNotInTier');
     // Said in the row's status line by the short name; its title gives the full one.
     const status = minimaxRow().querySelector('[title]');
     expect(status?.textContent).toContain(
-      'settings.tokenPlan.statusConnected · settings.tokenPlan.missingCapabilityShort|settings.tokenPlan.capVideoShort',
+      'settings.tokenPlan.statusConnected · settings.tokenPlan.missingCapabilityShort|settings.tokenPlan.capTtsShort',
     );
     expect(status?.getAttribute('title')).toBe(
-      'settings.tokenPlan.missingCapability|settings.tokenPlan.capVideo',
+      'settings.tokenPlan.missingCapability|settings.tokenPlan.capTts',
     );
   });
 
@@ -511,7 +509,7 @@ describe('the plan page tells a tier without a capability from one switched off'
     expect(chat.textContent).toContain('settings.tokenPlan.routeDefault|MiniMax-M3');
   });
 
-  it('video the deployment switched off: unavailable on this connection, no tier warning', async () => {
+  it('speech the deployment switched off: unavailable on this connection, no tier warning', async () => {
     const config = await applyModelSettingsChange(null, {
       kind: 'provider',
       id: 'minimax-intl',
@@ -519,16 +517,16 @@ describe('the plan page tells a tier without a capability from one switched off'
       apiKey: 'sk-cp-plus-0001',
     });
     const view = viewOf(config);
-    // As the server answers when the operator switched MiniMax video off.
+    // As the server answers when the operator switched MiniMax speech off.
     const providers = view.providers.map((provider) => {
       if (provider.id !== 'minimax-intl') return provider;
-      const { video: _video, ...capabilities } = provider.capabilities;
+      const { tts: _tts, ...capabilities } = provider.capabilities;
       return { ...provider, capabilities };
     });
     mountView({ ...view, providers });
     await flush();
-    expect(videoCard().textContent).toContain('settings.tokenPlan.capUnavailable');
-    expect(videoCard().textContent).not.toContain('settings.tokenPlan.capNotInTier');
+    expect(ttsCard().textContent).toContain('settings.tokenPlan.capUnavailable');
+    expect(ttsCard().textContent).not.toContain('settings.tokenPlan.capNotInTier');
     expect(minimaxRow().textContent).not.toContain('settings.tokenPlan.missingCapability');
   });
 

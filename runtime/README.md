@@ -598,21 +598,8 @@ bought from it (`lib/server/chatgpt-plan/`, `lib/server/plan-accounts/`).
 
 ### Generation runs in the contract
 
-**Media only.** `POST /v1/generations/media` (`StartMediaGenerationBody`:
-`{ courseId, elementIds }`) generates images and videos that an existing course
-of the caller is still waiting for, when no generation of it can retry them: a
-course generated in the browser by an older version, or a copy with failed media.
-
-- The requests come from the course's stored outline. Nothing else of the course
-  changes: it stays editable and finished, and keeps its name.
-- An element that a generation of the course is working on is left to it, and one
-  that failed there is retried there. The receipt then names that generation;
-  otherwise a new one, under the limits and the admission of any start.
-- An element that is already in the course, or was removed from it, is left out.
-  When none is left, or the outline does not ask for one, the answer is
-  `409 RUN_STATE_CONFLICT`. A course the caller does not own is a `404`.
-- The new generation is `completed` from the start, with its `media` pending, as a
-  generation is while one of its images is retried. It is followed and retried
-  like any other (`…/{id}/snapshot`, `…/{id}/events`, `…/{id}/retry`).
-- `GET /v1/generations?courseId=` lists the media-only generations of a course
-  that still have an element to generate or to retry, the oldest first.
+**No media generation.** AI image and video generation were removed in contract
+0.36.0: `POST /v1/generations/media` is gone, `…/{id}/retry` takes no `media`, and
+a generation never plans images or videos. A generation an earlier version
+started still reports the `media` it reached; what it left unanswered is
+reported as skipped (`disabled`).

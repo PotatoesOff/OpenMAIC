@@ -7,7 +7,7 @@
  * same id and the server answers what the first one did.
  */
 import { newCommandId } from '@/lib/utils/command-id';
-import { confirmRunOutline, holdRunOutline, retryRun, startMediaRun } from './api';
+import { confirmRunOutline, holdRunOutline, retryRun } from './api';
 import type { RunView } from './types';
 import type { SceneOutline } from '@/lib/types/generation';
 
@@ -57,30 +57,4 @@ export async function retryPausedRun(
 ): Promise<number> {
   const key = `${view.runId}:retry:${view.error?.step ?? ''}:${view.failedSeq}`;
   return (await retryRun(view.runId, { commandId: commandIdFor(key, 'retry') })).seq;
-}
-
-/** Generate one failed (or disabled) image or video of the run again. */
-export async function retryRunMedia(
-  view: Pick<RunView, 'runId' | 'media'>,
-  elementId: string,
-): Promise<void> {
-  const key = `${view.runId}:media:${elementId}:${view.media[elementId]?.seq ?? 0}`;
-  await retryRun(view.runId, {
-    commandId: commandIdFor(key, 'retry-media'),
-    media: { elementId },
-  });
-}
-
-/**
- * Generate one image or video of a course no run produced again. `failure` is
- * the run of the course that reported it last, if any did, and where in that
- * run: each run counts its own. Answers the run that generates it.
- */
-export function generateCourseMedia(
-  courseId: string,
-  elementId: string,
-  failure: { runId: string; seq: number } | undefined,
-): Promise<string> {
-  const key = `${courseId}:media:${elementId}:${failure ? `${failure.runId}:${failure.seq}` : ''}`;
-  return startMediaRun(commandIdFor(key, 'media'), { courseId, elementIds: [elementId] });
 }

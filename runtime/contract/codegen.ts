@@ -186,6 +186,13 @@ function printType(schema: JsonSchema, self?: string): string {
   if (Array.isArray(schema.anyOf)) {
     return (schema.anyOf as JsonSchema[]).map((item) => printType(item)).join(' | ');
   }
+  // Type.Never(): no value fits.
+  if (
+    'not' in schema &&
+    Object.keys(schema).every((key) => key === 'not' || key === 'description')
+  ) {
+    return 'never';
+  }
   switch (schema.type) {
     case 'string':
       return 'string';

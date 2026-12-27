@@ -5,7 +5,6 @@ import {
   confirmOutline,
   resetCommandIds,
   retryPausedRun,
-  retryRunMedia,
 } from '@/lib/generation-run-client/commands';
 import { viewFromSnapshot, applyRunEvent } from '@/lib/generation-run-client/reducer';
 
@@ -88,50 +87,15 @@ describe('run commands', () => {
     expect(c!.key).not.toBe(a!.key);
   });
 
-  it('retries one media element by its failure', async () => {
-    let view = viewFromSnapshot(snapshot({ state: 'completed', seq: 10, outline: ready }));
-    view = applyRunEvent(
-      view,
-      event(11, 'media', {
-        elementId: 'gen_img_1',
-        mediaType: 'image',
-        status: 'failed',
-        retryable: true,
-      }),
-    );
-    await retryRunMedia(view, 'gen_img_1');
-    await retryRunMedia(view, 'gen_img_1');
-    view = applyRunEvent(
-      view,
-      event(12, 'media', { elementId: 'gen_img_1', mediaType: 'image', status: 'pending' }),
-    );
-    view = applyRunEvent(
-      view,
-      event(13, 'media', {
-        elementId: 'gen_img_1',
-        mediaType: 'image',
-        status: 'failed',
-        retryable: true,
-      }),
-    );
-    await retryRunMedia(view, 'gen_img_1');
-    const [a, b, c] = sent();
-    expect(a!.body).toEqual({ media: { elementId: 'gen_img_1' } });
-    expect(b!.key).toBe(a!.key);
-    expect(c!.key).not.toBe(a!.key);
-  });
-
   it('says of a refused Retry what was not made', async () => {
     const refused = () =>
       new Response(JSON.stringify({ error: { code: 'QUOTA', message: 'Used up' } }), {
         status: 402,
       });
     fetchMock.mockImplementation(async () => refused());
-    await expect(
-      retryRun('run-1', { commandId: 'a', media: { elementId: 'gen_img_1' } }),
-    ).rejects.toMatchObject({
+    await expect(retryRun('run-1', { commandId: 'a' })).rejects.toMatchObject({
       errorCode: 'QUOTA',
-      fallbackKey: 'generation.mediaGenerationFailed',
+      fallbackKey: 'generation.sceneGenerateFailed',
     });
     await expect(retryRun('run-1', { commandId: 'b' })).rejects.toMatchObject({
       errorCode: 'QUOTA',

@@ -27,8 +27,6 @@ import { ASR_PROVIDERS, TTS_PROVIDERS } from '@/lib/audio/constants';
 import type { SlotCapability } from '@/lib/config/model-slots';
 import { presetIdFor, tokenPlanPresetId } from '@/lib/config/preset-ids';
 import { TOKEN_PLAN_PRESETS, type TokenPlanModality } from '@/lib/config/token-plan-presets';
-import { IMAGE_PROVIDERS } from '@/lib/media/image-providers';
-import { VIDEO_PROVIDERS } from '@/lib/media/video-providers';
 import { PDF_PROVIDERS } from '@/lib/pdf/constants';
 import { WEB_SEARCH_PROVIDERS } from '@/lib/web-search/constants';
 
@@ -97,14 +95,8 @@ export interface LegacyModelSettingsState {
   asrProviderId?: string;
   asrEnabled?: boolean;
   asrProvidersConfig?: ServiceMap;
-  imageProviderId?: string;
-  imageModelId?: string;
-  imageGenerationEnabled?: boolean;
-  imageProvidersConfig?: ServiceMap;
-  videoProviderId?: string;
-  videoModelId?: string;
-  videoGenerationEnabled?: boolean;
-  videoProvidersConfig?: ServiceMap;
+  // Image and video generation settings an older browser kept are not read:
+  // this build removed both.
   webSearchProviderId?: string;
   webSearchEnabled?: boolean;
   webSearchProvidersConfig?: ServiceMap;
@@ -121,8 +113,6 @@ const SERVICE_REGISTRIES: Record<
 > = {
   tts: TTS_PROVIDERS,
   asr: ASR_PROVIDERS,
-  image: IMAGE_PROVIDERS,
-  video: VIDEO_PROVIDERS,
   webSearch: WEB_SEARCH_PROVIDERS,
   document: PDF_PROVIDERS,
 };
@@ -135,8 +125,6 @@ const BROWSER_SERVICES: Partial<Record<ServiceCapability, string>> = {
 
 const TOKEN_PLAN_CAPABILITY: Record<TokenPlanModality, SlotCapability> = {
   llm: 'chat',
-  image: 'image',
-  video: 'video',
   tts: 'tts',
   asr: 'asr',
   document: 'document',
@@ -428,7 +416,7 @@ export function planModelSettingsImport(
   // speech input, the browser's own recognition) would turn it back on.
   //
   // Speech input defaulted to on, so off was always the user's choice.
-  // Narration, images and video defaulted to off, and earlier builds turned
+  // Narration (and the image and video generation this build removed) defaulted to off, and earlier builds turned
   // them on by themselves whenever a provider for them became usable (a server
   // provider on the first load, a key the user entered) and off when none
   // was. So `false` is the user's choice exactly when a usable provider was
@@ -464,20 +452,6 @@ export function planModelSettingsImport(
       // Speech input defaulted to on: off was always the user's choice.
       explicitlyOff: state.asrEnabled === false,
       model: state.asrProvidersConfig?.[text(state.asrProviderId)]?.modelId,
-    },
-    {
-      capability: 'image',
-      selected: state.imageProviderId,
-      on: state.imageGenerationEnabled === true,
-      explicitlyOff: state.imageGenerationEnabled === false && hadUsableService(state, 'image'),
-      model: state.imageModelId,
-    },
-    {
-      capability: 'video',
-      selected: state.videoProviderId,
-      on: state.videoGenerationEnabled === true,
-      explicitlyOff: state.videoGenerationEnabled === false && hadUsableService(state, 'video'),
-      model: state.videoModelId,
     },
     {
       capability: 'webSearch',
@@ -638,10 +612,6 @@ function serviceMap(
       return state.ttsProvidersConfig;
     case 'asr':
       return state.asrProvidersConfig;
-    case 'image':
-      return state.imageProvidersConfig;
-    case 'video':
-      return state.videoProvidersConfig;
     case 'webSearch':
       return state.webSearchProvidersConfig;
     case 'document':

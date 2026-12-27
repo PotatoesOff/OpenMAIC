@@ -49,10 +49,7 @@ import {
 import { withAssetUrl } from '@/lib/media/use-asset-url';
 import { mayNameAPoolAsset } from '@/lib/media/media-placeholder';
 import { captureVideoFirstFrame } from '@/lib/media/video-first-frame';
-import {
-  currentModelCapabilities,
-  mediaGenerationDisabled,
-} from '@/lib/model-settings/capabilities';
+import { mediaGenerationDisabled } from '@/lib/model-settings/capabilities';
 import {
   beginStageDeletionCascade,
   isStageDeleted,
@@ -852,9 +849,8 @@ async function slideCoverFromDocument(
   const backgroundSlot = mediaSlots.find((slot) => slot.kind === 'background-image');
   const backgroundRef = backgroundSlot?.read();
   if (mediaElements.size > 0 || (backgroundRef && isResolvableThumbnailMediaRef(backgroundRef))) {
-    const capabilities = currentModelCapabilities();
-    const imageDisabled = mediaGenerationDisabled(capabilities, 'image');
-    const videoDisabled = mediaGenerationDisabled(capabilities, 'video');
+    const imageDisabled = mediaGenerationDisabled();
+    const videoDisabled = mediaGenerationDisabled();
     const mediaRecords = await db.mediaFiles.where('stageId').equals(stageId).toArray();
     const mediaMap = new Map(
       mediaRecords.map((record) => [getMediaRecordElementId(record.id), record] as const),

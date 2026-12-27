@@ -28,7 +28,6 @@ import { createOwnerBoundDocumentStore } from '@/lib/persistence/owner-bound-doc
 import { assetPrincipalForOwner } from '@/lib/persistence/owner-assets';
 import { getServerPersistenceProvider } from '@/lib/persistence/server-provider';
 import type { CourseStore } from '@/lib/server/agent-runtime/course-tools';
-import { patchStageVideoPlaceholder } from '@/lib/server/agent-runtime/generate-video';
 import { buildImportPptxTool, PPTX_MIME } from '@/lib/server/agent-runtime/import-pptx';
 import { storeGeneratedAsset } from '@/lib/server/store-generated-asset';
 
@@ -247,52 +246,6 @@ describe.skipIf(!contractUrl)('workbench tool media through the asset pool', () 
     expect(committed.unreferenced_at).toBeNull();
   });
 
-  it("commits the video and its poster on the completion patch's single write", async () => {
-    const stageId = 'stage-wb-video';
-    const ref = 'gen_vid_contract';
-    await store().saveDocument(
-      documentWith(stageId, 'Workbench video', [scenePendingVideo(stageId, 'scene-1', ref)]),
-    );
-    const videoId = await storedId(stageId, 'video');
-    const posterId = await storedId(stageId, 'poster');
-
-    expect((await lifecycle(videoId)).committed_at).toBeNull();
-    expect((await lifecycle(posterId)).committed_at).toBeNull();
-    expect(await references(stageId)).toEqual([]);
-
-    // The detached job's real completion patch, against the real store.
-    const patched = await patchStageVideoPlaceholder(store(), stageId, ref, {
-      src: videoId,
-      poster: posterId,
-    });
-
-    expect(patched).toBe(1);
-    // Read back through the real store: every slot that held the placeholder
-    // now names an allocated id. `mediaRef` is the one every resolver reads
-    // first, so a row in `document_asset_refs` with a placeholder still on the
-    // element would be a reference to bytes nothing can reach.
-    const persisted = (await store().getScene(stageId, 'scene-1')) as unknown as {
-      content: { canvas: { elements: { src?: string; mediaRef?: string; poster?: string }[] } };
-    };
-    expect(persisted.content.canvas.elements[0]).toMatchObject({
-      mediaRef: videoId,
-      src: videoId,
-      poster: posterId,
-    });
-    expect(JSON.stringify(persisted.content.canvas.elements[0])).not.toContain(ref);
-    expect(await references(stageId)).toEqual(
-      [
-        { stage_id: stageId, scope: 'scene', scene_id: 'scene-1', asset_id: videoId },
-        { stage_id: stageId, scope: 'scene', scene_id: 'scene-1', asset_id: posterId },
-      ].sort((left, right) => left.asset_id.localeCompare(right.asset_id)),
-    );
-    for (const id of [videoId, posterId]) {
-      const committed = await lifecycle(id);
-      expect(committed.committed_at).not.toBeNull();
-      expect(committed.expires_at).toBeNull();
-    }
-  });
-
   it('commits the media of an imported PowerPoint with the pages that name it', async () => {
     const stageId = 'stage-wb-pptx';
     await store().saveDocument(documentWith(stageId, 'Imported', []));
@@ -327,23 +280,4 @@ describe.skipIf(!contractUrl)('workbench tool media through the asset pool', () 
     );
     expect(named).toHaveLength(7);
   }, 60_000);
-
-  it('records nothing for the legacy classroom-media path the tools no longer write', async () => {
-    // The contrast that makes the change worth making: the same write, with
-    // the value the tools used to produce, leaves no reference and no
-    // committed entry — which is why the local-disk path had no quota, no
-    // reclamation and no owner.
-    const stageId = 'stage-wb-legacy';
-    const ref = 'gen_vid_legacy';
-    await store().saveDocument(
-      documentWith(stageId, 'Legacy video', [scenePendingVideo(stageId, 'scene-1', ref)]),
-    );
-
-    const patched = await patchStageVideoPlaceholder(store(), stageId, ref, {
-      src: `/api/classroom-media/${stageId}/media/generated-abc.mp4`,
-    });
-
-    expect(patched).toBe(1);
-    expect(await references(stageId)).toEqual([]);
-  });
 });

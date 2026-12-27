@@ -19,8 +19,6 @@ beforeEach(() => {
       config: {
         providers: {
           llm: { preset: 'openrouter', apiKey: 'server-key', models: ['test-model'] },
-          image: { preset: 'seedream', apiKey: 'server-key', models: ['test-model'] },
-          video: { preset: 'seedance', apiKey: 'server-key', models: ['test-model'] },
           document: { preset: 'mineru-cloud', apiKey: 'server-key' },
         },
       },
@@ -32,8 +30,6 @@ afterEach(() => resetServiceCallsForTests());
 describe('the check of a provider', () => {
   it.each([
     ['llm', 'chat', 'llm', 'verify-model'],
-    ['image', 'image', 'image', 'connection-test'],
-    ['video', 'video', 'video', 'connection-test'],
     ['document', 'document', 'document', 'connection-test'],
   ])('of %s tells the host and passes its refusal on', async (id, capability, kind, purpose) => {
     const calls = registerHost(async () => REFUSAL);

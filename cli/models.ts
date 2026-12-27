@@ -17,7 +17,7 @@ import { table } from './text-width';
 const CHECK_TIMEOUT_MS = 5 * 60_000;
 
 /** What a provider can be tested for, the first it offers unless told otherwise. */
-const CHECKS = ['chat', 'image', 'video', 'document'] as const;
+const CHECKS = ['chat', 'document'] as const;
 
 const readSettings = (connection: RuntimeConnection): Promise<ModelSettings> =>
   connection.request((client, options) => client.getModelSettings({}, options));

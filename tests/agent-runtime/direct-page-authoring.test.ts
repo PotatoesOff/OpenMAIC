@@ -4,7 +4,6 @@ import {
   buildDslCourseToolset,
 } from '@/lib/server/agent-runtime/course-tools';
 import type { CourseDocument, CourseStore } from '@/lib/server/agent-runtime/course-tools';
-import { generateImagePromptBlock } from '@/lib/server/agent-runtime/generate-image';
 import { materialsPromptBlock } from '@/lib/server/agent-runtime/material-prompt';
 import { buildRunnerCoursePrompt } from '@/lib/server/agent-runtime/runner-contract';
 import { isDirectPageAuthoringEnabled } from '@/lib/config/feature-flags';
@@ -136,7 +135,7 @@ describe('direct page authoring', () => {
   });
 
   it('keeps media guidance free of the tool that writes the page', () => {
-    for (const block of [generateImagePromptBlock(), materialsPromptBlock([])]) {
+    for (const block of [materialsPromptBlock([])]) {
       for (const name of GENERATORS) expect(block).not.toContain(name);
     }
   });

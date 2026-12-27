@@ -28,8 +28,6 @@ export type SettingsShape = 'yourself' | 'choose' | 'admin';
 /** The capabilities Model Services has a tab for, in its order. */
 export const SERVICE_CAPABILITIES: readonly SlotCapability[] = [
   'chat',
-  'image',
-  'video',
   'tts',
   'asr',
   'document',

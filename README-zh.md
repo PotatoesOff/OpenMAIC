@@ -138,7 +138,7 @@ providers:
 slots:
   llm: openai:gpt-5.5              # 默认对话模型
   course.outline: anthropic:claude-sonnet-4-6
-  video: null                      # 关闭某项能力
+  asr: null                        # 关闭某项能力
 ```
 
 写进文件的槽位是服务端默认值；除非用 `lock` 锁定或设置 `allowUserKeys: false`，用户可以在 Web 端的模型设置里修改它们，或接入自己的服务。服务启动时会校验该文件，出错时会指出出错的字段（YAML 语法错误则指出行号）。
@@ -153,12 +153,12 @@ slots:
 **支持的服务商：** OpenAI、Azure OpenAI、Anthropic、Amazon Bedrock、Google Gemini、DeepSeek、通义千问 Qwen、Kimi、MiniMax、Grok (xAI)、OpenRouter、TokenDance、豆包、腾讯混元 / TokenHub、小米 MiMo、智谱 GLM、Ollama、[Lemonade](#lemonade-local-ai) 与 [FunASR](#funasr-local-asr)（本地），以及任何兼容 OpenAI API 的服务。
 
 > [!TIP]
-> **推荐配置：** 打开全部模态时 OpenMAIC 效果最好——配图、语音讲解、视频片段、联网检索与网页抓取都会参与生成。Token Plan 可以用一个 Key 配置该套餐支持的能力（见下方示例），默认模型选 `deepseek-v4.1-flash` 这类速度快、长上下文的模型即可。
+> **推荐配置：** 打开语音讲解、联网检索与网页抓取时 OpenMAIC 效果最好。本版本不再用 AI 生成图片或视频：幻灯片使用上传的图片和课程资料里的图片。Token Plan 可以用一个 Key 配置该套餐支持的能力（见下方示例），默认模型选 `deepseek-v4.1-flash` 这类速度快、长上下文的模型即可。
 
 <details>
 <summary><b>更多示例</b>：Token Plan、小米 MiMo 与智谱 GLM、Amazon Bedrock</summary>
 
-MiniMax Token Plan 快速示例（一个 Key 同时覆盖对话、图像、视频、TTS 与联网搜索；`tokendance` 用法相同）：
+MiniMax Token Plan 快速示例（一个 Key 同时覆盖对话、TTS 与联网搜索；`tokendance` 用法相同）：
 
 ```yaml
 providers:
@@ -168,9 +168,7 @@ providers:
 
 slots:
   llm: minimax:MiniMax-M3
-  image: minimax                   # 只写服务商 ID：使用该套餐的默认模型
-  video: minimax
-  tts: minimax
+  tts: minimax                     # 只写服务商 ID：使用该套餐的默认模型
   webSearch: minimax
 ```
 
@@ -184,8 +182,6 @@ providers:
 
 slots:
   llm: tokendance:deepseek-v4.1-flash
-  image: tokendance
-  video: tokendance
   tts: tokendance
   webSearch: tokendance
 ```
@@ -405,7 +401,7 @@ ACCESS_CODE=your-secret-code
 
 ### 可选：Lemonade（本地 AI 服务商）
 
-OpenMAIC 支持将 Lemonade 作为本地 OpenAI 兼容服务商使用，可用于 LLM、图像生成、TTS 和 ASR，不需要 API Key。
+OpenMAIC 支持将 Lemonade 作为本地 OpenAI 兼容服务商使用，可用于 LLM、TTS 和 ASR，不需要 API Key。
 
 本地启动 Lemonade 后，在 OpenMAIC 中配置：
 
@@ -420,15 +416,11 @@ providers:
   lemonade-asr:
     preset: lemonade-asr
     baseUrl: http://localhost:13305/v1
-  lemonade-image:
-    preset: lemonade-image
-    baseUrl: http://localhost:13305/v1
 
 slots:
   llm: lemonade:Gemma-4-26B-A4B-it-GGUF
   tts: lemonade-tts
   asr: lemonade-asr
-  image: lemonade-image
 ```
 
 <a id="funasr-local-asr"></a>
@@ -874,7 +866,6 @@ clawhub install openmaic
 OpenMAIC/
 ├── app/                        # Next.js App Router
 │   ├── api/                    #   服务端 API 路由（26 个端点组）
-│   │   ├── generate/           #     图片、视频、TTS 与音色注册
 │   │   ├── generate-classroom/ #     异步课堂生成提交与轮询
 │   │   ├── chat/               #     多智能体讨论（SSE 流式传输）
 │   │   ├── pbl/                #     项目制学习端点
@@ -893,7 +884,7 @@ OpenMAIC/
 │   ├── store/                  #   Zustand 状态管理
 │   ├── types/                  #   集中式 TypeScript 类型定义
 │   ├── audio/                  #   TTS & ASR 服务商
-│   ├── media/                  #   图片 & 视频生成服务商
+│   ├── media/                  #   媒体资源、租约与占位
 │   ├── export/                 #   PPTX & HTML 导出
 │   ├── hooks/                  #   React 自定义 Hooks（55+）
 │   ├── i18n/                   #   国际化（zh-CN, zh-TW, en-US, ja-JP, ko-KR, ru-RU, ar-SA, pt-BR, es-MX, fr-FR, vi-VN, de-DE）

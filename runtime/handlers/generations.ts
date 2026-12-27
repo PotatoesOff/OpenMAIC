@@ -22,7 +22,6 @@ import {
   type Parsed,
 } from '@/lib/server/generation/run/input';
 import { readGenerationRunDetails } from '@/lib/server/generation/run/snapshot';
-import { startMediaGenerationOnce } from '@/lib/server/generation/run/media-start';
 import {
   startGenerationRunOnce,
   startRefusal,
@@ -143,19 +142,6 @@ export const startGeneration: OperationHandler<'startGeneration'> = (context) =>
       return { id: runId, seq, state, duplicate };
     }),
   );
-
-export const startMediaGeneration: OperationHandler<'startMediaGeneration'> = (context) =>
-  command(context, async () => {
-    const { courseId, elementIds } = context.body;
-    const refusal = unstorable(courseId, ...elementIds);
-    if (refusal) return refusal;
-    const { runId, seq, state, duplicate } = await startMediaGenerationOnce(
-      { courseId, elementIds },
-      context.idempotencyKey,
-      hookRequest(context, '/media'),
-    );
-    return { id: runId, seq, state, duplicate };
-  });
 
 export const confirmGenerationOutline: OperationHandler<'confirmGenerationOutline'> = (context) =>
   command(context, () => {

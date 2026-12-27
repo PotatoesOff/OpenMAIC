@@ -202,8 +202,6 @@ IMAGE_COMFYUI_ENABLED=false
 | --- | --- |
 | TTS | `TTS_OPENAI_ENABLED` (openai-tts), `TTS_AZURE_ENABLED` (azure-tts), `TTS_GLM_ENABLED` (glm-tts), `TTS_QWEN_ENABLED` (qwen-tts), `TTS_VOXCPM_ENABLED` (voxcpm-tts), `TTS_DOUBAO_ENABLED` (doubao-tts), `TTS_ELEVENLABS_ENABLED` (elevenlabs-tts), `TTS_MINIMAX_ENABLED` (minimax-tts), `TTS_XIAOMI_ENABLED` (xiaomi-tts), `TTS_DEEPSEEK_ENABLED` (deepseek-tts), `TTS_GOOGLE_ENABLED` (google-tts), `TTS_LEMONADE_ENABLED` (lemonade-tts), `TTS_BROWSER_NATIVE_ENABLED` (browser-native-tts) |
 | ASR | `ASR_OPENAI_ENABLED` (openai-whisper), `ASR_QWEN_ENABLED` (qwen-asr), `ASR_AZURE_ENABLED` (azure-asr), `ASR_FUNASR_ENABLED` (funasr-asr), `ASR_LEMONADE_ENABLED` (lemonade-asr), `ASR_XIAOMI_ENABLED` (xiaomi-asr), `ASR_DEEPSEEK_ENABLED` (deepseek-asr), `ASR_BROWSER_NATIVE_ENABLED` (browser-native) |
-| الصور | `IMAGE_OPENAI_ENABLED` (openai-image), `IMAGE_SEEDREAM_ENABLED` (seedream), `IMAGE_QWEN_IMAGE_ENABLED` (qwen-image), `IMAGE_NANO_BANANA_ENABLED` (nano-banana), `IMAGE_MINIMAX_ENABLED` (minimax-image), `IMAGE_GROK_ENABLED` (grok-image), `IMAGE_GLM_ENABLED` (glm-image), `IMAGE_LEMONADE_ENABLED` (lemonade), `IMAGE_OPENROUTER_ENABLED` (openrouter-image), `IMAGE_COMFYUI_ENABLED` (comfyui-image) |
-| الفيديو | `VIDEO_SEEDANCE_ENABLED` (seedance), `VIDEO_KLING_ENABLED` (kling), `VIDEO_MINIMAX_ENABLED` (minimax-video), `VIDEO_GROK_ENABLED` (grok-video), `VIDEO_HAPPYHORSE_ENABLED` (happyhorse), `VIDEO_OPENROUTER_ENABLED` (openrouter-video) |
 | البحث على الويب | `TAVILY_ENABLED`, `EXA_ENABLED`, `FIRECRAWL_ENABLED`, `JINA_ENABLED`, `BOCHA_ENABLED`, `BRAVE_ENABLED`, `BAIDU_ENABLED`, `SEARXNG_ENABLED` (المعرّفات نفسها بأحرف صغيرة), `WEB_SEARCH_CLAUDE_ENABLED` (claude), `WEB_SEARCH_MINIMAX_ENABLED` (minimax), `WEB_SEARCH_DOUBAO_ENABLED` (doubao), `WEB_SEARCH_KIMI_ENABLED` (kimi), `WEB_SEARCH_DEEPSEEK_ENABLED` (deepseek) |
 
 ### القيم الافتراضية والأقفال وإعدادات النماذج
@@ -675,59 +673,9 @@ slots:
   asr: my-asr:whisper-1
 ```
 
-### موفرو توليد الصور
+### توليد الصور والفيديو
 
-يستخدم موفرو الصور متغيرات `IMAGE_<PROVIDER>_API_KEY`، مع خيار `IMAGE_<PROVIDER>_BASE_URL`. البادئات المدعومة تشمل:
-
-`IMAGE_OPENAI_`، `IMAGE_SEEDREAM_`، `IMAGE_QWEN_IMAGE_`، `IMAGE_NANO_BANANA_`، `IMAGE_MINIMAX_`، `IMAGE_GROK_`، `IMAGE_GLM_` و `IMAGE_LEMONADE_`.
-
-يولّد GLM Image (Zhipu CogView) الصور بنماذج CogView (`cogview-3-flash` و`cogview-4`):
-
-```yaml title="openmaic.yml"
-providers:
-  glm-image-service:
-    preset: glm-image
-    apiKey: ${IMAGE_GLM_API_KEY}
-    # اختياري:
-    baseUrl: https://open.bigmodel.cn/api/paas/v4
-
-slots:
-  image: glm-image-service:cogview-3-flash
-```
-
-أو اضبطه عبر متغيرات البيئة:
-
-```bash
-IMAGE_GLM_API_KEY=
-# اختياري:
-IMAGE_GLM_BASE_URL=https://open.bigmodel.cn/api/paas/v4
-```
-
-Lemonade خدمة محلية ولا تحتاج إلى مفتاح API:
-
-```bash
-IMAGE_LEMONADE_BASE_URL=http://localhost:13305/v1
-```
-
-لا يحتاج ComfyUI Image إلى مفتاح API. يعمل على شبكتك الخاصة، لذا يضبطه النشر: أعلنه في `openmaic.yml` بعنوان خادم ComfyUI وعيّن له خانة `image`.
-
-```yaml title="openmaic.yml"
-providers:
-  comfyui:
-    preset: comfyui-image
-    baseUrl: http://host.docker.internal:8188
-
-slots:
-  image: comfyui
-```
-
-ضع ملفات JSON لسير العمل المصدّرة بصيغة API في مجلد `public/` الخاص بـ OpenMAIC. يجب أن تطابق أسماء الملفات `comfyui-*.json` أو تحتوي على `workflow`؛ يكتشف OpenMAIC هذه الملفات تلقائيًا ويعرضها كسير عمل. مع Docker، أضف سير العمل قبل بناء الصورة أو اربط ملف سير عمل منفردًا في `/app/public/` داخل الحاوية. بما أن المزود مُعلن من النشر، فلا يحتاج خادم ComfyUI على المضيف أو على شبكة خاصة إلى `ALLOW_LOCAL_NETWORKS`. راجع [ComfyUI Image](./comfyui.mdx) لعناوين العقد المطلوبة وخطوات التصدير بصيغة API.
-
-### موفرو توليد الفيديو
-
-يستخدم موفرو الفيديو متغيرات `VIDEO_<PROVIDER>_API_KEY`، مع خيار `VIDEO_<PROVIDER>_BASE_URL`. البادئات المدعومة تشمل:
-
-`VIDEO_SEEDANCE_`، `VIDEO_KLING_`، `VIDEO_SORA_`، `VIDEO_MINIMAX_`، `VIDEO_GROK_` و `VIDEO_HAPPYHORSE_`.
+لا يولّد هذا الإصدار الصور أو الفيديو بالذكاء الاصطناعي. تُتجاهل إعدادات الصور والفيديو المسبقة وخانتا `image` و`video` ومتغيرات `IMAGE_*` و`VIDEO_*` من الإصدارات السابقة، ويذكر الخادم عند بدء التشغيل ما بقي منها. تستخدم الشرائح الصور المرفوعة وصور مواد المقرر.
 
 ### تحليل المستندات والوسائط
 

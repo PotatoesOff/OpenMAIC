@@ -202,8 +202,6 @@ IMAGE_COMFYUI_ENABLED=false
 | --- | --- |
 | TTS | `TTS_OPENAI_ENABLED` (openai-tts), `TTS_AZURE_ENABLED` (azure-tts), `TTS_GLM_ENABLED` (glm-tts), `TTS_QWEN_ENABLED` (qwen-tts), `TTS_VOXCPM_ENABLED` (voxcpm-tts), `TTS_DOUBAO_ENABLED` (doubao-tts), `TTS_ELEVENLABS_ENABLED` (elevenlabs-tts), `TTS_MINIMAX_ENABLED` (minimax-tts), `TTS_XIAOMI_ENABLED` (xiaomi-tts), `TTS_DEEPSEEK_ENABLED` (deepseek-tts), `TTS_GOOGLE_ENABLED` (google-tts), `TTS_LEMONADE_ENABLED` (lemonade-tts), `TTS_BROWSER_NATIVE_ENABLED` (browser-native-tts) |
 | ASR | `ASR_OPENAI_ENABLED` (openai-whisper), `ASR_QWEN_ENABLED` (qwen-asr), `ASR_AZURE_ENABLED` (azure-asr), `ASR_FUNASR_ENABLED` (funasr-asr), `ASR_LEMONADE_ENABLED` (lemonade-asr), `ASR_XIAOMI_ENABLED` (xiaomi-asr), `ASR_DEEPSEEK_ENABLED` (deepseek-asr), `ASR_BROWSER_NATIVE_ENABLED` (browser-native) |
-| Изображения | `IMAGE_OPENAI_ENABLED` (openai-image), `IMAGE_SEEDREAM_ENABLED` (seedream), `IMAGE_QWEN_IMAGE_ENABLED` (qwen-image), `IMAGE_NANO_BANANA_ENABLED` (nano-banana), `IMAGE_MINIMAX_ENABLED` (minimax-image), `IMAGE_GROK_ENABLED` (grok-image), `IMAGE_GLM_ENABLED` (glm-image), `IMAGE_LEMONADE_ENABLED` (lemonade), `IMAGE_OPENROUTER_ENABLED` (openrouter-image), `IMAGE_COMFYUI_ENABLED` (comfyui-image) |
-| Видео | `VIDEO_SEEDANCE_ENABLED` (seedance), `VIDEO_KLING_ENABLED` (kling), `VIDEO_MINIMAX_ENABLED` (minimax-video), `VIDEO_GROK_ENABLED` (grok-video), `VIDEO_HAPPYHORSE_ENABLED` (happyhorse), `VIDEO_OPENROUTER_ENABLED` (openrouter-video) |
 | Веб-поиск | `TAVILY_ENABLED`, `EXA_ENABLED`, `FIRECRAWL_ENABLED`, `JINA_ENABLED`, `BOCHA_ENABLED`, `BRAVE_ENABLED`, `BAIDU_ENABLED`, `SEARXNG_ENABLED` (те же id в нижнем регистре), `WEB_SEARCH_CLAUDE_ENABLED` (claude), `WEB_SEARCH_MINIMAX_ENABLED` (minimax), `WEB_SEARCH_DOUBAO_ENABLED` (doubao), `WEB_SEARCH_KIMI_ENABLED` (kimi), `WEB_SEARCH_DEEPSEEK_ENABLED` (deepseek) |
 
 ### Значения по умолчанию, закрепления и настройки моделей
@@ -675,59 +673,9 @@ slots:
   asr: my-asr:whisper-1
 ```
 
-### Провайдеры генерации изображений
+### Генерация изображений и видео
 
-Провайдеры изображений используют `IMAGE_<PROVIDER>_API_KEY` и опциональный `IMAGE_<PROVIDER>_BASE_URL`. Поддерживаемые префиксы:
-
-`IMAGE_OPENAI_`, `IMAGE_SEEDREAM_`, `IMAGE_QWEN_IMAGE_`, `IMAGE_NANO_BANANA_`, `IMAGE_MINIMAX_`, `IMAGE_GROK_`, `IMAGE_GLM_` и `IMAGE_LEMONADE_`.
-
-GLM Image (Zhipu CogView) генерирует изображения моделями CogView (`cogview-3-flash`, `cogview-4`):
-
-```yaml title="openmaic.yml"
-providers:
-  glm-image-service:
-    preset: glm-image
-    apiKey: ${IMAGE_GLM_API_KEY}
-    # Необязательно:
-    baseUrl: https://open.bigmodel.cn/api/paas/v4
-
-slots:
-  image: glm-image-service:cogview-3-flash
-```
-
-Или через переменные окружения:
-
-```bash
-IMAGE_GLM_API_KEY=
-# Необязательно:
-IMAGE_GLM_BASE_URL=https://open.bigmodel.cn/api/paas/v4
-```
-
-Lemonade — локальный сервис, не требует ключа:
-
-```bash
-IMAGE_LEMONADE_BASE_URL=http://localhost:13305/v1
-```
-
-ComfyUI Image не требует API-ключа. Он работает в вашей собственной сети, поэтому настраивается развёртыванием: объявите его в `openmaic.yml` с адресом сервера ComfyUI и назначьте ему слот `image`.
-
-```yaml title="openmaic.yml"
-providers:
-  comfyui:
-    preset: comfyui-image
-    baseUrl: http://host.docker.internal:8188
-
-slots:
-  image: comfyui
-```
-
-Поместите JSON рабочего процесса, экспортированный в формате API, в каталог `public/` OpenMAIC. Имена файлов должны соответствовать `comfyui-*.json` или содержать `workflow`; OpenMAIC автоматически находит эти файлы и предлагает их как рабочие процессы. В Docker добавьте рабочий процесс до сборки образа или смонтируйте отдельный файл в `/app/public/` контейнера. Поскольку провайдер объявлен развёртыванием, серверу ComfyUI на хосте или в частной сети не нужен `ALLOW_LOCAL_NETWORKS`. Требуемые названия узлов и экспорт в формате API описаны в [ComfyUI Image](./comfyui.mdx).
-
-### Провайдеры генерации видео
-
-Видео провайдеры используют `VIDEO_<PROVIDER>_API_KEY` и опциональный `VIDEO_<PROVIDER>_BASE_URL`. Поддерживаемые префиксы:
-
-`VIDEO_SEEDANCE_`, `VIDEO_KLING_`, `VIDEO_SORA_`, `VIDEO_MINIMAX_`, `VIDEO_GROK_` и `VIDEO_HAPPYHORSE_`.
+Эта сборка не генерирует изображения и видео с помощью ИИ. Пресеты изображений и видео, слоты `image` и `video`, переменные `IMAGE_*` и `VIDEO_*` из прежних версий игнорируются, и сервер при запуске называет оставшиеся. Слайды используют загруженные изображения и изображения из материалов курса.
 
 ### Разбор документов и медиа
 

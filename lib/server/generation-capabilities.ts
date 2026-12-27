@@ -2,8 +2,10 @@ import { resolveMediaSlot, type MediaSlot } from '@/lib/server/model-config/medi
 
 export interface ServerGenerationCapabilities {
   webSearch: boolean;
-  imageGeneration: boolean;
-  videoGeneration: boolean;
+  /** Always false: AI image generation was removed. Kept for API clients. */
+  imageGeneration: false;
+  /** Always false: AI video generation was removed. Kept for API clients. */
+  videoGeneration: false;
   tts: boolean;
 }
 
@@ -31,11 +33,9 @@ async function available(slot: MediaSlot, workspaceId: string | null): Promise<b
 export async function resolveServerGenerationCapabilities(
   workspaceId: string | null = null,
 ): Promise<ServerGenerationCapabilities> {
-  const [webSearch, imageGeneration, videoGeneration, tts] = await Promise.all([
+  const [webSearch, tts] = await Promise.all([
     available('webSearch', workspaceId),
-    available('image', workspaceId),
-    available('video', workspaceId),
     available('tts', workspaceId),
   ]);
-  return { webSearch, imageGeneration, videoGeneration, tts };
+  return { webSearch, imageGeneration: false, videoGeneration: false, tts };
 }

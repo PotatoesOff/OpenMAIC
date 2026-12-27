@@ -1943,19 +1943,10 @@ async function executeSession(
       meta.ownerId,
       mutationFence,
     )) as CourseStore;
-    // The detached media jobs' document store: same owner binding and write
-    // boundary as the run's store, but fenced only by the stage-mutation
-    // discipline, NOT by the run lease. A background generate_video job
-    // legitimately patches the document minutes after its run ended, when
-    // the lease is already released; wiring the run's store there would make
-    // every post-run patch throw AgentSessionLeaseLostError.
     // The owner the run's courses belong to now. A claim can move the run's
     // owner to an account mid-run; the probe then sees the moved courses as
     // the run's own, as the forwarding stores above do.
     const currentOwner = () => canonicalizeStoredOwner(meta.ownerId);
-    const mediaJobStore = (await getBackgroundDocumentStore(meta.ownerId, async () => {
-      assertCurrentStageMutationActive();
-    })) as CourseStore;
     const resolveFollowUpElementContext = async (
       message: FollowUpMessage,
     ): Promise<FollowUpMessage> => {
@@ -2075,10 +2066,6 @@ async function executeSession(
             supportsVision,
             locale: () => runLocale,
             store: ownerScopedStore,
-            backgroundStore: mediaJobStore,
-            imageConnection: capabilities.connections.image,
-            videoConnection: capabilities.connections.video,
-            videoOptions: capabilities.videoOptions,
             capabilities,
             checkInteractiveRuntime: capabilities.isAvailable('interactive_runtime_check')
               ? createInteractiveRuntimeClient(meta.ownerId)

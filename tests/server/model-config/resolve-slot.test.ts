@@ -30,7 +30,7 @@ slots:
     model: td:cogevol-slide-0828
     fallback: mm:MiniMax-M2.7
     thinking: { enabled: false }
-  video: null
+  tts: null
 `,
 );
 
@@ -86,10 +86,10 @@ describe('resolveSlot', () => {
   });
 
   it('disables a subtree at an explicit null and leaves an unassigned root unassigned', () => {
-    expect(resolveSlot('video', [deployment])).toEqual({
+    expect(resolveSlot('tts', [deployment])).toEqual({
       status: 'disabled',
-      slot: 'video',
-      resolvedAt: 'video',
+      slot: 'tts',
+      resolvedAt: 'tts',
       source: 'default',
       locked: false,
     });
@@ -99,7 +99,7 @@ describe('resolveSlot', () => {
       resolvedAt: 'course.content',
       locked: false,
     });
-    expect(resolveSlot('image', [deployment])).toEqual({ status: 'unassigned', slot: 'image' });
+    expect(resolveSlot('asr', [deployment])).toEqual({ status: 'unassigned', slot: 'asr' });
     expect(resolveSlot('llm', [])).toEqual({ status: 'unassigned', slot: 'llm' });
   });
 
@@ -126,9 +126,9 @@ describe('resolveSlot', () => {
   it('resolves the same whatever order the layers come in', () => {
     const workspace = layer(
       'workspace',
-      'providers:\n  mm:\n    preset: deepseek\n    apiKey: other\n  mv:\n    preset: minimax\n    apiKey: other\nslots:\n  llm: mm:MiniMax-M3\n  video: mv:MiniMax-Hailuo-2.3\n',
+      'providers:\n  mm:\n    preset: deepseek\n    apiKey: other\n  mv:\n    preset: minimax-tts\n    apiKey: other\nslots:\n  llm: mm:MiniMax-M3\n  tts: mv:speech-2.8-turbo\n',
     );
-    for (const slot of ['llm', 'video', 'course.content.slide'] as const) {
+    for (const slot of ['llm', 'tts', 'course.content.slide'] as const) {
       expect(resolveSlot(slot, [workspace, deployment])).toEqual(
         resolveSlot(slot, [deployment, workspace]),
       );
@@ -360,9 +360,9 @@ describe('resolveSlot', () => {
 
   it("resolves a provider-only reference to a token plan's own default model", () => {
     const plan = PROVIDER_PRESETS.find(
-      (preset) => preset.kind === 'token-plan' && preset.capabilities.video?.defaultModel,
+      (preset) => preset.kind === 'token-plan' && preset.capabilities.tts?.defaultModel,
     )!;
-    for (const slot of ['video', 'image', 'tts'] as const) {
+    for (const slot of ['tts'] as const) {
       const expected = plan.capabilities[slot]?.defaultModel;
       if (!expected) continue;
       const layer: ModelConfigLayer = {
@@ -419,8 +419,28 @@ describe('a provider with a retired preset', () => {
     const layers: ModelConfigLayer[] = [
       { source: 'workspace', config: { providers: { veo: { preset: 'veo', apiKey: 'k' } } } },
     ];
-    expect(() => resolveModelReference('veo', 'video', layers, { providerOnly: true })).toThrow(
+    expect(() => resolveModelReference('veo', 'tts', layers, { providerOnly: true })).toThrow(
       'reference: the provider can no longer be used: the Veo video provider was removed because Google shut down its Veo 3.1 preview models on October 22, 2026',
+    );
+  });
+
+  it('says AI image and video generation were removed for their old presets', () => {
+    const layers: ModelConfigLayer[] = [
+      {
+        source: 'workspace',
+        config: {
+          providers: {
+            sd: { preset: 'seedream', apiKey: 'k' },
+            kl: { preset: 'kling', apiKey: 'k' },
+          },
+        },
+      },
+    ];
+    expect(() => resolveModelReference('sd', 'tts', layers, { providerOnly: true })).toThrow(
+      'AI image generation was removed from this build',
+    );
+    expect(() => resolveModelReference('kl', 'tts', layers, { providerOnly: true })).toThrow(
+      'AI video generation was removed from this build',
     );
   });
 });
@@ -438,12 +458,12 @@ describe('resolveSlot with server defaults and locks', () => {
     preset: deepseek
     apiKey: k
   mv:
-    preset: minimax
+    preset: minimax-tts
     apiKey: k
 slots:
   llm: ds:deepseek-v4-pro
   course.content.slide: ds:deepseek-flash
-  video: mv:MiniMax-Hailuo-2.3
+  tts: mv:speech-2.8-turbo
 `,
   );
 
@@ -501,8 +521,8 @@ slots:
         modelId: 'MiniMax-M3',
       });
     }
-    // Other trees are not locked: the workspace's video stands.
-    expect(resolveSlot('video', [locked, own])).toMatchObject({
+    // Other trees are not locked: the workspace's narration stands.
+    expect(resolveSlot('tts', [locked, own])).toMatchObject({
       source: 'workspace',
       locked: false,
     });
@@ -540,27 +560,27 @@ lock: [course.content]
       source: 'locked',
       locked: true,
     });
-    expect(resolveSlot('video', [all, own])).toEqual({
+    expect(resolveSlot('asr', [all, own])).toEqual({
       status: 'unassigned',
-      slot: 'video',
+      slot: 'asr',
       locked: true,
     });
   });
 
   it('lets a user turn on a capability that is off by default, but not one locked off', () => {
-    const offByDefault = layer('deployment', `${providers}slots:\n  video: null\n`);
-    expect(resolveSlot('video', [offByDefault])).toMatchObject({
+    const offByDefault = layer('deployment', `${providers}slots:\n  tts: null\n`);
+    expect(resolveSlot('tts', [offByDefault])).toMatchObject({
       status: 'disabled',
       source: 'default',
       locked: false,
     });
-    expect(resolveSlot('video', [offByDefault, own])).toMatchObject({
+    expect(resolveSlot('tts', [offByDefault, own])).toMatchObject({
       status: 'assigned',
       source: 'workspace',
       providerId: 'mv',
     });
-    const lockedOff = layer('deployment', `${providers}slots:\n  video: null\nlock: [video]\n`);
-    expect(resolveSlot('video', [lockedOff, own])).toMatchObject({
+    const lockedOff = layer('deployment', `${providers}slots:\n  tts: null\nlock: [tts]\n`);
+    expect(resolveSlot('tts', [lockedOff, own])).toMatchObject({
       status: 'disabled',
       source: 'locked',
       locked: true,
@@ -687,11 +707,9 @@ describe('international token plans', () => {
   it.each([
     [
       'minimax-intl',
-      'llm: p:MiniMax-M3\n  image: p:image-01\n  video: p:MiniMax-Hailuo-2.3\n  tts: p:speech-2.8-turbo\n  webSearch: p',
+      'llm: p:MiniMax-M3\n  tts: p:speech-2.8-turbo\n  webSearch: p',
       {
         llm: 'https://api.minimax.io/anthropic/v1',
-        image: 'https://api.minimax.io',
-        video: 'https://api.minimax.io',
         tts: 'https://api.minimax.io',
         webSearch: 'https://api.minimax.io',
       },

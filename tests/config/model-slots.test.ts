@@ -43,8 +43,6 @@ const EXPECTED_ROOTS = {
   llm: 'chat',
   tts: 'tts',
   asr: 'asr',
-  image: 'image',
-  video: 'video',
   webFetch: 'webFetch',
   webSearch: 'webSearch',
   document: 'document',
@@ -88,7 +86,7 @@ describe('capability slot tree', () => {
     ]);
     expect(slotLineage('agent.title')).toEqual(['agent.title', 'agent', 'llm']);
     expect(slotLineage('course.outline')).toEqual(['course.outline', 'llm']);
-    expect(slotLineage('video')).toEqual(['video']);
+    expect(slotLineage('tts')).toEqual(['tts']);
   });
 
   it('names dotted slots after their parent, and top-level chat uses hang off llm', () => {

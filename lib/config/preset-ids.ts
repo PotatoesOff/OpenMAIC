@@ -6,17 +6,12 @@
  */
 import type { SlotCapability } from '@/lib/config/model-slots';
 
-/** Preset id for user- or operator-configured OpenAI-compatible image endpoints. */
-export const OPENAI_COMPATIBLE_IMAGE_PRESET_ID = 'openai-compatible-image';
-
 /**
  * Preset ids for registry entries whose own id is taken: web search entries
- * that share an id with a chat provider, and image entries that share an id
- * with a token plan offering a different endpoint.
+ * that share an id with a chat provider.
  */
 export const PRESET_ID_OVERRIDES: Partial<Record<SlotCapability, Record<string, string>>> = {
   webSearch: { minimax: 'minimax-search', doubao: 'doubao-search' },
-  image: { lemonade: 'lemonade-image' },
 };
 
 /**
@@ -42,6 +37,10 @@ export function tokenPlanPresetId(planId: string): string {
   return TOKEN_PLAN_ID_OVERRIDES[planId] ?? planId;
 }
 
+const IMAGE_GENERATION_REMOVED =
+  'AI image generation was removed from this build; slides use uploaded images and material images instead';
+const VIDEO_GENERATION_REMOVED = 'AI video generation was removed from this build';
+
 /**
  * Presets earlier versions offered and this build no longer has, with why
  * they were removed and the environment prefix the legacy variables used. A
@@ -54,6 +53,76 @@ export const RETIRED_PRESETS: Readonly<Record<string, { reason: string; envPrefi
     reason:
       'the Veo video provider was removed because Google shut down its Veo 3.1 preview models on October 22, 2026',
     envPrefix: 'VIDEO_VEO',
+  },
+  seedream: {
+    reason: IMAGE_GENERATION_REMOVED,
+    envPrefix: 'IMAGE_SEEDREAM',
+  },
+  'openai-image': {
+    reason: IMAGE_GENERATION_REMOVED,
+    envPrefix: 'IMAGE_OPENAI',
+  },
+  'qwen-image': {
+    reason: IMAGE_GENERATION_REMOVED,
+    envPrefix: 'IMAGE_QWEN_IMAGE',
+  },
+  'nano-banana': {
+    reason: IMAGE_GENERATION_REMOVED,
+    envPrefix: 'IMAGE_NANO_BANANA',
+  },
+  'minimax-image': {
+    reason: IMAGE_GENERATION_REMOVED,
+    envPrefix: 'IMAGE_MINIMAX',
+  },
+  'grok-image': {
+    reason: IMAGE_GENERATION_REMOVED,
+    envPrefix: 'IMAGE_GROK',
+  },
+  'glm-image': {
+    reason: IMAGE_GENERATION_REMOVED,
+    envPrefix: 'IMAGE_GLM',
+  },
+  'comfyui-image': {
+    reason: IMAGE_GENERATION_REMOVED,
+    envPrefix: 'IMAGE_COMFYUI',
+  },
+  'lemonade-image': {
+    reason: IMAGE_GENERATION_REMOVED,
+    envPrefix: 'IMAGE_LEMONADE',
+  },
+  'openrouter-image': {
+    reason: IMAGE_GENERATION_REMOVED,
+    envPrefix: 'IMAGE_OPENROUTER',
+  },
+  'openai-compatible-image': {
+    reason: IMAGE_GENERATION_REMOVED,
+  },
+  seedance: {
+    reason: VIDEO_GENERATION_REMOVED,
+    envPrefix: 'VIDEO_SEEDANCE',
+  },
+  kling: {
+    reason: VIDEO_GENERATION_REMOVED,
+    envPrefix: 'VIDEO_KLING',
+  },
+  'minimax-video': {
+    reason: VIDEO_GENERATION_REMOVED,
+    envPrefix: 'VIDEO_MINIMAX',
+  },
+  'grok-video': {
+    reason: VIDEO_GENERATION_REMOVED,
+    envPrefix: 'VIDEO_GROK',
+  },
+  happyhorse: {
+    reason: VIDEO_GENERATION_REMOVED,
+    envPrefix: 'VIDEO_HAPPYHORSE',
+  },
+  'olive-video': {
+    reason: VIDEO_GENERATION_REMOVED,
+  },
+  'openrouter-video': {
+    reason: VIDEO_GENERATION_REMOVED,
+    envPrefix: 'VIDEO_OPENROUTER',
   },
 };
 

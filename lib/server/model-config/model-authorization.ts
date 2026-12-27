@@ -3,8 +3,6 @@ import { getProviderPreset } from '@/lib/config/provider-presets';
 import { getProvider } from '@/lib/ai/providers';
 import type { ProviderId } from '@/lib/types/provider';
 import { TTS_PROVIDERS, ASR_PROVIDERS } from '@/lib/audio/constants';
-import { IMAGE_PROVIDERS } from '@/lib/media/image-providers';
-import { VIDEO_PROVIDERS } from '@/lib/media/video-providers';
 import { CLAUDE_WEB_SEARCH_DEFAULT_MODEL } from '@/lib/web-search/constants';
 import type { ModelConfigFile } from './openmaic-yml';
 
@@ -31,12 +29,7 @@ export function usesServerCredentials(provider: {
 export function selectsUpstreamModel(presetId: string, capability: SlotCapability): boolean {
   const preset = getProviderPreset(presetId);
   const target = preset?.capabilities[capability];
-  return Boolean(
-    target &&
-    (capability === 'chat' ||
-      (capability === 'image' && preset?.trustsModelCatalogue === false) ||
-      deploymentDefaultModel(presetId, capability)),
-  );
+  return Boolean(target && (capability === 'chat' || deploymentDefaultModel(presetId, capability)));
 }
 
 /** Fixed text: a refusal must not expose the operator's model catalogue or key. */
@@ -68,10 +61,6 @@ export function deploymentDefaultModel(
   }
   if (capability === 'asr')
     return ASR_PROVIDERS[id as keyof typeof ASR_PROVIDERS]?.defaultModelId || undefined;
-  if (capability === 'image')
-    return IMAGE_PROVIDERS[id as keyof typeof IMAGE_PROVIDERS]?.models?.[0]?.id;
-  if (capability === 'video')
-    return VIDEO_PROVIDERS[id as keyof typeof VIDEO_PROVIDERS]?.models?.[0]?.id;
   if (capability === 'webSearch')
     return id === 'claude' ? CLAUDE_WEB_SEARCH_DEFAULT_MODEL : undefined;
   return undefined;

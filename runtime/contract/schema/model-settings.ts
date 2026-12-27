@@ -1,6 +1,6 @@
 /**
  * The `model-settings` resource: the providers an owner can use and which one
- * serves which slot (language model, speech, images and so on). One per owner.
+ * serves which slot (language model, speech, search and so on). One per owner.
  * A key goes in and never comes out.
  */
 import { Type, type Static } from 'typebox';
@@ -11,8 +11,6 @@ export const ProviderCapability = Type.Union([
   Type.Literal('chat'),
   Type.Literal('tts'),
   Type.Literal('asr'),
-  Type.Literal('image'),
-  Type.Literal('video'),
   Type.Literal('webSearch'),
   Type.Literal('webFetch'),
   Type.Literal('document'),
@@ -287,15 +285,9 @@ export type ProviderModels = Static<typeof ProviderModels>;
 
 export const CheckProviderBody = Type.Object(
   {
-    capability: Type.Union(
-      [
-        Type.Literal('chat'),
-        Type.Literal('image'),
-        Type.Literal('video'),
-        Type.Literal('document'),
-      ],
-      { description: 'Speech is checked by using it: see `synthesizeSpeech` and `transcribe`.' },
-    ),
+    capability: Type.Union([Type.Literal('chat'), Type.Literal('document')], {
+      description: 'Speech is checked by using it: see `synthesizeSpeech` and `transcribe`.',
+    }),
     model: Type.Optional(Type.String({ minLength: 1, description: 'Required for `chat`.' })),
   },
   { additionalProperties: false },

@@ -29,7 +29,7 @@ it('tests a provider by its id, and passes on what the server says of it', async
 
 it('throws a lost connection, which is no answer of the provider', async () => {
   answering(() => Promise.reject(new TypeError('Failed to fetch')));
-  await expect(testProvider('acme', { capability: 'image' })).rejects.toThrow('Failed to fetch');
+  await expect(testProvider('acme', { capability: 'document' })).rejects.toThrow('Failed to fetch');
 });
 
 it('takes a quota that cannot be read for unavailable', async () => {

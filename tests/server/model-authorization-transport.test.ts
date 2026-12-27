@@ -192,18 +192,6 @@ it.each([true, false])(
   },
 );
 
-it.each(['image', 'video'] as const)(
-  'MiniMax %s verification sends the selected model for a saved provider',
-  async (capability) => {
-    const preset = `minimax-${capability}`;
-    const model = capability === 'image' ? 'image-01-live' : 'MiniMax-Hailuo-02';
-    await deployment({
-      providers: { selected: { preset, apiKey: 'server-key', models: [model] } },
-    });
-    expect((await check('selected', capability, model)).status).toBe(200);
-    expect(captures.calls).toEqual([{ model, key: 'Bearer server-key' }]);
-  },
-);
 it.each([
   ['cosyvoice-v3.5-plus-abc123', 403, 'PROVIDER_DISABLED'],
   ['qwen-tts-vc-abc123', 400, 'QWEN_VC_RECLONE_REQUIRED'],

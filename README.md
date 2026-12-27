@@ -140,7 +140,7 @@ providers:
 slots:
   llm: openai:gpt-5.5              # the default chat model
   course.outline: anthropic:claude-sonnet-4-6
-  video: null                      # turn a capability off
+  asr: null                        # turn a capability off
 ```
 
 The slots you write are the server's defaults; users can change them, or connect services of their own, in the app's model settings unless you `lock` them or set `allowUserKeys: false`. The server validates the file at startup and names every mistake by its field (or, for broken YAML, its line).
@@ -155,12 +155,12 @@ The slots you write are the server's defaults; users can change them, or connect
 **Providers:** OpenAI, Azure OpenAI, Anthropic, Amazon Bedrock, Google Gemini, DeepSeek, Qwen, Kimi, MiniMax, Grok (xAI), OpenRouter, TokenDance, Doubao, Tencent Hunyuan/TokenHub, Xiaomi MiMo, GLM (Zhipu), Ollama, [Lemonade](#lemonade-local-ai) and [FunASR](#funasr-local-asr) (local), and any OpenAI-compatible API.
 
 > [!TIP]
-> **Recommended setup:** OpenMAIC is at its best with every modality turned on — generated illustrations, narration, video clips, web search, and web fetch. A token plan configures the capabilities it supports with one key (see the examples below). Choose a fast long-context model such as `deepseek-v4.1-flash` as the default.
+> **Recommended setup:** OpenMAIC is at its best with narration, web search, and web fetch turned on. This build does not generate images or videos with AI: slides use uploaded images and images from the course materials. A token plan configures the capabilities it supports with one key (see the examples below). Choose a fast long-context model such as `deepseek-v4.1-flash` as the default.
 
 <details>
 <summary><b>More examples</b>: token plans, Xiaomi MiMo and GLM, Amazon Bedrock</summary>
 
-MiniMax token plan quick example (one key for chat, image, video, TTS and web search; `tokendance` works the same way):
+MiniMax token plan quick example (one key for chat, TTS and web search; `tokendance` works the same way):
 
 ```yaml
 providers:
@@ -170,9 +170,7 @@ providers:
 
 slots:
   llm: minimax:MiniMax-M3
-  image: minimax                   # a provider id alone: the plan's default model
-  video: minimax
-  tts: minimax
+  tts: minimax                     # a provider id alone: the plan's default model
   webSearch: minimax
 ```
 
@@ -186,8 +184,6 @@ providers:
 
 slots:
   llm: tokendance:deepseek-v4.1-flash
-  image: tokendance
-  video: tokendance
   tts: tokendance
   webSearch: tokendance
 ```
@@ -496,7 +492,7 @@ The `agent` slot must not set `thinking.effort`. Its routes, the `DEFAULT_MODEL`
 
 ### Optional: Lemonade (Local AI Provider)
 
-OpenMAIC supports Lemonade as a local, OpenAI-compatible provider for LLMs, image generation, TTS, and ASR. No API key is required.
+OpenMAIC supports Lemonade as a local, OpenAI-compatible provider for LLMs, TTS, and ASR. No API key is required.
 
 Run Lemonade locally, then point OpenMAIC to it:
 
@@ -511,15 +507,11 @@ providers:
   lemonade-asr:
     preset: lemonade-asr
     baseUrl: http://localhost:13305/v1
-  lemonade-image:
-    preset: lemonade-image
-    baseUrl: http://localhost:13305/v1
 
 slots:
   llm: lemonade:Gemma-4-26B-A4B-it-GGUF
   tts: lemonade-tts
   asr: lemonade-asr
-  image: lemonade-image
 ```
 
 <a id="funasr-local-asr"></a>
@@ -1042,7 +1034,6 @@ OpenMAIC/
 │   ├── api/                    #   Generation, media, persistence, and agent APIs
 │   │   ├── agent/              #     Durable session, event, material, and skill control plane
 │   │   ├── stages/             #     Owner-scoped course reads, writes, manifests, and scene fetches
-│   │   ├── generate/           #     Images, video, TTS and voice registration
 │   │   ├── generate-classroom/ #     Async classroom job submission + polling
 │   │   ├── chat/               #     Multi-agent discussion (SSE streaming)
 │   │   ├── pbl/                #     Project-Based Learning endpoints
@@ -1061,7 +1052,7 @@ OpenMAIC/
 │   ├── store/                  #   Zustand state stores
 │   ├── types/                  #   Centralized TypeScript type definitions
 │   ├── audio/                  #   TTS & ASR providers
-│   ├── media/                  #   Image & video generation providers
+│   ├── media/                  #   Media assets, leases and placeholders
 │   ├── persistence/            #   Browser/server persistence wiring and PostgreSQL provider
 │   ├── server/agent-runtime/   #   Durable runner, skills, materials, and course-building tools
 │   ├── export/                 #   PPTX & HTML export

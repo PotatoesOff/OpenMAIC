@@ -18,11 +18,7 @@ import type { WebSearchProviderId } from '@/lib/web-search/types';
 import { assertDeploymentModelAuthorized, selectsUpstreamModel } from './model-authorization';
 import { presetIdFor } from '@/lib/config/preset-ids';
 import { getSlot, type SlotCapability, type SlotId } from '@/lib/config/model-slots';
-import {
-  getProviderPreset,
-  OPENAI_COMPATIBLE_IMAGE_PRESET_ID,
-  registryDefaultBaseUrl,
-} from '@/lib/config/provider-presets';
+import { getProviderPreset, registryDefaultBaseUrl } from '@/lib/config/provider-presets';
 import { apiError, modelAuthorizationResponse } from '@/lib/server/api-response';
 import { InvalidOwnerCredentialError } from '@/lib/server/identity/resolve';
 import { invalidOwnerCredentialResponse } from '@/lib/server/identity/with-owner';
@@ -47,8 +43,6 @@ export { adapterOptions } from './adapter-options';
 const FORCE_OFF_SECTION = {
   tts: 'tts',
   asr: 'asr',
-  image: 'image',
-  video: 'video',
   webSearch: 'webSearch',
 } as const;
 
@@ -69,10 +63,7 @@ export class WorkspaceEndpointError extends Error {
   }
 }
 
-export type MediaSlot = Extract<
-  SlotId,
-  'tts' | 'asr' | 'image' | 'video' | 'webSearch' | 'webFetch' | 'document'
->;
+export type MediaSlot = Extract<SlotId, 'tts' | 'asr' | 'webSearch' | 'webFetch' | 'document'>;
 
 export interface MediaConnection {
   /** The capability's registry id (e.g. `minimax-tts`, `tavily`). */
@@ -145,14 +136,6 @@ export function acceptsWorkspaceToolBaseUrl(
   );
 }
 
-/** Whether a workspace provider may supply a custom public endpoint for this capability/preset. */
-export function isWorkspaceCustomImagePreset(
-  capability: SlotCapability,
-  presetId: string,
-): boolean {
-  return capability === 'image' && presetId === OPENAI_COMPATIBLE_IMAGE_PRESET_ID;
-}
-
 async function fromTarget(
   slot: MediaSlot,
   target: ResolvedModelTarget,
@@ -165,13 +148,10 @@ async function fromTarget(
   }
   const managed = target.providerSource !== 'workspace';
   const capability = getSlot(slot).capability;
-  const customImageEndpoint = isWorkspaceCustomImagePreset(capability, target.presetId);
   if (!managed) {
     // Media, search and document adapters each connect their own way; a
-    // workspace provider reaches them only at the preset's own endpoints
-    // (or, for custom OpenAI-compatible image providers, a public-only user
-    // endpoint validated against SSRF and pinned without redirects). A proxy
-    // is always the deployment's to configure.
+    // workspace provider reaches them only at the preset's own endpoints. A
+    // proxy is always the deployment's to configure.
     if (target.proxy) {
       throw new WorkspaceEndpointError(
         'A proxy can only be configured by the deployment (openmaic.yml)',
@@ -179,7 +159,6 @@ async function fromTarget(
     }
     if (
       target.customBaseUrl &&
-      !customImageEndpoint &&
       !acceptsWorkspaceToolBaseUrl(capability, target.registryId, target.baseUrl)
     ) {
       throw new WorkspaceEndpointError(
@@ -196,7 +175,6 @@ async function fromTarget(
     }
   }
   const preset = getProviderPreset(target.presetId);
-  const userEndpoint = !managed && Boolean(target.customBaseUrl) && customImageEndpoint;
   return {
     providerId: target.registryId,
     serviceId: target.providerId,
@@ -211,7 +189,7 @@ async function fromTarget(
     ...(preset?.apiKeyOptional ? { apiKeyOptional: true } : {}),
     ...(preset?.trustsModelCatalogue === false ? { trustsModelCatalogue: false as const } : {}),
     managed,
-    userEndpoint,
+    userEndpoint: false,
     origin,
   };
 }

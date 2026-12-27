@@ -79,36 +79,34 @@ describe('lookupFromLayers', () => {
     });
   });
 
-  it('lets slots that name a retired Veo provider follow their parents again', () => {
-    // Google shut down the Veo provider's last models (#1940): a workspace
-    // that chose Veo, its own or the deployment's, falls back to the server
-    // default instead of failing every video call.
+  it('lets slots that name a retired provider follow their parents again', () => {
+    // A workspace that chose a provider this build retired (an image
+    // provider, its own or the deployment's) falls back to the server default
+    // instead of failing every call, and its old image and video slots are
+    // not read at all.
     const deployment: ModelConfigLayer = {
       source: 'deployment',
       config: {
         providers: {
-          kling: { preset: 'kling', apiKey: 'k' },
-          'server-veo': { preset: 'veo', apiKey: 'k' },
+          mm: { preset: 'minimax-tts', apiKey: 'k' },
+          'server-sd': { preset: 'seedream', apiKey: 'k' },
         },
-        slots: { video: 'kling:kling-v2-6' },
+        slots: { tts: 'mm:speech-2.8-hd' },
       },
     };
-    for (const pick of [
-      'own-veo:veo-3.1-generate-preview',
-      'server-veo:veo-3.1-generate-preview',
-    ]) {
-      const workspace: ModelConfigLayer = {
+    for (const pick of ['own-sd:seedream-5', 'server-sd:seedream-5']) {
+      const workspace = {
         source: 'workspace',
         config: {
-          providers: { 'own-veo': { preset: 'veo', apiKey: 'k' } },
-          slots: { video: pick },
+          providers: { 'own-sd': { preset: 'seedream', apiKey: 'k' } },
+          slots: { tts: pick, image: pick, video: null },
         },
-      };
-      expect(lookupFromLayers('video', { deployment, workspace })).toMatchObject({
+      } as unknown as ModelConfigLayer;
+      expect(lookupFromLayers('tts', { deployment, workspace })).toMatchObject({
         status: 'assigned',
         source: 'default',
-        providerId: 'kling',
-        modelId: 'kling-v2-6',
+        providerId: 'mm',
+        modelId: 'speech-2.8-hd',
       });
     }
   });

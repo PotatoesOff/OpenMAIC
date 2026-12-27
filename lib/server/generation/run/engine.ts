@@ -108,7 +108,6 @@ import {
   isMediaWork,
   MAX_PLACEMENT_ATTEMPTS,
   MEDIA_PLACEMENT_FAILED,
-  mayGenerate,
   mediaEvent,
   ownerAssetExists,
   placeInScene,
@@ -1599,28 +1598,17 @@ async function executeClaimedRun(
   };
 
   /**
-   * The pass queues every item it may generate that has no answer yet, as the
-   * browser's pass enqueues its tasks; an item of a kind whose slot is off is
-   * skipped (the browser leaves it to its next pass, which a Retry stands for
-   * here), and one skipped before is queued once its slot resolves.
+   * AI image and video generation were removed: every item the outline still
+   * asks for (an outline from before the removal) is answered as skipped, and
+   * its element renders as disabled.
    */
   const queueMedia = async () => {
-    const open = mediaItems().filter(({ request }) => {
-      const current = mediaCheckpoint(request.elementId);
-      return !current || current.status === 'skipped';
-    });
-    if (open.length === 0) return;
-    let connections;
-    try {
-      connections = await services.mediaConnections(owner);
-    } catch (error) {
-      await failMediaWork(error, open);
-      return;
-    }
-    const decided = open.flatMap(({ request }) => {
-      const status: 'queued' | 'skipped' = mayGenerate(connections, request) ? 'queued' : 'skipped';
-      if (mediaCheckpoint(request.elementId)?.status === status) return [];
-      const checkpoint = { mediaType: request.type, status } as GenerationRunMediaCheckpoint;
+    const decided = mediaItems().flatMap(({ request }) => {
+      if (mediaCheckpoint(request.elementId)) return [];
+      const checkpoint: GenerationRunMediaCheckpoint = {
+        mediaType: request.type,
+        status: 'skipped',
+      };
       return [{ elementId: request.elementId, checkpoint }];
     });
     if (decided.length === 0) return;
