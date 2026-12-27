@@ -207,7 +207,7 @@ function AgentVoicePill({
       <div
         onClick={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
-        className="flex items-center gap-1.5 h-6 w-[100px] rounded-full bg-muted/40 px-2.5 text-[11px] text-muted-foreground/30 shrink-0 cursor-not-allowed"
+        className="flex items-center gap-1.5 h-6 w-[100px] rounded-md bg-n-gray-bg/60 px-2.5 text-[11px] text-n-ink-3 shrink-0 cursor-not-allowed"
       >
         <VolumeX className="size-3 shrink-0" />
         <span className="truncate flex-1 text-left">{displayName}</span>
@@ -231,7 +231,7 @@ function AgentVoicePill({
           type="button"
           onClick={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
-          className="flex items-center gap-1.5 h-6 w-[100px] rounded-full bg-primary/10 hover:bg-primary/20 dark:bg-primary/25 dark:hover:bg-primary/35 px-2.5 text-[11px] text-primary/80 hover:text-primary dark:text-primary/90 transition-colors shrink-0 cursor-pointer"
+          className="flex items-center gap-1.5 h-6 w-[100px] rounded-md bg-n-gray-bg hover:bg-n-hover px-2.5 text-[11px] text-n-ink-2 hover:text-n-ink transition-colors shrink-0 cursor-pointer"
         >
           <Volume2 className="size-3 shrink-0" />
           <span className="truncate flex-1 text-left">{displayName}</span>
@@ -465,7 +465,7 @@ function TeacherVoicePill({
       <div
         onClick={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
-        className="flex items-center gap-1.5 h-6 w-[100px] rounded-full bg-muted/40 px-2.5 text-[11px] text-muted-foreground/30 shrink-0 cursor-not-allowed"
+        className="flex items-center gap-1.5 h-6 w-[100px] rounded-md bg-n-gray-bg/60 px-2.5 text-[11px] text-n-ink-3 shrink-0 cursor-not-allowed"
       >
         <VolumeX className="size-3 shrink-0" />
         <span className="truncate flex-1 text-left">{displayName}</span>
@@ -489,7 +489,7 @@ function TeacherVoicePill({
           type="button"
           onClick={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
-          className="flex items-center gap-1.5 h-6 w-[100px] rounded-full bg-primary/10 hover:bg-primary/20 dark:bg-primary/25 dark:hover:bg-primary/35 px-2.5 text-[11px] text-primary/80 hover:text-primary dark:text-primary/90 transition-colors shrink-0 cursor-pointer"
+          className="flex items-center gap-1.5 h-6 w-[100px] rounded-md bg-n-gray-bg hover:bg-n-hover px-2.5 text-[11px] text-n-ink-2 hover:text-n-ink transition-colors shrink-0 cursor-pointer"
         >
           <Volume2 className="size-3 shrink-0" />
           <span className="truncate flex-1 text-left">{displayName}</span>
@@ -694,7 +694,7 @@ export function AgentBar() {
   const avatarRow = (
     <div className="flex items-center gap-1.5 shrink-0">
       {teacherAgent && (
-        <div className="size-8 rounded-full overflow-hidden ring-2 ring-blue-400/40 dark:ring-blue-500/30 shrink-0">
+        <div className="size-8 rounded-full overflow-hidden ring-1 ring-n-line shrink-0">
           <img
             src={teacherAgent.avatar}
             alt={getAgentName(teacherAgent)}
@@ -760,10 +760,10 @@ export function AgentBar() {
         key={agent.id}
         onClick={isTeacher ? undefined : () => toggleAgent(agent.id)}
         className={cn(
-          'w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg transition-colors',
-          isTeacher ? 'bg-primary/5' : 'cursor-pointer',
-          !isTeacher && isSelected && 'bg-primary/5',
-          !isTeacher && !isSelected && 'hover:bg-muted/50',
+          'w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md transition-colors',
+          isTeacher ? 'bg-n-sel' : 'cursor-pointer',
+          !isTeacher && isSelected && 'bg-n-sel',
+          !isTeacher && !isSelected && 'hover:bg-n-hover',
         )}
       >
         <Checkbox
@@ -799,8 +799,8 @@ export function AgentBar() {
         <TooltipTrigger asChild>
           <button
             className={cn(
-              'group flex items-center gap-2 cursor-pointer rounded-full px-2.5 py-2 transition-all w-full',
-              'border border-border/50 text-muted-foreground/70 hover:text-foreground hover:bg-muted/60',
+              'group flex items-center gap-2 cursor-pointer rounded-md px-2 py-1.5 transition-colors w-full',
+              'text-n-ink-2 hover:text-n-ink hover:bg-n-hover',
             )}
             onClick={() => setOpen(!open)}
           >
@@ -831,10 +831,10 @@ export function AgentBar() {
             transition={{ duration: 0.2, ease: [0.25, 0.1, 0.25, 1] }}
             className="absolute right-0 top-full mt-1 z-50 w-96"
           >
-            <div className="rounded-2xl bg-white/95 dark:bg-slate-800/95 backdrop-blur-sm ring-1 ring-black/[0.04] dark:ring-white/[0.06] shadow-[0_1px_8px_-2px_rgba(0,0,0,0.06)] dark:shadow-[0_1px_8px_-2px_rgba(0,0,0,0.3)] px-2 py-1.5">
+            <div className="rounded-lg bg-popover shadow-n-pop px-1.5 py-1.5">
               {/* Teacher — always visible */}
               {teacherAgent && (
-                <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-primary/5 mb-2">
+                <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-md bg-n-sel mb-2">
                   <div
                     className="size-7 rounded-full overflow-hidden shrink-0 ring-1 ring-border/40"
                     style={{ boxShadow: `0 0 0 2px ${teacherAgent.color}30` }}
@@ -856,13 +856,13 @@ export function AgentBar() {
               )}
 
               {/* Mode tabs */}
-              <div className="flex rounded-lg border bg-muted/30 p-0.5 mb-2">
+              <div className="flex rounded-md bg-n-gray-bg p-0.5 mb-2">
                 <button
                   onClick={() => handleModeChange('preset')}
                   className={cn(
                     'flex-1 py-1.5 text-xs font-medium rounded-md transition-all text-center',
                     agentMode === 'preset'
-                      ? 'bg-background shadow-sm text-foreground'
+                      ? 'bg-background text-n-ink'
                       : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
@@ -873,7 +873,7 @@ export function AgentBar() {
                   className={cn(
                     'flex-1 py-1.5 text-xs font-medium rounded-md transition-all text-center flex items-center justify-center gap-1',
                     agentMode === 'auto'
-                      ? 'bg-background shadow-sm text-foreground'
+                      ? 'bg-background text-n-ink'
                       : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
@@ -891,9 +891,9 @@ export function AgentBar() {
               ) : (
                 <div className="flex flex-col items-center pt-6 pb-3 gap-4">
                   <div className="relative flex items-center justify-center">
-                    <div className="absolute size-10 rounded-full bg-violet-400/10 dark:bg-violet-400/15 animate-ping [animation-duration:3s]" />
-                    <div className="absolute size-12 rounded-full bg-violet-400/5 dark:bg-violet-400/10 animate-pulse [animation-duration:2.5s]" />
-                    <Shuffle className="relative size-5 text-violet-400 dark:text-violet-500" />
+                    <span className="flex size-9 items-center justify-center rounded-md bg-n-purple-bg">
+                      <Shuffle className="size-4 text-n-purple" />
+                    </span>
                   </div>
                   <div className="flex-1" />
                   <div className="text-center space-y-1">
