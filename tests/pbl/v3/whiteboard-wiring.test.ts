@@ -562,7 +562,7 @@ it('refreshes board state at every model request tail while preserving system pr
   await boundary(model, toTranscriptContext({ ...context, messages: afterTool }));
   const sent = streamFn.mock.calls[1][1];
   expect(resolveStreamContext(sent).systemPrompt).toBe(resolveStreamContext(first).systemPrompt);
-  expect(sent.messages).toEqual(afterTool);
+  expect(resolveStreamContext(sent).messages).toEqual(afterTool);
   expect(resolveStreamContext(sent).systemPrompt).not.toContain('CURRENT_BOARD_SENTINEL');
   expect(requestStateTail(sent)).toContain('CURRENT_BOARD_SENTINEL');
   expect(requestStateTail(sent)).toContain('"lastSeq":0');

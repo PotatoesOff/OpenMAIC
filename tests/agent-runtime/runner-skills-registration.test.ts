@@ -680,14 +680,25 @@ describe('skills runner registration', () => {
             .find((tool) => tool.name === 'read_skill')!
             .execute('read-source', { skillId: '/my-method' });
         const callProvider = () =>
-          options.streamFn({} as Parameters<StreamFn>[0], toTranscriptContext({
-            systemPrompt: options.systemPrompt,
-            messages: [],
-          }));
+          options.streamFn(
+            {} as Parameters<StreamFn>[0],
+            toTranscriptContext({
+              systemPrompt: options.systemPrompt,
+              messages: [],
+            }),
+          );
         await callProvider();
         expect(mocks.createCallLlmStreamFn.mock.results[0]!.value).toHaveBeenLastCalledWith(
           expect.anything(),
-          expect.objectContaining({ systemPrompt: expect.not.stringContaining('usk_replacement') }),
+          expect.objectContaining({
+            // Pi 1.x: the prompt is the transcript's leading system message.
+            messages: [
+              expect.objectContaining({
+                role: 'system',
+                content: expect.not.stringContaining('usk_replacement'),
+              }),
+            ],
+          }),
           undefined,
         );
         await expect(nativeRead()).rejects.toThrow('read is limited');
@@ -706,7 +717,15 @@ describe('skills runner registration', () => {
         await callProvider();
         expect(mocks.createCallLlmStreamFn.mock.results[0]!.value).toHaveBeenLastCalledWith(
           expect.anything(),
-          expect.objectContaining({ systemPrompt: expect.stringContaining('usk_replacement') }),
+          expect.objectContaining({
+            // Pi 1.x: the prompt is the transcript's leading system message.
+            messages: [
+              expect.objectContaining({
+                role: 'system',
+                content: expect.stringContaining('usk_replacement'),
+              }),
+            ],
+          }),
           undefined,
         );
         expect(await nativeRead()).toMatchObject({ details: { skill: replacement.id } });

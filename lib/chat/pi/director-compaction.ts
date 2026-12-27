@@ -1,5 +1,15 @@
 import { type AgentMessage, type StreamFn } from '@earendil-works/pi-agent-core';
-import { compact, generateSummary, DEFAULT_COMPACTION_SETTINGS, estimateContextTokens, estimateTokens, InMemorySessionRepo, prepareCompaction, shouldCompact, type CompactionSettings } from '@/lib/pi-harness';
+import {
+  compact,
+  generateSummary,
+  DEFAULT_COMPACTION_SETTINGS,
+  estimateContextTokens,
+  estimateTokens,
+  InMemorySessionRepo,
+  prepareCompaction,
+  shouldCompact,
+  type CompactionSettings,
+} from '@/lib/pi-harness';
 import {
   createModels,
   createProvider,

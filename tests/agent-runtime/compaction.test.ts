@@ -12,7 +12,16 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { type AgentMessage, type StreamFn } from '@earendil-works/pi-agent-core';
-import { convertToLlm, createCompactionSummaryMessage, DEFAULT_COMPACTION_SETTINGS, InMemorySessionRepo, Session, shouldCompact, type SessionStorage, type SessionTreeEntry } from '@/lib/pi-harness';
+import {
+  convertToLlm,
+  createCompactionSummaryMessage,
+  DEFAULT_COMPACTION_SETTINGS,
+  InMemorySessionRepo,
+  Session,
+  shouldCompact,
+  type SessionStorage,
+  type SessionTreeEntry,
+} from '@/lib/pi-harness';
 import { createAssistantMessageEventStream, type AssistantMessage } from '@earendil-works/pi-ai';
 import { PROVIDERS } from '@/lib/ai/providers';
 import {

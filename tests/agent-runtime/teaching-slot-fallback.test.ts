@@ -93,9 +93,12 @@ it.each([8192, undefined])(
       thinkingConfig: { mode: 'disabled' },
     });
     const result = await (
-      await stream(target.piModel, toTranscriptContext({
-        messages: [{ role: 'user', content: 'Continue.', timestamp: 0 }],
-      }))
+      await stream(
+        target.piModel,
+        toTranscriptContext({
+          messages: [{ role: 'user', content: 'Continue.', timestamp: 0 }],
+        }),
+      )
     ).result();
     expect(result.stopReason).toBe('stop');
     expect(result.content).toContainEqual({ type: 'text', text: 'Recovered on backup.' });

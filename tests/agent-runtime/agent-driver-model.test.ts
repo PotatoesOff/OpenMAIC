@@ -258,7 +258,10 @@ describe('agent driver model', () => {
       maxOutputTokens: 16_384,
     });
 
-    const stream = await streamFn({} as never, toTranscriptContext({ systemPrompt: 'system', messages: [], tools: [] }));
+    const stream = await streamFn(
+      {} as never,
+      toTranscriptContext({ systemPrompt: 'system', messages: [], tools: [] }),
+    );
     await drain(stream);
 
     expect(mocks.streamLLM.mock.calls[0]?.[0]?.maxOutputTokens).toBe(16_384);

@@ -63,18 +63,21 @@ describe('createCallLlmStreamFn terminal contract', () => {
     async (supportsToolImages) => {
       mocks.streamLLM.mockReturnValue(resultFrom([finish('stop')]));
       const streamFn = createCallLlmStreamFn({ languageModel: {} as never, supportsToolImages });
-      const stream = await streamFn({} as never, toTranscriptContext({
-        messages: [
-          {
-            role: 'toolResult',
-            toolCallId: 'preview',
-            toolName: 'render_scene_preview',
-            content: [{ type: 'image', data: 'cG5n', mimeType: 'image/png' }],
-            isError: false,
-            timestamp: 0,
-          },
-        ],
-      }));
+      const stream = await streamFn(
+        {} as never,
+        toTranscriptContext({
+          messages: [
+            {
+              role: 'toolResult',
+              toolCallId: 'preview',
+              toolName: 'render_scene_preview',
+              content: [{ type: 'image', data: 'cG5n', mimeType: 'image/png' }],
+              isError: false,
+              timestamp: 0,
+            },
+          ],
+        }),
+      );
       await stream.result();
       const messages = mocks.streamLLM.mock.calls[0][0].messages;
       if (supportsToolImages !== true) {
@@ -223,7 +226,11 @@ describe('createCallLlmStreamFn terminal contract', () => {
 
     let returned: ReturnType<typeof streamFn> | undefined;
     expect(() => {
-      returned = streamFn({} as never, toTranscriptContext({ systemPrompt: 'system', messages: [], tools: [] }), {});
+      returned = streamFn(
+        {} as never,
+        toTranscriptContext({ systemPrompt: 'system', messages: [], tools: [] }),
+        {},
+      );
     }).not.toThrow();
     const stream = await returned!;
     const events: AssistantMessageEvent[] = [];

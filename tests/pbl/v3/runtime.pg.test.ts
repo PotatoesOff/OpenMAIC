@@ -7921,7 +7921,9 @@ describe.skipIf(!url)('PBL v3 teaching runtime with real PG', () => {
       live,
       churn,
     );
-    await expect(refused({} as never, toTranscriptContext({ messages: [] }))).rejects.toThrow('state changed');
+    await expect(refused({} as never, toTranscriptContext({ messages: [] }))).rejects.toThrow(
+      'state changed',
+    );
     expect(modelCall).toHaveBeenCalledOnce();
   });
 

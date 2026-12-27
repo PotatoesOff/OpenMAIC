@@ -59,9 +59,7 @@ function call(id: string, name = 'demo', args: JsonObject = { value: 1 }) {
   return assistant([{ type: 'toolCall', id, name, arguments: args }], 'toolUse');
 }
 
-function calls(
-  ...toolCalls: Array<{ id: string; name: string; arguments: JsonObject }>
-) {
+function calls(...toolCalls: Array<{ id: string; name: string; arguments: JsonObject }>) {
   return assistant(
     toolCalls.map((toolCall) => ({ type: 'toolCall' as const, ...toolCall })),
     'toolUse',

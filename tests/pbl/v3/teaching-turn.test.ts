@@ -407,9 +407,12 @@ describe('the request a teaching turn sends', () => {
       () => '',
     );
     for (const text of [markdown, plain]) {
-      await send(model, toTranscriptContext({
-        messages: [user('question'), call('read_file', 'file', text), result('read_file')],
-      }));
+      await send(
+        model,
+        toTranscriptContext({
+          messages: [user('question'), call('read_file', 'file', text), result('read_file')],
+        }),
+      );
     }
     const tails = stream.mock.calls.map(([, request]) => requestStateTail(request));
     expect(tails[0]).toEqual(tails[1]);
@@ -440,7 +443,10 @@ describe('the request a teaching turn sends', () => {
       stream,
       window({ replyLength: history.replyLength }),
       () => '',
-    )(model, toTranscriptContext({ ...context, messages: [...context.messages, user('new question')] }));
+    )(
+      model,
+      toTranscriptContext({ ...context, messages: [...context.messages, user('new question')] }),
+    );
     expect(requestStateTail(stream.mock.calls[1]![1])).toContain('120 remaining');
     expect(stream.mock.calls[0]![2]).toBeUndefined();
   });
@@ -457,7 +463,7 @@ describe('the request a teaching turn sends', () => {
     );
     await request(model, toTranscriptContext(context));
     const sent = streamFn.mock.calls[0]![1];
-    expect(sent.messages).toEqual([input]);
+    expect(resolveStreamContext(sent).messages).toEqual([input]);
     // The step prompt is the stable head; earlier steps follow it as quoted reference.
     expect(resolveStreamContext(sent).systemPrompt!.startsWith('STEP PROMPT\n')).toBe(true);
     expect(resolveStreamContext(sent).systemPrompt).toContain('I chose a formatted string.');
@@ -481,8 +487,10 @@ describe('the request a teaching turn sends', () => {
     const [first, second] = streamFn.mock.calls.map((sent) => sent[1]);
     expect(requestStateTail(first!)).toContain('"pendingRun":null');
     expect(requestStateTail(second!)).toContain('"pendingRun":"build-7"');
-    expect(resolveStreamContext(second!).systemPrompt).toBe(resolveStreamContext(first!).systemPrompt);
-    expect(second!.messages).toEqual(first!.messages);
+    expect(resolveStreamContext(second!).systemPrompt).toBe(
+      resolveStreamContext(first!).systemPrompt,
+    );
+    expect(resolveStreamContext(second!).messages).toEqual(resolveStreamContext(first!).messages);
   });
 
   it('leaves a finished empty reply out of the request, and in the transcript', async () => {
@@ -491,8 +499,12 @@ describe('the request a teaching turn sends', () => {
     const followUp = user('Are you there?', 4);
     const context: Context = { systemPrompt: 'STEP PROMPT', messages: [input, empty, followUp] };
     const streamFn = vi.fn<StreamFn>();
-    await withTeachingRequest(streamFn, window({ studentTurns: 2 }), () => '')(model, toTranscriptContext(context));
-    expect(streamFn.mock.calls[0]![1].messages).toEqual([input, followUp]);
+    await withTeachingRequest(
+      streamFn,
+      window({ studentTurns: 2 }),
+      () => '',
+    )(model, toTranscriptContext(context));
+    expect(resolveStreamContext(streamFn.mock.calls[0]![1]).messages).toEqual([input, followUp]);
     expect(context.messages).toEqual([input, empty, followUp]);
   });
 
@@ -515,12 +527,15 @@ describe('the request a teaching turn sends', () => {
       streamFn,
       window({ studentTurns: 2 }),
       () => '',
-    )(model, toTranscriptContext({
-      systemPrompt: 'STEP PROMPT',
-      messages,
-    }));
+    )(
+      model,
+      toTranscriptContext({
+        systemPrompt: 'STEP PROMPT',
+        messages,
+      }),
+    );
     // A finished frame with no words and no call would be rejected by strict providers.
-    expect(streamFn.mock.calls[0]![1].messages).toEqual([...kept, followUp]);
+    expect(resolveStreamContext(streamFn.mock.calls[0]![1]).messages).toEqual([...kept, followUp]);
     expect(messages).toHaveLength(7);
   });
 
@@ -532,13 +547,16 @@ describe('the request a teaching turn sends', () => {
     const history = window({ initialContext: '\nThis run: {}' });
     expect(prepareTeachingContinuation(agent, history, INSTRUCTION)).toBe(true);
     const streamFn = vi.fn<StreamFn>();
-    await withTeachingRequest(streamFn, history, () => live({ pendingRun: null }))(model, toTranscriptContext({
-      systemPrompt: 'STEP PROMPT',
-      messages: agent.state.messages as Message[],
-    }));
+    await withTeachingRequest(streamFn, history, () => live({ pendingRun: null }))(
+      model,
+      toTranscriptContext({
+        systemPrompt: 'STEP PROMPT',
+        messages: agent.state.messages as Message[],
+      }),
+    );
     const sent = streamFn.mock.calls[0]![1];
     // The reply is not replayed as an assistant frame, and no learner frame is invented.
-    expect(sent.messages).toEqual([input]);
+    expect(resolveStreamContext(sent).messages).toEqual([input]);
     expect(resolveStreamContext(sent).systemPrompt).toBe('STEP PROMPT');
     const tail = requestStateTail(sent);
     expect(tail.split(INSTRUCTION)).toHaveLength(2);
@@ -554,7 +572,12 @@ describe('the request a teaching turn sends', () => {
     const liveContext = vi.fn(() => facts.shift()!);
     const projector = vi.fn(async (prepared: Context) => prepared);
     const streamFn = vi.fn<StreamFn>();
-    await withTeachingRequest(streamFn, window(), liveContext, projector)(model, toTranscriptContext(context));
+    await withTeachingRequest(
+      streamFn,
+      window(),
+      liveContext,
+      projector,
+    )(model, toTranscriptContext(context));
     expect(projector).toHaveBeenCalledTimes(2);
     expect(requestStateTail(projector.mock.calls[0]![0])).toContain('"revision":1');
     expect(requestStateTail(projector.mock.calls[1]![0])).toContain('"revision":2');
@@ -571,9 +594,12 @@ describe('the request a teaching turn sends', () => {
       window(),
       () => live({ revision: 1 }),
       projector,
-    )(model, toTranscriptContext({
-      messages: [user('Write it.')],
-    }));
+    )(
+      model,
+      toTranscriptContext({
+        messages: [user('Write it.')],
+      }),
+    );
     expect(projector).toHaveBeenCalledOnce();
     expect(streamFn).toHaveBeenCalledOnce();
   });
@@ -600,7 +626,9 @@ describe('the request a teaching turn sends', () => {
       return '';
     });
     await expect(
-      request(model, toTranscriptContext({ messages: [user('Write it.')] }), { signal: controller.signal }),
+      request(model, toTranscriptContext({ messages: [user('Write it.')] }), {
+        signal: controller.signal,
+      }),
     ).rejects.toThrow();
     expect(streamFn).not.toHaveBeenCalled();
   });
@@ -1595,10 +1623,13 @@ describe('what the host records when a teaching turn ends', () => {
           streamFn,
           config.historyWindow,
           config.liveContext,
-        )(model, toTranscriptContext({
-          systemPrompt: config.systemPrompt,
-          messages: [entered],
-        }));
+        )(
+          model,
+          toTranscriptContext({
+            systemPrompt: config.systemPrompt,
+            messages: [entered],
+          }),
+        );
         const sent = streamFn.mock.calls[0]![1];
         // The fact changes within a turn, so it rides in the tail and the head stays stable.
         expect(resolveStreamContext(sent).systemPrompt).toBe(config.systemPrompt);

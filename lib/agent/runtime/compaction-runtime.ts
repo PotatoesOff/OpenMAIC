@@ -33,7 +33,22 @@
  * caller's resolved connection — no new model routing is introduced.
  */
 import { type AgentMessage, type StreamFn } from '@earendil-works/pi-agent-core';
-import { compact, convertToLlm, createCompactionSummaryMessage, DEFAULT_COMPACTION_SETTINGS, estimateTokens, generateSummary, InMemorySessionRepo, Session, prepareCompaction, serializeConversation, shouldCompact, type CompactionPreparation, type CompactionSettings, type SessionTreeEntry } from '@/lib/pi-harness';
+import {
+  compact,
+  convertToLlm,
+  createCompactionSummaryMessage,
+  DEFAULT_COMPACTION_SETTINGS,
+  estimateTokens,
+  generateSummary,
+  InMemorySessionRepo,
+  Session,
+  prepareCompaction,
+  serializeConversation,
+  shouldCompact,
+  type CompactionPreparation,
+  type CompactionSettings,
+  type SessionTreeEntry,
+} from '@/lib/pi-harness';
 import {
   type Api,
   type AssistantMessageEventStream,

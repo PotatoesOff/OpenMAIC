@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NextRequest } from 'next/server';
-import { convertToLlm } from '@/lib/pi-harness';
 
 const COURSEWARE_REFERENCE_FLAG = 'NEXT_PUBLIC_COURSEWARE_REFERENCE_ENABLED';
 let originalCoursewareReferenceFlag: string | undefined;
@@ -546,6 +545,8 @@ describe('POST /api/chat/pi cue_user', () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toContain('no-transform');
+    // The harness is app source since pi 1.0, so take it from the same module graph as the route.
+    const { convertToLlm } = await import('@/lib/pi-harness');
     expect(directorOptions?.convertToLlm).toBe(convertToLlm);
     expect(childOptions.every((options) => options.convertToLlm === undefined)).toBe(true);
   });

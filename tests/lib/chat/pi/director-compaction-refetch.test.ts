@@ -67,11 +67,7 @@ function assistantText(text: string): AssistantMessage {
   };
 }
 
-function assistantToolCall(
-  id: string,
-  name: string,
-  args: JsonObject,
-): AssistantMessage {
+function assistantToolCall(id: string, name: string, args: JsonObject): AssistantMessage {
   return {
     ...assistantText(''),
     content: [{ type: 'toolCall', id, name, arguments: args }],
