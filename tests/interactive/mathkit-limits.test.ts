@@ -2,6 +2,9 @@ import { parseHTML } from 'linkedom';
 import { describe, expect, it } from 'vitest';
 
 import {
+  comparisonSlideSvg,
+  limitPanelSvg,
+  SLIDE_THEMES,
   approachPoints,
   limitExplorer,
   limitReadout,
@@ -87,5 +90,27 @@ describe('mathkit limit explorer', () => {
     const processed = postProcessInteractiveHtml(html);
     expect(processed).toContain('id="widget-config"');
     expect(processed).toContain('limitExplorer');
+  });
+});
+
+describe('mathkit slide parts', () => {
+  it('draws a three-panel comparison slide with both themes', () => {
+    for (const theme of Object.values(SLIDE_THEMES)) {
+      const panel = limitPanelSvg(
+        { f: (x: number) => (x * x - 1) / (x - 1), marks: [{ y: 2, open: true, side: 'right' }] },
+        { a: 1, xRange: [0, 2], yRange: [0, 4], theme, animate: true },
+      );
+      expect(panel).toContain('animateMotion');
+      expect(panel).toContain('f = 1.999');
+      const slide = comparisonSlideSvg({
+        title: 'A limit',
+        subtitle: 'From the {left:left} and the {right:right}',
+        theme,
+        panels: [{ figure: panel, heading: 'Hole', formula: 'f(x)', text: 'Both sides reach 2.' }],
+      });
+      expect(slide).toContain(`fill="${theme.left}" font-weight="700">left`);
+      expect(slide).toContain('<g transform=');
+      expect(slide).not.toContain('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300');
+    }
   });
 });
