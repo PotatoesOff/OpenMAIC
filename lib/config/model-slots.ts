@@ -122,21 +122,6 @@ export function isSlotId(value: string): value is SlotId {
   return SLOT_BY_ID.has(value);
 }
 
-/**
- * Slots earlier versions had and this build removed, with why. A
- * configuration that still assigns, locks or lists one keeps loading: the
- * entry is ignored and a notice says so.
- */
-export const RETIRED_SLOTS: Readonly<Record<string, string>> = {
-  image: 'AI image generation was removed from this build',
-  video: 'AI video generation was removed from this build',
-};
-
-/** Why a slot (or capability) was removed, when it is one this build retired. */
-export function retiredSlotReason(value: string): string | undefined {
-  return Object.hasOwn(RETIRED_SLOTS, value) ? RETIRED_SLOTS[value] : undefined;
-}
-
 /** The slot itself followed by its ancestors, ending at the capability root. */
 export function slotLineage(id: SlotId): SlotId[] {
   const lineage: SlotId[] = [];

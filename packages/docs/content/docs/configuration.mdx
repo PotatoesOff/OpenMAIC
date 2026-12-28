@@ -92,7 +92,7 @@ Each entry under `providers` declares one provider. The key is its id, which slo
 | --- | --- | --- |
 | `preset` | Yes | Which built-in preset this provider uses. See [Supported models → Presets](./supported-models.mdx#presets). |
 | `apiKey` | Usually | The API key. Keyless services (local servers, Brave, SearXNG, unpdf) omit it. |
-| `baseUrl` | Some presets | Endpoint to call instead of the preset's own. Required for `openai-compatible`, `azure`, `searxng` and `mineru`. |
+| `baseUrl` | Some presets | Endpoint to call instead of the preset's own. Required for `openai-compatible`, `searxng` and `mineru`. |
 | `models` | For server-managed credentials | Authorized model ids. Deployment slot defaults/fallbacks for the capability are also authorized; catalogues and workspace assignments do not grant additional models. For chat providers, an entry may also be an object `{ id, vision: true }` to declare image support for models the built-in catalogue does not know (the catalogue still wins when it knows the model). |
 | `modelVision` | No | Chat providers only. Map of `modelId: boolean` declaring opt-in image support for chat models this provider serves (also populated from `{ id, vision }` entries in `models`). Catalogue metadata still wins when the catalogue knows the model; unknown models stay unsupported by default. |
 | `compat` | No | Chat providers that pi-ai serves (`openrouter`, `openai-compatible`, `ollama`, `lemonade`). How the server differs from OpenAI's chat API, as pi-ai's `openai-completions` compat settings, for example `supportsUsageInStreaming: false`, `thinkingFormat: qwen` or `maxTokensField: max_tokens`. pi-ai detects the rest from the base URL (OpenRouter included). An unknown setting or a wrong value stops the server at startup, named by its field. |
@@ -118,19 +118,7 @@ providers:
 
 Most presets cover one capability, following the built-in registries: the `openai` preset is chat only, and OpenAI speech and transcription are the `openai-tts` and `openai-whisper` presets. Declare one provider per capability, and reference the same `${VAR}` when one key covers several. A `baseUrl` on a provider replaces the endpoint for every capability that provider covers.
 
-Chat goes only to OpenAI-compatible endpoints: the `openai`, `openrouter`, `ollama`, `lemonade` and `openai-compatible` presets. Other vendors' models (Anthropic, Google, DeepSeek, Kimi, Qwen and the rest) are reached through OpenRouter or another OpenAI-compatible endpoint. See [Removed providers](#removed-providers) for what happens to a configuration that still names one.
-
-### Removed providers
-
-This build sends chat only to OpenAI-compatible endpoints and has no plan sign-ins. A configuration written for an earlier version still loads; what it names that is gone is left out, with a notice at startup:
-
-- **Plans**: token plans and plan sign-ins (`tokendance`, `minimax-intl`, `volcengine-ark`, `xiaomi-token-plan`, `xiaomi-intl`, `kimi-coding-plan`, `kimi-intl`, `deepseek-token-plan`, `chatgpt-plan`, `olive`) and the Olive speech and document services. A provider with one of these presets stays declared and resolves nothing; the slots assigned to it follow their parents again. Use an API key with OpenRouter or another OpenAI-compatible endpoint. ChatGPT plan tables stay in an existing database and are no longer read.
-- **Vendor chat**: the chat presets `azure`, `atlascloud`, `anthropic`, `bedrock`, `google`, `glm`, `qwen`, `minimax`, `siliconflow`, `doubao`, `grok`, `tencent-hunyuan` and `xiaomi` are treated the same way. Reach those models through OpenRouter (`openrouter:anthropic/claude-sonnet-4.6`, `openrouter:google/gemini-2.5-pro`, …) or point an `openai-compatible` provider at the vendor's own OpenAI-compatible endpoint.
-- **DeepSeek and Kimi**: the `deepseek` and `kimi` presets keep web search and web fetch, but no longer serve chat. A chat slot assigned to one follows its parent again, with a notice that names the provider; their search and fetch assignments keep working.
-- **Web search**: Claude, MiniMax and Doubao web search are removed with their chat providers. Their `WEB_SEARCH_*` variables are reported as unused.
-- **Variables**: a legacy variable of a removed provider that is still set (`ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, …) configures nothing; startup names it with the other legacy provider settings, and names `WEB_SEARCH_CLAUDE_*`, `WEB_SEARCH_MINIMAX_*` and `WEB_SEARCH_DOUBAO_*` as unused. `OPENMAIC_CHAT_TRANSPORT` is gone: every chat call goes through pi-ai.
-
-Settings a browser stored for these providers are not imported; Settings → Model Services lists them with the reason until they are discarded.
+Chat goes only to OpenAI-compatible endpoints: the `openai`, `openrouter`, `ollama`, `lemonade` and `openai-compatible` presets. Other vendors' models (Anthropic, Google, DeepSeek, Kimi, Qwen and the rest) are reached through OpenRouter or another OpenAI-compatible endpoint. A preset this build does not have (an older vendor or plan preset) is an unknown preset, and the server does not start until the file stops naming it.
 
 ### Slots
 
@@ -255,7 +243,7 @@ The model settings in the web app read and edit the same tree for the current wo
 - **Model Services**: one tab per capability (language models, text to speech, speech recognition, document parsing, web search) lists its services. Providers from `openmaic.yml` are shown read-only and without anything about their keys. A service the workspace sets up becomes a workspace provider: its key is write-only and shown only as a mask such as `…abcd`, a custom endpoint is possible for language models only (Azure Speech takes its official regional endpoint, such as `https://<region>.tts.speech.microsoft.com`), and self-hosted services and key pairs are configured in `openmaic.yml`. The test buttons check the saved provider on the server.
 - **Course Model Config**: the main model is the `llm` slot and each pipeline stage is its own slot (following the main model means the stage has no assignment of its own); the speech, search and transcription switches set their slot to `null`. A locked slot is one read-only line, and a slot on a server default offers **Reset to server default** once a user has changed it.
 
-Provider settings that a browser stored in earlier versions (providers with their keys and base URLs, the chosen model and each capability's selection) are imported into the workspace once. The import never replaces an existing workspace setting or a slot in a subtree `openmaic.yml` locks, and it skips items that `allowUserKeys: false` or validation refuses. After a 2xx answer, only what the workspace now holds leaves the browser: every item the server skipped (a custom endpoint for a media service, a preset a workspace may not use, a provider id the deployment declares, ...) is kept in this browser with its key, never sent again, announced once, and listed in Settings → Model Services with the reason until it is set up again or discarded. An Azure Speech provider with its regional endpoint is imported. A 400 refuses the whole proposal: it is not sent again, and its items are kept in this browser with their keys and listed like the skipped ones. An unreadable proposal is dropped. The proposal stays in the browser for a later attempt only on 401, 404, 409, a 5xx or a network error. Speech input that was explicitly switched off becomes `asr: null`, and narration switched off while a usable provider for it was set up becomes `tts: null`. Image and video settings from earlier versions are left behind (a slot `openmaic.yml` locks is left as it is), and so are token plans and chat providers this build no longer serves (see [Removed providers](#removed-providers)). These have to be set up again by hand: per-stage models (in Course Model Config, or `slots` in `openmaic.yml`), thinking settings (`thinking` on a slot), custom speech and transcription providers and AliDocMind's key pair (in `openmaic.yml`; they are kept in the browser and listed with the skipped items), the VoxCPM backend (`options.backend`), and Baidu search sub-sources (the server's defaults apply). Research switched off is not carried over (it only stopped course research; chat and the agent kept searching), nor is a switch that was off only by default: each capability now runs whenever its slot resolves.
+Provider settings that a browser stored in earlier versions (providers with their keys and base URLs, the chosen model and each capability's selection) are imported into the workspace once. The import never replaces an existing workspace setting or a slot in a subtree `openmaic.yml` locks, and it skips items that `allowUserKeys: false` or validation refuses. After a 2xx answer, only what the workspace now holds leaves the browser: every item the server skipped (a custom endpoint for a media service, a preset a workspace may not use, a provider id the deployment declares, ...) is kept in this browser with its key, never sent again, announced once, and listed in Settings → Model Services with the reason until it is set up again or discarded. An Azure Speech provider with its regional endpoint is imported. A 400 refuses the whole proposal: it is not sent again, and its items are kept in this browser with their keys and listed like the skipped ones. An unreadable proposal is dropped. The proposal stays in the browser for a later attempt only on 401, 404, 409, a 5xx or a network error. Speech input that was explicitly switched off becomes `asr: null`, and narration switched off while a usable provider for it was set up becomes `tts: null`. Image and video settings from earlier versions are left behind (a slot `openmaic.yml` locks is left as it is), and so are token plans and chat providers this build no longer serves. These have to be set up again by hand: per-stage models (in Course Model Config, or `slots` in `openmaic.yml`), thinking settings (`thinking` on a slot), custom speech and transcription providers and AliDocMind's key pair (in `openmaic.yml`; they are kept in the browser and listed with the skipped items), the VoxCPM backend (`options.backend`), and Baidu search sub-sources (the server's defaults apply). Research switched off is not carried over (it only stopped course research; chat and the agent kept searching), nor is a switch that was off only by default: each capability now runs whenever its slot resolves.
 
 A workspace is an owner in the sense of the [persistence documentation](./deployment.mdx#server-side-persistence-postgresql): with the default Docker Compose setup (single-user mode) there is one workspace, and in a multi-user deployment each signed-in account has its own.
 
@@ -364,7 +352,7 @@ Starting in 1.6.0, startup logs the names of detected legacy provider settings a
 
 | Legacy setting | `openmaic.yml` |
 | --- | --- |
-| Provider variables (`OPENAI_API_KEY`, `TTS_MINIMAX_API_KEY`, …) and `server-providers.yml` | Deployment providers (read-only in the model settings). The provider id is the preset id, which is the legacy provider id. Chat providers this build no longer serves are left behind with a notice; see [Removed providers](#removed-providers) |
+| Provider variables (`OPENAI_API_KEY`, `TTS_MINIMAX_API_KEY`, …) and `server-providers.yml` | Deployment providers (read-only in the model settings). The provider id is the preset id, which is the legacy provider id. Chat goes only to OpenAI-compatible presets (`openai`, `openrouter`, `ollama`, `lemonade`, `openai-compatible`) |
 | `<PREFIX>_MODELS` | The provider's `models` |
 | `DEFAULT_MODEL` | Set a workspace-overridable default in `slots.llm`. Set `slots.agent: null` to keep the agent off. |
 | `MODEL_FALLBACK` | Set `slots.llm.fallback` when declaring the primary model in `slots.llm.model`. |
@@ -599,7 +587,7 @@ These reference tables describe the legacy names for migration. Declare provider
 
 ### LLM providers
 
-Cloud providers generally use three environment variables: an API key, a base URL, and a model list. The API key is usually required; the base URL and model list are optional. Ollama and Lemonade do not require an API key. Only the OpenAI, OpenRouter, Ollama and Lemonade prefixes still configure chat; the others are listed for migration and are reported as unused (see [Removed providers](#removed-providers)).
+Cloud providers generally use three environment variables: an API key, a base URL, and a model list. The API key is usually required; the base URL and model list are optional. Ollama and Lemonade do not require an API key. Only the OpenAI, OpenRouter, Ollama and Lemonade prefixes configure chat.
 
 ```bash
 OPENAI_API_KEY=sk-...
@@ -616,7 +604,7 @@ Supported provider prefixes:
 | `OLLAMA_`          | Ollama (local)                                |
 | `LEMONADE_`        | Lemonade (local)                              |
 
-Removed, reported as unused: `AZURE_OPENAI_`, `ANTHROPIC_`, `GOOGLE_`, `QWEN_`, `MINIMAX_`, `GLM_`, `SILICONFLOW_`, `DOUBAO_`, `GROK_`, `TENCENT_`, `TENCENT_HUNYUAN_`, `XIAOMI_`, `MIMO_`, `ATLASCLOUD_`, `TOKENDANCE_` and the `BEDROCK_`/`AWS_BEARER_TOKEN_BEDROCK` variables. `DEEPSEEK_` and `KIMI_` keys still serve web search and web fetch.
+`DEEPSEEK_` and `KIMI_` keys serve web search and web fetch.
 
 To connect another OpenAI-compatible LLM service, declare an `openai-compatible` provider with its `baseUrl` and `models` in `openmaic.yml`, or add one with **Add provider** under **Settings → Model Services → LLM**.
 
@@ -719,7 +707,7 @@ slots:
 
 ### Image and video generation
 
-This build does not generate images or videos with AI. Image and video presets, the `image` and `video` slots, `IMAGE_*` and `VIDEO_*` variables and the `image` and `video` sections of `server-providers.yml` from earlier versions are ignored, and the server names any it finds at startup. Slides use uploaded images and images from the course materials.
+This build does not generate images or videos with AI. There are no image or video presets or slots: `openmaic.yml` that names one does not load, and `IMAGE_*` and `VIDEO_*` variables are not read. Slides use uploaded images and images from the course materials.
 
 ### Document and media parsing
 
@@ -842,7 +830,7 @@ web-search:
 
 ## Model authorization for server-managed providers
 
-For providers that use deployment credentials to send a selected model upstream, set an explicit `models` list in `openmaic.yml` (`providers.<id>.models`). This applies to chat, image, video, text to speech, speech recognition and model-based web search. Model ids match exactly, including case, after surrounding whitespace is removed at configuration load. Deterministic adapter aliases use the declared model id for authorization. Requests for unlisted models return HTTP 403 with `PROVIDER_DISABLED` and the message “This model is not authorized for server-managed credentials”.
+For providers that use deployment credentials to send a selected model upstream, set an explicit `models` list in `openmaic.yml` (`providers.<id>.models`). This applies to chat, text to speech, speech recognition and model-based web search. Model ids match exactly, including case, after surrounding whitespace is removed at configuration load. Deterministic adapter aliases use the declared model id for authorization. Requests for unlisted models return HTTP 403 with `PROVIDER_DISABLED` and the message “This model is not authorized for server-managed credentials”.
 
 **Breaking change:** without an explicit list, only deployment default/fallback models and the primary/fallback models referenced by slots for that capability are usable. A provider-only media slot grants its single adapter default model; it does not grant the preset's catalogue. Workspace assignments cannot expand the deployment's authorized set. Voice registration and synthesis must also authorize any model selected for voice compatibility.
 
@@ -893,7 +881,7 @@ slots:
   webSearch: kimi
 ```
 
-The `kimi-coding-plan` preset was removed with the other plans. `WEB_SEARCH_KIMI_ENABLED=false` disables Kimi search even when a slot assigns it.
+`WEB_SEARCH_KIMI_ENABLED=false` disables Kimi search even when a slot assigns it.
 
 
 Endpoint selection follows the base path: after removing trailing slashes, a path ending in `/coding/v1` uses `/search`; otherwise it uses `/tools/search_pro`. Custom proxies configured by the deployment must preserve that path layout.

@@ -8,12 +8,7 @@
  * nearer.
  */
 import { ModelAuthorizationError } from './model-authorization';
-import {
-  retiredSlotReason,
-  slotForStage,
-  type SlotCapability,
-  type SlotId,
-} from '@/lib/config/model-slots';
+import { slotForStage, type SlotCapability, type SlotId } from '@/lib/config/model-slots';
 import { PROVIDER_MIGRATION_NOTICE } from '@/lib/config/provider-migration';
 import { createLogger } from '@/lib/logger';
 import type { LlmStage } from '@/lib/server/model-routes';
@@ -24,8 +19,6 @@ import type { ModelConfigFile } from './openmaic-yml';
 import {
   resolveModelReference,
   resolveSlot,
-  retiredChatProviderIds,
-  retiredProviderIds,
   SlotResolutionError,
   withoutAssignmentsNaming,
   type ModelConfigLayer,
@@ -174,9 +167,7 @@ export function workspaceOnlyProviders(
 }
 
 /**
- * The workspace layer as the deployment lets it count. Assignments that name
- * a provider whose preset this build retired (the workspace's own or the
- * deployment's) are left out, so those slots follow their parents again. With
+ * The workspace layer as the deployment lets it count. With
  * `allowUserKeys: false`, providers a workspace added earlier are not used:
  * they are left out, with the assignments that name them (an assignment whose
  * fallback alone names one keeps its model).
@@ -186,38 +177,12 @@ export function usableWorkspace(
   deployment: ModelConfigLayer | null,
 ): ModelConfigLayer | null {
   if (!stored) return stored;
-  const retired = retiredProviderIds([deployment, stored]);
-  const retiredChat = retiredChatProviderIds([deployment, stored]);
-  const retiredSlots = Object.keys(stored.config.slots ?? {}).filter((slot) =>
-    retiredSlotReason(slot),
-  );
-  const workspace: ModelConfigLayer =
-    retired.size || retiredChat.size || retiredSlots.length
-      ? {
-          ...stored,
-          config: {
-            ...stored.config,
-            slots: withoutAssignmentsNaming(
-              withoutAssignmentsNaming(
-                Object.fromEntries(
-                  Object.entries(stored.config.slots ?? {}).filter(
-                    ([slot]) => !retiredSlotReason(slot),
-                  ),
-                ),
-                retired,
-              ),
-              retiredChat,
-              'chat',
-            ),
-          } as ModelConfigFile,
-        }
-      : stored;
-  if (userKeysAllowed(deployment)) return workspace;
-  const own = workspaceOnlyProviders(workspace, deployment);
-  if (!own.size && !workspace.config.providers) return workspace;
-  const slots = withoutAssignmentsNaming(workspace.config.slots, own);
-  const { providers: _providers, ...rest } = workspace.config;
-  return { ...workspace, config: { ...rest, slots } as ModelConfigFile };
+  if (userKeysAllowed(deployment)) return stored;
+  const own = workspaceOnlyProviders(stored, deployment);
+  if (!own.size && !stored.config.providers) return stored;
+  const slots = withoutAssignmentsNaming(stored.config.slots, own);
+  const { providers: _providers, ...rest } = stored.config;
+  return { ...stored, config: { ...rest, slots } as ModelConfigFile };
 }
 
 /** The resolution over given layers; {@link lookupSlot} gathers them for a workspace. */

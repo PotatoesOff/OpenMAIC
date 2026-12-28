@@ -1875,8 +1875,6 @@ export type ConfiguredProvider = {
       registryId?: string;
     }
   >;
-  /** What the account behind the key does not have, as its vendor reported. */
-  unsupportedCapabilities?: ProviderCapability[];
   /** Only on a provider of the owner. Never the key itself. */
   key?: {
     set: boolean;

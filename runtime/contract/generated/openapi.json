@@ -14357,11 +14357,6 @@
             },
             "description": "What it offers, by capability, with the models to pick from."
           },
-          "unsupportedCapabilities": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/ProviderCapability" },
-            "description": "What the account behind the key does not have, as its vendor reported."
-          },
           "key": {
             "type": "object",
             "required": ["set"],

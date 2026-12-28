@@ -22,14 +22,11 @@ import { sandboxConfigurationSchema } from '@/lib/sandbox/config-schema';
 import {
   getSlot,
   isSlotId,
-  retiredSlotReason,
   slotRefusesThinkingEffort,
-  type SlotCapability,
   type SlotId,
 } from '@/lib/config/model-slots';
 import { getProviderPreset } from '@/lib/config/provider-presets';
 import { deploymentAuthorizedModels } from './model-authorization';
-import { removedChatReason, retiredPresetReason } from '@/lib/config/preset-ids';
 import { VALID_LEVELS, VALID_MODES } from '@/lib/server/model-routes';
 import { THINKING_EFFORTS } from '@/lib/types/provider';
 
@@ -123,18 +120,6 @@ export const providerOptionsSchema = z.record(
 
 export type ProviderOptions = z.infer<typeof providerOptionsSchema>;
 
-const SLOT_CAPABILITIES = [
-  'chat',
-  'tts',
-  'asr',
-  'webSearch',
-  'webFetch',
-  'document',
-] as const satisfies readonly SlotCapability[];
-
-/** Capabilities earlier files could list, still accepted and ignored (see RETIRED_SLOTS). */
-const RETIRED_CAPABILITIES = ['image', 'video'] as const;
-
 const providerVoicesSchema = z
   .array(
     z
@@ -212,18 +197,6 @@ const rawProviderSchema = z
      */
     options: providerOptionsSchema.optional(),
     voices: providerVoicesSchema.optional(),
-    /**
-     * Capabilities of its preset the account behind the key does not have,
-     * as the plan's vendor reported when the key was saved (a token plan tier
-     * without video, for example). The provider does not offer them.
-     */
-    unsupportedCapabilities: z
-      .array(z.enum([...SLOT_CAPABILITIES, ...RETIRED_CAPABILITIES]))
-      .min(1)
-      .transform((list) =>
-        list.filter((capability): capability is SlotCapability => !retiredSlotReason(capability)),
-      )
-      .optional(),
   })
   .strict();
 
@@ -428,11 +401,7 @@ function crossCheck(
     const at = `providers.${id}.preset`;
     const preset = getProviderPreset(provider.preset);
     if (!preset) {
-      // A retired preset does not stop the server: the deployment layer
-      // leaves the provider unused and says so (deployment-layer.ts).
-      if (!retiredPresetReason(provider.preset)) {
-        issues.push(`${at}: unknown preset ${shown(provider.preset, at)}`);
-      }
+      issues.push(`${at}: unknown preset ${shown(provider.preset, at)}`);
       continue;
     }
     if (provider.voices && !preset.capabilities.tts) {
@@ -513,15 +482,8 @@ function crossCheck(
     const preset = getProviderPreset(provider.preset);
     const capability = getSlot(slot).capability;
     if (preset && !preset.capabilities[capability]) {
-      // Chat of a vendor this build no longer calls directly does not stop
-      // the server: the deployment layer drops it and says so.
-      if (capability === 'chat' && removedChatReason(preset.id)) return;
       issues.push(
         `${at}: provider ${shown(providerId, at)} (preset "${preset.id}") does not offer ${capability}`,
-      );
-    } else if (provider.unsupportedCapabilities?.includes(capability)) {
-      issues.push(
-        `${at}: provider ${shown(providerId, at)} does not offer ${capability} on its account's plan`,
       );
     }
   };
@@ -530,7 +492,7 @@ function crossCheck(
     const written = config.slots ?? {};
     config.lock.forEach((slot, index) => {
       const at = `lock.${index}`;
-      if (slot === 'sandbox' || retiredSlotReason(slot)) return;
+      if (slot === 'sandbox') return;
       if (!isSlotId(slot)) {
         issues.push(`${at}: unknown slot ${shown(slot, at)}`);
       } else if (!Object.hasOwn(written, slot)) {
@@ -578,7 +540,7 @@ function checkKeys(document: Record<string, unknown>, issues: string[]): void {
   }
   if (isPlainMapping(document.slots)) {
     for (const slot of Object.keys(document.slots)) {
-      if (!isSlotId(slot) && !retiredSlotReason(slot)) issues.push(`slots.${slot}: unknown slot`);
+      if (!isSlotId(slot)) issues.push(`slots.${slot}: unknown slot`);
     }
   }
 }

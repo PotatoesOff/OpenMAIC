@@ -7,11 +7,11 @@ description: 開源版 OpenMAIC 的內建模型與 provider 清單。
 
 ## 範本
 
-本版本只將對話送往相容 OpenAI 的端點：Token Plan、方案登入和其他廠商的對話預設已移除，其他廠商的模型透過 OpenRouter 或其他相容 OpenAI 的端點使用。仍寫著它們的設定會照常載入並給出提示，請見[已移除的服務商](./configuration.mdx#removed-providers)。
+本版本只將對話送往相容 OpenAI 的端點（OpenAI、OpenRouter、Ollama、Lemonade 或其他相容 OpenAI 的服務）；其他廠商的模型透過 OpenRouter 使用。本版本沒有 Token Plan 或方案登入。
 
 範本（preset）是內建的供應商樣板：哪家廠商、哪個端點，以及一個帳號涵蓋哪些能力。`openmaic.yml` 或模型設定中的每個供應商都要指定一個範本。
 
-**單一能力範本**使用下方各表中的 provider ID，每種能力一個：`openai` 是 OpenAI 對話，OpenAI 的圖像、語音合成和語音辨識分別是 `openai-image`、`openai-tts` 和 `openai-whisper`。有三個 ID 因為已被其他範本占用而與 registry ID 不同：MiniMax 網路搜尋是 `minimax-search`，豆包網路搜尋是 `doubao-search`，Lemonade 圖像生成是 `lemonade-image`。
+**單一能力範本**使用下方各表中的 provider ID，每種能力一個：`openai` 是 OpenAI 對話，OpenAI 的語音合成和語音辨識分別是 `openai-tts` 和 `openai-whisper`。
 
 `openai-compatible` 用於連接任何 OpenAI 相容的對話服務：需要填寫 `baseUrl`，模型設定中提供的就是它的 `models` 清單。
 
@@ -26,7 +26,7 @@ description: 開源版 OpenMAIC 的內建模型與 provider 清單。
 | 網頁擷取 | `builtin`、`deepseek`、`firecrawl`、`jina`、`kimi` |
 | 文件解析 | `unpdf`、`mineru`、`mineru-cloud`、`alidocmind`、`minicpm-ocr`、`deepseek-ocr` |
 
-`openai-compatible`、`searxng` 和 `mineru` 需要 `baseUrl`；`alidocmind` 使用 `credentials`（金鑰對）驗證；`minicpm-ocr` 預設使用託管 API，自架 Web Demo 透過 `baseUrl` 指向。自架的 TTS、ASR、圖像、搜尋和文件範本、金鑰對範本以及 Bedrock 只能在 `openmaic.yml` 中設定，請見[設定說明](./configuration.mdx)。
+`openai-compatible`、`searxng` 和 `mineru` 需要 `baseUrl`；`alidocmind` 使用 `credentials`（金鑰對）驗證；`minicpm-ocr` 預設使用託管 API，自架 Web Demo 透過 `baseUrl` 指向。
 
 ## LLM 模型
 
@@ -141,7 +141,7 @@ slots:
 
 ### Kimi 網路搜尋
 
-`kimi` 範本（Moonshot Open Platform）和 `kimi-coding-plan` 範本都支援使用同一個 API key 和 Base URL 進行對話與網路搜尋。將 `webSearch` 指向對話使用的同一供應商，不需要額外的金鑰或搜尋模型。
+將 `webSearch` 指向對話使用的同一供應商，不需要額外的金鑰或搜尋模型。
 
 Open Platform 的 `https://api.moonshot.cn/v1` 和 `https://api.moonshot.ai/v1` 使用 `/tools/search_pro`，搜尋結果內文由頁面片段串接而成，沒有內文時改用摘要。程式設計方案的 `https://api.kimi.com/coding/v1` 和 `https://api.kimi.ai/coding/v1` 使用 `/search` 並啟用頁面擷取，優先使用頁面內文，其次使用摘要。每次請求最多傳回 20 筆結果。
 
@@ -153,6 +153,6 @@ Open Platform 的 `https://api.moonshot.cn/v1` 和 `https://api.moonshot.ai/v1` 
 
 ## 網頁擷取
 
-`webFetch` 插槽預設使用不需金鑰的 `builtin` 讀取服務（Readability 和 Turndown；PDF 仍使用 `document`）。`kimi` 和 `kimi-coding-plan` 都重用對應供應商的金鑰和 API 基底網址進行託管擷取。Moonshot 開放平台使用 `/tools/fetch`，Coding Plan 使用 `/fetch`。`firecrawl` 使用獨立的 Firecrawl 金鑰（與 Firecrawl 網路搜尋共用），呼叫 `/v2/scrape`。`jina` 使用獨立的 Jina AI 金鑰（與 Jina AI 網路搜尋 `https://s.jina.ai` 共用），呼叫 `POST https://r.jina.ai/`。沒有備援服務。可在模型服務或課程模型設定中選擇讀取服務，也可在 `openmaic.yml` 中指定 `slots.webFetch`。Kimi 的金鑰與對話共用。所有讀取服務都保留本機工作階段授權、公開位址檢查和不可信結果邊界。
+`webFetch` 插槽預設使用不需金鑰的 `builtin` 讀取服務（Readability 和 Turndown；PDF 仍使用 `document`）。`firecrawl` 使用獨立的 Firecrawl 金鑰（與 Firecrawl 網路搜尋共用），呼叫 `/v2/scrape`。`jina` 使用獨立的 Jina AI 金鑰（與 Jina AI 網路搜尋 `https://s.jina.ai` 共用），呼叫 `POST https://r.jina.ai/`。沒有備援服務。可在模型服務或課程模型設定中選擇讀取服務，也可在 `openmaic.yml` 中指定 `slots.webFetch`。Kimi 的金鑰與對話共用。所有讀取服務都保留本機工作階段授權、公開位址檢查和不可信結果邊界。
 
 DeepSeek 也透過 `deepseek` 預設提供託管 Markdown 擷取，共用對話金鑰與 API 基底位址。依上述範例明確指定 `webFetch`，呼叫 `/v1/tools/fetch`，並保留部署中的閘道位址。逾時與僅對傳輸錯誤重試一次的行為與 Kimi 相同，不重試 HTTP 錯誤或無效回應。

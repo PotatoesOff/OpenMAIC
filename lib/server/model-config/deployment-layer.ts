@@ -1,23 +1,15 @@
 import { PROVIDER_MIGRATION_NOTICE, PROVIDER_MIGRATION_URL } from '@/lib/config/provider-migration';
 import { deprecatedProviderSettings, legacyForceOffSettings } from '@/lib/server/provider-config';
-import type { ModelConfigFile } from './openmaic-yml';
 import {
   sandboxConfigurationSchema,
   legacySandboxConfiguration,
 } from '@/lib/sandbox/config-schema';
 import { ModelConfigError } from './openmaic-yml';
 import { loadModelConfigFile } from '@/lib/server/model-config/openmaic-yml';
-import { RETIRED_PRESETS, removedChatReason, retiredPresetReason } from '@/lib/config/preset-ids';
-import { retiredSlotReason } from '@/lib/config/model-slots';
 import { usesServerCredentials, selectsUpstreamModel } from './model-authorization';
 import { getProviderPreset } from '@/lib/config/provider-presets';
 import type { SlotCapability } from '@/lib/config/model-slots';
-import {
-  retiredChatProviderIds,
-  retiredProviderIds,
-  withoutAssignmentsNaming,
-  type ModelConfigLayer,
-} from '@/lib/server/model-config/resolve-slot';
+import type { ModelConfigLayer } from '@/lib/server/model-config/resolve-slot';
 
 export interface DeploymentLayer {
   /** Providers, server defaults and locks: openmaic.yml, or the legacy configuration. */
@@ -29,16 +21,6 @@ export interface DeploymentLayer {
   legacy: boolean;
   /** How the layer was built, and what did not carry over. */
   notices: string[];
-}
-
-/** Legacy variables of a retired preset that are still set: they no longer configure anything. */
-function retiredVariableNotices(): string[] {
-  return Object.values(RETIRED_PRESETS).flatMap(({ reason, envPrefix }) =>
-    envPrefix &&
-    ['API_KEY', 'BASE_URL', 'MODELS'].some((s) => process.env[`${envPrefix}_${s}`]?.trim())
-      ? [`${envPrefix}_* is set but no longer used: ${reason}`]
-      : [],
-  );
 }
 
 /**
@@ -55,63 +37,6 @@ function legacyForceOffNotices(): string[] {
   );
 }
 
-/**
- * The file without the slot assignments that name a provider whose preset
- * this build retired (those slots follow their parents again), with a notice
- * for each such provider. The provider itself stays declared and resolves
- * nothing, so the file keeps loading.
- */
-function withoutRetiredAssignments(file: ModelConfigFile): {
-  config: ModelConfigFile;
-  notices: string[];
-} {
-  const slotNotices = Object.keys(file.slots ?? {}).flatMap((slot) => {
-    const reason = retiredSlotReason(slot);
-    return reason ? [`slots.${slot} is not used: ${reason}; remove it from openmaic.yml`] : [];
-  });
-  if (slotNotices.length || (Array.isArray(file.lock) && file.lock.some(retiredSlotReason))) {
-    file = {
-      ...file,
-      slots: Object.fromEntries(
-        Object.entries(file.slots ?? {}).filter(([slot]) => !retiredSlotReason(slot)),
-      ),
-      ...(Array.isArray(file.lock)
-        ? { lock: file.lock.filter((slot) => !retiredSlotReason(slot)) }
-        : {}),
-    } as ModelConfigFile;
-  }
-  const layers = [{ source: 'deployment' as const, config: file }];
-  const retired = retiredProviderIds(layers);
-  // Chat of a provider whose preset keeps other capabilities: only what
-  // named it for chat goes, and only when something did.
-  const chatOnly = [...retiredChatProviderIds(layers)].filter((id) => {
-    const kept = withoutAssignmentsNaming(file.slots, new Set([id]), 'chat');
-    return JSON.stringify(kept) !== JSON.stringify(file.slots ?? {});
-  });
-  if (chatOnly.length) {
-    file = {
-      ...file,
-      slots: withoutAssignmentsNaming(file.slots, new Set(chatOnly), 'chat'),
-    } as ModelConfigFile;
-  }
-  const chatNotices = chatOnly.map(
-    (id) =>
-      `providers.${id} no longer serves chat: ${removedChatReason(file.providers![id].preset)}. Chat slots that named it follow their parents again; assign another provider in openmaic.yml`,
-  );
-  if (!retired.size) return { config: file, notices: [...slotNotices, ...chatNotices] };
-  return {
-    config: { ...file, slots: withoutAssignmentsNaming(file.slots, retired) } as ModelConfigFile,
-    notices: [
-      ...slotNotices,
-      ...chatNotices,
-      ...[...retired].map(
-        (id) =>
-          `providers.${id} is not used: ${retiredPresetReason(file.providers![id].preset)}. Slots that named it follow their parents again; remove it from openmaic.yml and assign another provider`,
-      ),
-    ],
-  };
-}
-
 export function loadDeploymentLayer(): DeploymentLayer {
   const referencedEnv = new Set<string>();
   const env = new Proxy(process.env, {
@@ -123,7 +48,6 @@ export function loadDeploymentLayer(): DeploymentLayer {
   const loaded = loadModelConfigFile(env);
   const deprecated = deprecatedProviderSettings(process.env, referencedEnv);
   const notices = [
-    ...retiredVariableNotices(),
     ...(deprecated.length
       ? [
           `${PROVIDER_MIGRATION_NOTICE} ${deprecated.join(', ')}. Provider configuration comes from openmaic.yml or Model Settings. Migration: ${PROVIDER_MIGRATION_URL}`,
@@ -132,13 +56,12 @@ export function loadDeploymentLayer(): DeploymentLayer {
     ...legacyForceOffNotices(),
   ];
   if (loaded) {
-    const { config: file, notices: retiredNotices } = withoutRetiredAssignments(loaded);
+    const file = loaded;
     validateSandboxSdkEnvironment(file.sandbox?.enabled);
     return {
       layer: { source: 'deployment', config: file },
       legacy: false,
       notices: [
-        ...retiredNotices,
         ...notices,
         ...Object.entries(file.providers ?? {})
           .filter(

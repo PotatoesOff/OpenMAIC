@@ -79,38 +79,6 @@ describe('lookupFromLayers', () => {
     });
   });
 
-  it('lets slots that name a retired provider follow their parents again', () => {
-    // A workspace that chose a provider this build retired (an image
-    // provider, its own or the deployment's) falls back to the server default
-    // instead of failing every call, and its old image and video slots are
-    // not read at all.
-    const deployment: ModelConfigLayer = {
-      source: 'deployment',
-      config: {
-        providers: {
-          mm: { preset: 'minimax-tts', apiKey: 'k' },
-          'server-sd': { preset: 'seedream', apiKey: 'k' },
-        },
-        slots: { tts: 'mm:speech-2.8-hd' },
-      },
-    };
-    for (const pick of ['own-sd:seedream-5', 'server-sd:seedream-5']) {
-      const workspace = {
-        source: 'workspace',
-        config: {
-          providers: { 'own-sd': { preset: 'seedream', apiKey: 'k' } },
-          slots: { tts: pick, image: pick, video: null },
-        },
-      } as unknown as ModelConfigLayer;
-      expect(lookupFromLayers('tts', { deployment, workspace })).toMatchObject({
-        status: 'assigned',
-        source: 'default',
-        providerId: 'mm',
-        modelId: 'speech-2.8-hd',
-      });
-    }
-  });
-
   it('leaves out providers a workspace added once allowUserKeys is false', () => {
     const deployment: ModelConfigLayer = {
       source: 'deployment',

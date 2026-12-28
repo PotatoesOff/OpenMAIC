@@ -160,7 +160,7 @@ describe('loadDeploymentLayer', () => {
     expect(notices[0]).not.toMatch(/OPENROUTER_API_KEY|operator-secret/);
   });
 
-  it('keeps loading an old file whose chat names DeepSeek, dropping only that chat', () => {
+  it('refuses an old file whose chat names a removed vendor preset', () => {
     fs.writeFileSync(
       path.join(dir, 'openmaic.yml'),
       [
@@ -170,15 +170,10 @@ describe('loadDeploymentLayer', () => {
         '    apiKey: k',
         'slots:',
         '  llm: ds:deepseek-v4-pro',
-        '  webSearch: ds',
       ].join('\n'),
     );
-    const { layer, notices } = loadDeploymentLayer();
-    expect(layer?.config.slots).toEqual({ webSearch: 'ds' });
-    expect(notices).toContainEqual(
-      expect.stringMatching(
-        /^providers\.ds no longer serves chat: chat goes only to OpenAI-compatible/,
-      ),
+    expect(() => loadDeploymentLayer()).toThrow(
+      /slots\.llm: provider "ds" \(preset "deepseek"\) does not offer chat/,
     );
   });
 
@@ -202,7 +197,7 @@ describe('loadDeploymentLayer', () => {
     expect(migrated.notices.join(' ')).not.toContain('ALIDOCMIND_BASE_URL');
   });
 
-  it('leaves a retired Veo provider unused, with a notice, instead of refusing the file', () => {
+  it('refuses an old file that names image or video presets and slots', () => {
     fs.writeFileSync(
       path.join(dir, 'openmaic.yml'),
       [
@@ -210,75 +205,18 @@ describe('loadDeploymentLayer', () => {
         '  google-video:',
         '    preset: veo',
         '    apiKey: k',
-        '  kling:',
-        '    preset: kling',
-        '    apiKey: k',
-        'lock: [video, tts]',
         'slots:',
         '  video: google-video:veo-3.1-generate-preview',
-        '  tts: null',
         '',
       ].join('\n'),
     );
-    const { layer, notices } = loadDeploymentLayer();
-    // The provider stays declared (the settings list it, so it can be
-    // removed), but no slot resolves through it any more; the video slot and
-    // its lock are dropped (AI video generation was removed).
-    expect(layer?.config.providers).toHaveProperty('google-video');
-    expect(layer?.config.slots).toEqual({ tts: null });
-    expect(layer?.config.lock).toEqual(['tts']);
-    expect(notices).toContain(
-      'slots.video is not used: AI video generation was removed from this build; remove it from openmaic.yml',
-    );
-    expect(notices).toContainEqual(
-      expect.stringMatching(
-        /^providers\.google-video is not used: the Veo video provider was removed because Google shut down its Veo 3\.1 preview models on October 22, 2026\. Slots that named it follow their parents again/,
-      ),
-    );
+    expect(() => loadDeploymentLayer()).toThrow(/slots\.video: unknown slot/);
   });
 
-  it('leaves image and video providers, slots and variables unused, with notices', () => {
-    vi.stubEnv('IMAGE_SEEDREAM_API_KEY', 'sk-image');
-    fs.writeFileSync(
-      path.join(dir, 'openmaic.yml'),
-      [
-        'providers:',
-        '  sd:',
-        '    preset: seedream',
-        '    apiKey: k',
-        '  mm:',
-        '    preset: openrouter',
-        '    apiKey: k',
-        'slots:',
-        '  llm: mm:minimax/minimax-m3',
-        '  image: sd',
-        '  video: mm:MiniMax-Hailuo-2.3',
-        'lock: [image]',
-        '',
-      ].join('\n'),
-    );
-    const { layer, notices } = loadDeploymentLayer();
-    expect(layer?.config.slots).toEqual({ llm: 'mm:minimax/minimax-m3' });
-    expect(layer?.config.lock).toEqual([]);
-    expect(notices).toEqual(
-      expect.arrayContaining([
-        expect.stringMatching(/^IMAGE_SEEDREAM_\* is set but no longer used: AI image generation/),
-        'slots.image is not used: AI image generation was removed from this build; remove it from openmaic.yml',
-        'slots.video is not used: AI video generation was removed from this build; remove it from openmaic.yml',
-        expect.stringMatching(/^providers\.sd is not used: AI image generation was removed/),
-      ]),
-    );
-  });
-
-  it('says that the retired VIDEO_VEO_* variables are ignored', () => {
+  it('says nothing about image and video variables, which this build does not read', () => {
     vi.stubEnv('VIDEO_VEO_API_KEY', 'sk-veo');
-    expect(loadDeploymentLayer()).toEqual({
-      layer: null,
-      legacy: false,
-      notices: [
-        'VIDEO_VEO_* is set but no longer used: the Veo video provider was removed because Google shut down its Veo 3.1 preview models on October 22, 2026',
-      ],
-    });
+    vi.stubEnv('IMAGE_SEEDREAM_API_KEY', 'sk-image');
+    expect(loadDeploymentLayer()).toEqual({ layer: null, legacy: false, notices: [] });
   });
 
   it('does not mention the legacy configuration when there is none', () => {

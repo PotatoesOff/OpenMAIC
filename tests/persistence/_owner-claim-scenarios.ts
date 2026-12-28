@@ -353,7 +353,7 @@ export async function fullClaimScenario(h: ClaimHarness): Promise<void> {
   // Model settings made while anonymous; the account has none, so they move.
   await h.pool.query(
     `INSERT INTO workspace_model_config (owner_id, config, revision)
-     VALUES ($1, '{"slots":{"video":null}}'::jsonb, 1)`,
+     VALUES ($1, '{"slots":{"asr":null}}'::jsonb, 1)`,
     [ANON],
   );
   // A runtime session written by a newer version: it no longer validates here,

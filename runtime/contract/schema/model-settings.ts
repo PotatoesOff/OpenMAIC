@@ -107,11 +107,6 @@ export const ConfiguredProvider = Type.Object({
     Type.String({ description: 'The model its cloned voices have to be made for.' }),
   ),
   capabilities: CapabilityModels,
-  unsupportedCapabilities: Type.Optional(
-    Type.Array(ProviderCapability, {
-      description: 'What the account behind the key does not have, as its vendor reported.',
-    }),
-  ),
   key: Type.Optional(
     Type.Object(
       {

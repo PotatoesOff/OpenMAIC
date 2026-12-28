@@ -411,33 +411,13 @@ describe('resolveSlot', () => {
   });
 });
 
-describe('a provider with a retired preset', () => {
-  it('says why it can no longer be used when it is referenced directly', () => {
+describe('a provider whose preset this build does not have', () => {
+  it('cannot be used when it is referenced directly', () => {
     const layers: ModelConfigLayer[] = [
       { source: 'workspace', config: { providers: { veo: { preset: 'veo', apiKey: 'k' } } } },
     ];
     expect(() => resolveModelReference('veo', 'tts', layers, { providerOnly: true })).toThrow(
-      'reference: the provider can no longer be used: the Veo video provider was removed because Google shut down its Veo 3.1 preview models on October 22, 2026',
-    );
-  });
-
-  it('says AI image and video generation were removed for their old presets', () => {
-    const layers: ModelConfigLayer[] = [
-      {
-        source: 'workspace',
-        config: {
-          providers: {
-            sd: { preset: 'seedream', apiKey: 'k' },
-            kl: { preset: 'kling', apiKey: 'k' },
-          },
-        },
-      },
-    ];
-    expect(() => resolveModelReference('sd', 'tts', layers, { providerOnly: true })).toThrow(
-      'AI image generation was removed from this build',
-    );
-    expect(() => resolveModelReference('kl', 'tts', layers, { providerOnly: true })).toThrow(
-      'AI video generation was removed from this build',
+      /unknown preset/,
     );
   });
 });

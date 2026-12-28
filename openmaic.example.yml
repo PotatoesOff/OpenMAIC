@@ -75,9 +75,8 @@ providers:
   #     - id: serena
   #       name: Serena
 
-  # MiniMax speech. (Token plans, plan sign-ins and other vendors' chat
-  # presets were removed from this build, as were AI image and video
-  # generation; a file that still names them loads with a notice.)
+  # MiniMax speech. (This build has no token plans, plan sign-ins, other
+  # vendors' chat presets, or AI image and video generation.)
   # minimax-tts:
   #   preset: minimax-tts
   #   apiKey: ${TTS_MINIMAX_API_KEY}

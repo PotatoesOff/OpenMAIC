@@ -43,11 +43,9 @@ describe('narration step', () => {
         source: 'deployment',
         config: {
           providers: {
-            seedream: { preset: 'seedream', apiKey: 'image-key' },
-            seedance: { preset: 'seedance', apiKey: 'video-key' },
             'openai-tts': { preset: 'openai-tts', apiKey: 'server-key' },
           },
-          slots: { image: 'seedream', video: 'seedance', tts: 'openai-tts:gpt-4o-mini-tts' },
+          slots: { tts: 'openai-tts:gpt-4o-mini-tts' },
         },
       },
       legacy: false,

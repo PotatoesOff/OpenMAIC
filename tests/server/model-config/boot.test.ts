@@ -151,7 +151,7 @@ describe('model configuration at boot', () => {
 
   it('boots with MODEL_ROUTES left over next to a configuration file', async () => {
     vi.stubEnv('MODEL_ROUTES', '{"scene-content":"openai:gpt-5.6"}');
-    vi.stubEnv('OPENMAIC_CONFIG', configFile('slots:\n  video: null\n'));
+    vi.stubEnv('OPENMAIC_CONFIG', configFile('slots:\n  asr: null\n'));
     const { registerNode } = await import('@/lib/server/instrumentation-node');
 
     await expect(registerNode('standalone')).resolves.toBeUndefined();
@@ -164,7 +164,7 @@ describe('model configuration at boot', () => {
     vi.stubEnv(
       'OPENMAIC_CONFIG',
       configFile(
-        'providers:\n  minimax:\n    preset: minimax\n    apiKey: ${MINIMAX_API_KEY}\nslots:\n  llm: minimax:MiniMax-M3\n',
+        'providers:\n  minimax:\n    preset: openrouter\n    apiKey: ${MINIMAX_API_KEY}\nslots:\n  llm: minimax:MiniMax-M3\n',
       ),
     );
     const { registerNode } = await import('@/lib/server/instrumentation-node');

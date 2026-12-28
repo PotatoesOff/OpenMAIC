@@ -39,12 +39,10 @@ afterEach(() => {
 
 it('recovers stale workspace slots while adding a replacement provider', async () => {
   const current: ModelConfigLayer['config'] = {
-    providers: { retired: { preset: 'veo' } },
     slots: {
       'course.research': 'former:old-model',
       'course.outline': { model: 'operator:gpt-5.6', fallback: 'former:old-model' },
       classroom: 'operator:gpt-5.6',
-      video: 'retired:veo-3.1-generate-preview',
     },
   };
   const next = await applyModelSettingsChange(current, {
@@ -66,7 +64,7 @@ it('recovers stale workspace slots while adding a replacement provider', async (
   ).rejects.toMatchObject({ code: 'INVALID_ASSIGNMENT' });
 });
 
-it.each([undefined, { preset: 'veo' }])(
+it.each([undefined, { preset: 'openrouter' }])(
   'preserves saved slots when restoring the original provider id (%j)',
   async (previous) => {
     const slots = {
@@ -863,51 +861,5 @@ describe('applyModelSettingsChange', () => {
       { kind: 'remove-provider', id: 'mine' },
     );
     expect(next).toEqual({ slots: { asr: null } });
-  });
-});
-
-describe('settings a workspace saved before AI image and video generation were removed', () => {
-  beforeEach(() => deployment({}));
-
-  const before = {
-    providers: {
-      plan: { preset: 'openrouter', apiKey: 'sk-or', unsupportedCapabilities: ['video'] },
-      voice: { preset: 'minimax-tts', apiKey: 'sk-voice' },
-      sd: { preset: 'seedream', apiKey: 'sk-img' },
-    },
-    slots: {
-      llm: 'plan:deepseek/deepseek-v4-pro',
-      image: 'plan:image-01',
-      video: 'sd:old-model',
-    },
-  } as unknown as Parameters<typeof applyModelSettingsChange>[0];
-
-  it('drops the image and video assignments with any change, and keeps the rest', async () => {
-    const next = await applyModelSettingsChange(before, {
-      kind: 'slots',
-      set: { tts: 'voice:speech-2.8-hd' },
-    });
-    expect(next.slots).toEqual({
-      llm: 'plan:deepseek/deepseek-v4-pro',
-      tts: 'voice:speech-2.8-hd',
-    });
-    expect(next.providers?.plan?.preset).toBe('openrouter');
-  });
-
-  it('lets the image and video slots be cleared, but not set', async () => {
-    const cleared = await applyModelSettingsChange(before, { kind: 'slots', clear: ['image'] });
-    expect(cleared.slots).toEqual({ llm: 'plan:deepseek/deepseek-v4-pro' });
-    await expect(
-      applyModelSettingsChange(before, { kind: 'slots', set: { image: 'plan:image-01' } } as never),
-    ).rejects.toMatchObject({ code: 'UNKNOWN_SLOT' });
-  });
-
-  it('still shows the view and resolves the remaining slots', () => {
-    const view = modelSettingsView({ config: before!, revision: 1, unreadableSecrets: [] });
-    expect(view.slots.map((slot) => slot.slot)).not.toContain('image');
-    expect(view.slots.find((slot) => slot.slot === 'llm')?.effective).toMatchObject({
-      status: 'assigned',
-      providerId: 'plan',
-    });
   });
 });

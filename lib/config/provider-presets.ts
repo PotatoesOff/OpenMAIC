@@ -80,12 +80,10 @@ export { PRESET_ID_OVERRIDES } from '@/lib/config/preset-ids';
 
 /**
  * Registry entries with no usable default endpoint, besides those whose
- * registry entry already says `requiresBaseUrl` (SearXNG): an Azure OpenAI
- * resource has its own endpoint, and self-hosted MinerU runs wherever the
- * operator put it.
+ * registry entry already says `requiresBaseUrl` (SearXNG): self-hosted MinerU
+ * runs wherever the operator put it.
  */
 const REQUIRES_BASE_URL: Partial<Record<SlotCapability, readonly string[]>> = {
-  chat: ['azure'],
   document: ['mineru'],
 };
 

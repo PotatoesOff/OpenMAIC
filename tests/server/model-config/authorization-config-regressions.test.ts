@@ -104,8 +104,6 @@ it('startup warns only for credentialed model selection in YAML and legacy confi
   vi.stubEnv('WEB_SEARCH_CLAUDE_API_KEY', 'legacy-key');
   const { layer, notices } = loadDeploymentLayer();
   expect(layer).toBeNull();
-  expect(notices).toContainEqual(
-    expect.stringContaining('WEB_SEARCH_CLAUDE_* is set but no longer used'),
-  );
+  expect(notices.join(' ')).not.toContain('WEB_SEARCH_CLAUDE');
   expect(notices.join(' ')).not.toContain('legacy-key');
 });

@@ -132,7 +132,6 @@ const { resolveAgentDriverModel } = await import('@/lib/server/agent-runtime/age
 const { runFailureCode } = await import('@/lib/server/generation/run/failure-code');
 const { ModelAuthorizationError, deploymentAuthorizedModels } =
   await import('@/lib/server/model-config/model-authorization');
-const { translateLegacyConfig } = await import('@/lib/server/model-config/legacy-config');
 
 const providers: NonNullable<ModelConfigFile['providers']> = {
   openai: { preset: 'openai', apiKey: 'server', models: ['allowed'] },
@@ -411,25 +410,6 @@ describe('server model authorization coverage matrix', () => {
     };
     expect(deploymentAuthorizedModels(config, 'plan', 'chat')).toEqual(['chat-default']);
     expect(deploymentAuthorizedModels(config, 'plan', 'tts')).toEqual(['speech-default']);
-  });
-  it('a legacy MODEL_FALLBACK authorizes its model even without DEFAULT_MODEL', () => {
-    const { config } = translateLegacyConfig(
-      {
-        providers: { openai: { apiKey: 'server' } },
-        tts: {},
-        asr: {},
-        pdf: {},
-        webSearch: {},
-        disabled: {
-          tts: new Set(),
-          asr: new Set(),
-          webSearch: new Set(),
-        },
-      },
-      { globalFallback: 'openai:backup' },
-    );
-    expect(deploymentAuthorizedModels(config, 'openai')).toEqual(['backup']);
-    expect(config.slots?.llm).toBeUndefined();
   });
   it.each(ROUTES.filter((row) => row.contract))(
     '$endpoint admits a workspace narration on the model a provider-only deployment slot sends',

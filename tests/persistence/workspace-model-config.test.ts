@@ -92,7 +92,7 @@ describe('workspace model configuration store', () => {
     await expect(saveWorkspaceModelConfig(pool, OWNER, withKey, null)).rejects.toThrow(
       WorkspaceConfigConflictError,
     );
-    expect(await saveWorkspaceModelConfig(pool, OWNER, { slots: { video: null } }, 1)).toBe(2);
+    expect(await saveWorkspaceModelConfig(pool, OWNER, { slots: { asr: null } }, 1)).toBe(2);
     await expect(saveWorkspaceModelConfig(pool, OWNER, withKey, 1)).rejects.toThrow(
       WorkspaceConfigConflictError,
     );
@@ -106,7 +106,7 @@ describe('workspace model configuration store', () => {
       saveWorkspaceModelConfig(pool, OWNER, { allowUserKeys: true }, null),
     ).rejects.toThrow(/only the deployment configuration sets allowUserKeys/);
     await expect(
-      saveWorkspaceModelConfig(pool, OWNER, { slots: { video: null }, lock: ['video'] }, null),
+      saveWorkspaceModelConfig(pool, OWNER, { slots: { asr: null }, lock: ['asr'] }, null),
     ).rejects.toThrow(/only the deployment configuration sets lock/);
     await expect(
       saveWorkspaceModelConfig(pool, OWNER, { sandbox: {} } as never, null),
@@ -193,11 +193,11 @@ describe('workspace model configuration store', () => {
 
     it("keeps the account's own configuration", async () => {
       await saveWorkspaceModelConfig(pool, ANON, withKey, null);
-      await saveWorkspaceModelConfig(pool, OWNER, { slots: { video: null } }, null);
+      await saveWorkspaceModelConfig(pool, OWNER, { slots: { asr: null } }, null);
       expect(await rekeyWorkspaceModelConfig(pool, ANON, OWNER)).toBe(0);
       expect(await readWorkspaceModelConfig(pool, ANON)).toBeNull();
       expect((await readWorkspaceModelConfig(pool, OWNER))?.config).toEqual({
-        slots: { video: null },
+        slots: { asr: null },
       });
     });
 

@@ -139,7 +139,7 @@ slots:
   tts: openai-tts
 ```
 
-AI image and video generation were removed from this build: `image` and `video` slots and their presets are ignored.
+This build has no AI image or video generation: there are no `image` or `video` slots or presets.
 
 These are all optional. Classroom generation works without them — they only unlock richer content. To turn one off explicitly, set its slot to `null`.
 

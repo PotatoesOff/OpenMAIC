@@ -150,7 +150,7 @@ slots:
 | 升级：将旧服务商配置和模型路由迁移到 `openmaic.yml` 或模型设置 | [从旧配置迁移](packages/docs/content/docs/configuration.zh-cn.mdx#从旧配置迁移) |
 | 用户可选哪些模型：由服务端持有 key、并选择上游模型的服务商只提供其 `models` 列表中的模型，以及槽位、默认和回退模型 | [模型授权](packages/docs/content/docs/configuration.zh-cn.mdx#服务端托管服务商的模型授权) |
 
-**对话服务商：** 对话只发往兼容 OpenAI 的端点：OpenAI、[OpenRouter](https://openrouter.ai)（一个 Key 使用 Anthropic、Google、DeepSeek、Kimi、通义千问等厂商的模型）、Ollama 与 [Lemonade](#lemonade-local-ai)（本地），以及任何其他兼容 OpenAI API 的服务（vLLM、llama.cpp、LM Studio 或自建网关）。Token Plan、套餐登录和各厂商的直连对话（Anthropic、Gemini、Bedrock、Azure 等）已移除；仍写着它们的配置会照常加载并给出提示，见[已移除的服务商](packages/docs/content/docs/configuration.mdx#removed-providers)。语音合成、语音识别、搜索与文档解析服务保留各自的预设，包括 [FunASR](#funasr-local-asr)（本地）。
+**对话服务商：** 对话只发往兼容 OpenAI 的端点：OpenAI、[OpenRouter](https://openrouter.ai)（一个 Key 使用 Anthropic、Google、DeepSeek、Kimi、通义千问等厂商的模型）、Ollama 与 [Lemonade](#lemonade-local-ai)（本地），以及任何其他兼容 OpenAI API 的服务（vLLM、llama.cpp、LM Studio 或自建网关）。本版本没有 Token Plan、套餐登录和各厂商的直连对话预设（Anthropic、Gemini、Bedrock、Azure 等）。语音合成、语音识别、搜索与文档解析服务保留各自的预设，包括 [FunASR](#funasr-local-asr)（本地）。
 
 > [!TIP]
 > **推荐配置：** 打开语音讲解、联网检索与网页抓取时 OpenMAIC 效果最好。本版本不再用 AI 生成图片或视频：幻灯片使用上传的图片和课程资料里的图片。默认模型选速度快、长上下文的模型即可。
