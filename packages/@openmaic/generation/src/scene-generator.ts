@@ -19,6 +19,7 @@ import type {
 } from '@openmaic/dsl';
 import {
   isWidgetType,
+  QUIZ_ANSWER_FORMATS,
   normalizeElement,
   safeKatexOptions,
   stripImportedSizing,
@@ -1221,8 +1222,14 @@ async function generateQuizContent(
   const questions: QuizQuestion[] = generatedQuestions.map((q) => {
     const isText = q.type === 'short_answer';
     const options = isText ? undefined : normalizeQuizOptions(q.options);
+    // The answer format is a text question's; a value the model made up is
+    // dropped, and the question is answered in writing.
+    const { answerFormat, ...rest } = q;
+    const format =
+      isText && answerFormat && QUIZ_ANSWER_FORMATS.includes(answerFormat) ? { answerFormat } : {};
     return {
-      ...q,
+      ...rest,
+      ...format,
       id: q.id || `q_${nanoid(8)}`,
       options,
       answer: isText

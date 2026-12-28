@@ -73,6 +73,28 @@ Open-ended question requiring a written response. No options or predefined answe
 }
 ```
 
+### Answer formats for short answer questions
+
+A `short_answer` question can say how the learner answers with `answerFormat`. A choice question can be guessed (one try in four), so a quiz is better when its text questions ask the learner to show what they understand. Pick the format that fits what the question checks:
+
+- `written` (the default): an open question answered in a few sentences, in the learner's own words. Use it to check that an idea is understood and can be explained, and that an example can be given.
+- `spoken`: the learner answers aloud, as if explaining to a friend. The app keeps the transcript and marks where they paused. Use it for "explain why" questions, where hesitation shows the step they are unsure of.
+- `plan`: the learner writes only the plan of an answer, its steps or parts in order, without carrying it out. Use it for anything with a structure: the steps to solve a problem, the parts of a proof, the thesis and sections of an essay, the method of an experiment, the functions a program needs. The `commentPrompt` says which plan leads to a strong answer and which common plans stall.
+
+```json
+{
+  "id": "q4",
+  "type": "short_answer",
+  "answerFormat": "plan",
+  "question": "Plan how you would find the limit of (sqrt(x+4) - 2)/x as x approaches 0. Don't solve it yet.",
+  "commentPrompt": "A strong plan: notice 0/0, multiply by the conjugate, simplify, then substitute. Plans that try to factor the top stall at the square root.",
+  "analysis": "Multiply top and bottom by sqrt(x+4) + 2; the x cancels and the limit is 1/4.",
+  "points": 20
+}
+```
+
+Leave `answerFormat` out of choice questions. When the requested question types include `short_answer`, vary the formats across the quiz rather than using only `written`.
+
 ## Design Principles
 
 ### Question Stem Design

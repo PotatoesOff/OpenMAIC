@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { nanoid } from 'nanoid';
 import { Type, type Static } from 'typebox';
+import { QUIZ_ANSWER_FORMATS } from '@openmaic/dsl';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import type { Action } from '@/lib/types/action';
 import type { Scene, SlideContent } from '@/lib/types/stage';
@@ -535,6 +536,7 @@ export function validationError(scene: Scene, previous?: Scene): string | null {
         'commentPrompt',
         'hasAnswer',
         'points',
+        'answerFormat',
       ];
       const unknown = Object.keys(question).filter((key) => !allowed.includes(key));
       if (unknown.length)
@@ -582,6 +584,12 @@ export function validationError(scene: Scene, previous?: Scene): string | null {
       }
       if (question.points !== undefined && typeof question.points !== 'number') {
         return `/content/questions/${index}/points: expected number`;
+      }
+      if (
+        question.answerFormat !== undefined &&
+        !(QUIZ_ANSWER_FORMATS as readonly unknown[]).includes(question.answerFormat)
+      ) {
+        return `/content/questions/${index}/answerFormat: expected one of ${QUIZ_ANSWER_FORMATS.join(', ')}`;
       }
     }
   }
