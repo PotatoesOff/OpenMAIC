@@ -34,7 +34,6 @@ describe('document extractor registry', () => {
       'alidocmind',
       'minicpm-ocr',
       'deepseek-ocr',
-      'olive-document',
     ]);
     expect(providers.every((provider) => provider.supportedMimeTypes)).toBe(true);
     expect(

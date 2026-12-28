@@ -40,7 +40,7 @@ export function derivedSource(slot: SlotView): SlotView['source'] {
 export const chatPreset: PresetView = {
   id: 'acme',
   name: 'Acme',
-  kind: 'token-plan',
+  kind: 'single',
   capabilities: {
     chat: {
       models: [

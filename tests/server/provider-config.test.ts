@@ -228,7 +228,7 @@ describe('provider-config', () => {
         ['tts.azure-tts.enabled: false', 'TTS_AZURE_ENABLED'],
         ['asr.browser-native.enabled: false', 'ASR_BROWSER_NATIVE_ENABLED'],
         ['web-search.kimi.enabled: false', 'WEB_SEARCH_KIMI_ENABLED'],
-        ['web-search.minimax.enabled: false', 'WEB_SEARCH_MINIMAX_ENABLED'],
+        ['web-search.minimax.enabled: false', undefined],
       ]);
     });
 
@@ -311,12 +311,6 @@ describe('provider-config', () => {
       vi.stubEnv('SEARXNG_ENABLED', 'false');
       const { getServerWebSearchProviders } = await import('@/lib/server/provider-config');
       expect(getServerWebSearchProviders()['searxng']).toEqual({ disabled: true });
-    });
-
-    it('web-search: force-disables the built-in Doubao provider via its dedicated env', async () => {
-      vi.stubEnv('WEB_SEARCH_DOUBAO_ENABLED', 'false');
-      const { getServerWebSearchProviders } = await import('@/lib/server/provider-config');
-      expect(getServerWebSearchProviders().doubao).toEqual({ disabled: true });
     });
 
     it('isServerProviderDisabled reflects the per-section force-disable set', async () => {

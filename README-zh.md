@@ -131,13 +131,13 @@ providers:
   openai:
     preset: openai
     apiKey: ${OPENAI_API_KEY}      # 在 .env.local 里写 OPENAI_API_KEY=sk-...
-  anthropic:
-    preset: anthropic
-    apiKey: ${ANTHROPIC_API_KEY}
+  openrouter:
+    preset: openrouter
+    apiKey: ${OPENROUTER_API_KEY}  # 一个 Key 使用多家厂商的模型
 
 slots:
   llm: openai:gpt-5.5              # 默认对话模型
-  course.outline: anthropic:claude-sonnet-4-6
+  course.outline: openrouter:anthropic/claude-sonnet-4.6
   asr: null                        # 关闭某项能力
 ```
 
@@ -150,75 +150,42 @@ slots:
 | 升级：将旧服务商配置和模型路由迁移到 `openmaic.yml` 或模型设置 | [从旧配置迁移](packages/docs/content/docs/configuration.zh-cn.mdx#从旧配置迁移) |
 | 用户可选哪些模型：由服务端持有 key、并选择上游模型的服务商只提供其 `models` 列表中的模型，以及槽位、默认和回退模型 | [模型授权](packages/docs/content/docs/configuration.zh-cn.mdx#服务端托管服务商的模型授权) |
 
-**支持的服务商：** OpenAI、Azure OpenAI、Anthropic、Amazon Bedrock、Google Gemini、DeepSeek、通义千问 Qwen、Kimi、MiniMax、Grok (xAI)、OpenRouter、TokenDance、豆包、腾讯混元 / TokenHub、小米 MiMo、智谱 GLM、Ollama、[Lemonade](#lemonade-local-ai) 与 [FunASR](#funasr-local-asr)（本地），以及任何兼容 OpenAI API 的服务。
+**对话服务商：** 对话只发往兼容 OpenAI 的端点：OpenAI、[OpenRouter](https://openrouter.ai)（一个 Key 使用 Anthropic、Google、DeepSeek、Kimi、通义千问等厂商的模型）、Ollama 与 [Lemonade](#lemonade-local-ai)（本地），以及任何其他兼容 OpenAI API 的服务（vLLM、llama.cpp、LM Studio 或自建网关）。Token Plan、套餐登录和各厂商的直连对话（Anthropic、Gemini、Bedrock、Azure 等）已移除；仍写着它们的配置会照常加载并给出提示，见[已移除的服务商](packages/docs/content/docs/configuration.mdx#removed-providers)。语音合成、语音识别、搜索与文档解析服务保留各自的预设，包括 [FunASR](#funasr-local-asr)（本地）。
 
 > [!TIP]
-> **推荐配置：** 打开语音讲解、联网检索与网页抓取时 OpenMAIC 效果最好。本版本不再用 AI 生成图片或视频：幻灯片使用上传的图片和课程资料里的图片。Token Plan 可以用一个 Key 配置该套餐支持的能力（见下方示例），默认模型选 `deepseek-v4.1-flash` 这类速度快、长上下文的模型即可。
+> **推荐配置：** 打开语音讲解、联网检索与网页抓取时 OpenMAIC 效果最好。本版本不再用 AI 生成图片或视频：幻灯片使用上传的图片和课程资料里的图片。默认模型选速度快、长上下文的模型即可。
 
 <details>
-<summary><b>更多示例</b>：Token Plan、小米 MiMo 与智谱 GLM、Amazon Bedrock</summary>
+<summary><b>更多示例</b>：OpenRouter、自建的兼容 OpenAI 服务</summary>
 
-MiniMax Token Plan 快速示例（一个 Key 同时覆盖对话、TTS 与联网搜索；`tokendance` 用法相同）：
-
-```yaml
-providers:
-  minimax:
-    preset: minimax
-    apiKey: ${MINIMAX_API_KEY}
-
-slots:
-  llm: minimax:MiniMax-M3
-  tts: minimax                     # 只写服务商 ID：使用该套餐的默认模型
-  webSearch: minimax
-```
-
-TokenDance 快速示例（默认模型选速度快、长上下文的模型）：
+所有对话槽位都用 OpenRouter，幻灯片内容用更便宜的模型：
 
 ```yaml
 providers:
-  tokendance:
-    preset: tokendance
-    apiKey: ${TOKENDANCE_API_KEY}
+  openrouter:
+    preset: openrouter
+    apiKey: ${OPENROUTER_API_KEY}
 
 slots:
-  llm: tokendance:deepseek-v4.1-flash
-  tts: tokendance
-  webSearch: tokendance
+  llm: openrouter:deepseek/deepseek-v4-pro
+  course.content.slide: openrouter:deepseek/deepseek-v4-flash
 ```
 
-小米 MiMo Token Plan 与智谱 GLM 快速示例：
+自建的兼容 OpenAI 服务（vLLM、llama.cpp、LM Studio 等）。`compat` 说明它与 OpenAI 对话 API 的差异，例如推理参数的写法：
 
 ```yaml
 providers:
-  mimo:
-    preset: xiaomi
-    apiKey: ${MIMO_API_KEY}
-    baseUrl: https://token-plan-cn.xiaomimimo.com/v1
-  glm:
-    preset: glm
-    apiKey: ${GLM_API_KEY}
-    baseUrl: https://open.bigmodel.cn/api/paas/v4   # 国际站用 https://api.z.ai/api/paas/v4
+  local:
+    preset: openai-compatible
+    baseUrl: http://gpu-box:8000/v1
+    models: [qwen3-32b]
+    compat:
+      thinkingFormat: qwen
+      supportsUsageInStreaming: false
 
 slots:
-  llm: mimo:mimo-v2.5-pro
-  course.content: glm:glm-5.1
+  llm: local:qwen3-32b
 ```
-
-新加坡或欧洲 Token Plan 集群可分别使用 `https://token-plan-sgp.xiaomimimo.com/v1`、`https://token-plan-ams.xiaomimimo.com/v1`。
-
-Amazon Bedrock 快速示例：
-
-```yaml
-providers:
-  bedrock:
-    preset: bedrock
-    models: [us.anthropic.claude-sonnet-5, us.anthropic.claude-opus-4-8]
-
-slots:
-  llm: bedrock:us.anthropic.claude-sonnet-5
-```
-
-Bedrock 使用 AWS 环境凭证或 AWS SDK 凭证链，区域取自 `BEDROCK_REGION`（例如在 `.env.local` 中设置 `BEDROCK_REGION=us-east-1`）。临时凭证可设置 `AWS_ACCESS_KEY_ID`、`AWS_SECRET_ACCESS_KEY` 和 `AWS_SESSION_TOKEN`，也可以使用运行环境可用的 AWS profile / role。
 
 </details>
 

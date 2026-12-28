@@ -12,12 +12,8 @@
  */
 import { callLLM } from '@/lib/ai/llm';
 import { createLogger } from '@/lib/logger';
-import type { PlanQuota } from '@/lib/model-settings/plan-status';
-import { getServerPersistenceProvider } from '@/lib/persistence/server-provider';
-import { readWorkspaceModelConfig } from '@/lib/persistence/workspace-model-config';
 import { providerActionRequired, upstreamHttpStatus } from '@/lib/server/llm-error-response';
 import { fetchModels, ModelFetchError, ModelListTooLargeError } from '@/lib/server/model-fetch';
-import { fetchPlanStatus, hasPlanStatus } from '@/lib/server/plan-status';
 import type { ProviderActionRequiredError } from '@/lib/server/provider-action';
 import { validateClientBaseUrl } from '@/lib/server/ssrf-guard';
 import { hostErrorCode, type ErrorCode } from '@/runtime/contract/schema/error-codes';
@@ -35,7 +31,6 @@ import {
   savedMediaConnection,
   savedProviderRef,
 } from './saved-provider';
-import { serverLanguageModelAdapter, type ServerLanguageModelAdapter } from './server-adapters';
 
 const log = createLogger('ProviderChecks');
 
@@ -170,15 +165,12 @@ const NON_CHAT_PATTERN = /(tts|asr|whisper|embedding|rerank|mineru|image|video|v
 
 /**
  * The chat models one of the workspace's own providers has, through its
- * OpenAI-compatible model list or its adapter. A 404 is a provider without a
+ * OpenAI-compatible model list. A 404 is a provider without a
  * list: the user enters the names.
  */
 export async function listSavedProviderModels(workspaceId: string | null, providerId: string) {
   const endpoint = savedChatEndpoint(workspaceId, savedProviderRef(providerId)!);
-  const { baseUrl, apiKey, registryId } = await usable(WHAT.chat, endpoint);
-  const adapter = serverLanguageModelAdapter(registryId);
-  if (adapter) return adapterModels(adapter);
-
+  const { baseUrl, apiKey } = await usable(WHAT.chat, endpoint);
   if (!baseUrl) throw missing('Base URL is required');
   const problem = await validateClientBaseUrl(baseUrl);
   if (problem) throw new ProviderCheckError('INVALID_REQUEST', 400, problem);
@@ -227,38 +219,4 @@ function listFailure(error: unknown): ProviderCheckError {
     502,
     'Cannot connect to the provider, please check the Base URL',
   );
-}
-
-async function adapterModels(adapter: ServerLanguageModelAdapter) {
-  const problem = adapter.problem();
-  if (problem) throw actionRequired(problem, 'PROVIDER_DISABLED');
-  try {
-    const models = await adapter.listModels();
-    return { models: models.map(({ id }) => ({ id })), total: models.length, filtered: 0 };
-  } catch (error) {
-    // An adapter's errors carry fixed, caller-facing messages.
-    log.warn('Model listing failed:', error);
-    const failure = providerActionRequired(error);
-    if (failure) throw actionRequired(failure);
-    const message = 'The provider could not list its models';
-    throw new ProviderCheckError('UPSTREAM_ERROR', 502, message);
-  }
-}
-
-/**
- * What the vendor of a token plan reports for the plan's saved key. Only one
- * of the workspace's own providers is asked about, and never one with a custom
- * endpoint: that is not the plan's vendor.
- */
-export async function savedProviderQuota(
-  workspaceId: string | null,
-  providerId: string,
-): Promise<PlanQuota> {
-  const { pool } = await getServerPersistenceProvider(process.env.DATABASE_URL ?? '');
-  const stored = workspaceId ? await readWorkspaceModelConfig(pool, workspaceId) : null;
-  const providers = stored?.config.providers ?? {};
-  const provider = Object.hasOwn(providers, providerId) ? providers[providerId] : undefined;
-  return provider?.apiKey && !provider.baseUrl && hasPlanStatus(provider.preset)
-    ? (await fetchPlanStatus(provider.preset, provider.apiKey)).quota
-    : { status: 'unavailable' };
 }

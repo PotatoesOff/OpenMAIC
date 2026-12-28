@@ -233,11 +233,20 @@ function callError(
   status: number | undefined,
   url: string,
   responseHeaders?: Record<string, string>,
+  body?: string,
 ): APICallError {
   // A failure sent inside a 200 answer (an SSE error frame) is the
   // provider's: a 500, as the AI SDK's streaming transport reported it.
   if (status !== undefined && status < 300) status = 500;
-  const message = piErrorMessage(raw, status);
+  const message = piErrorMessage(body && /^\s*\{/.test(body) ? body : raw, status);
+  let data: unknown;
+  if (body) {
+    try {
+      data = JSON.parse(body);
+    } catch {
+      // Not JSON: the text stays the response body.
+    }
+  }
   const connection = /^Cannot connect to API: ([\s\S]*)$/.exec(message);
   return new APICallError({
     message,
@@ -245,7 +254,8 @@ function callError(
     url,
     requestBodyValues: {},
     ...(status !== undefined ? { statusCode: status } : {}),
-    responseBody: message,
+    responseBody: body ?? message,
+    ...(data !== undefined ? { data } : {}),
     ...(responseHeaders ? { responseHeaders } : {}),
     isRetryable:
       status === undefined || status === 408 || status === 409 || status === 429 || status >= 500,
@@ -331,13 +341,24 @@ export function piLanguageModel(target: PiChatTarget, providerLabel: string): La
     // pi-ai's client folds a failed fetch into "Connection error."; the AI SDK
     // passed the transport's own error on (a host refusal stays one).
     let fetchError: unknown;
+    // The body of a refused request, which pi-ai's client reduces to its
+    // message: the AI SDK kept it, and quota and refusal checks read it.
+    let errorBody: string | undefined;
     const send: typeof fetch = async (input, init) => {
+      let response: Response;
       try {
-        return await target.fetch(input, init);
+        response = await target.fetch(input, init);
       } catch (error) {
         fetchError = error;
         throw error;
       }
+      if (response.ok || !response.body) return response;
+      errorBody = await response.text().catch(() => undefined);
+      return new Response(errorBody ?? null, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
+      });
     };
     const failure = (raw: string) => {
       if (status === undefined && fetchError !== undefined) {
@@ -349,7 +370,7 @@ export function piLanguageModel(target: PiChatTarget, providerLabel: string): La
         }
         return fetchError;
       }
-      return callError(raw, status, url, responseHeaders);
+      return callError(raw, status, url, responseHeaders, errorBody);
     };
     const events = streamPiChat({ ...target, fetch: send }, context, {
       ...(options.abortSignal ? { signal: options.abortSignal } : {}),

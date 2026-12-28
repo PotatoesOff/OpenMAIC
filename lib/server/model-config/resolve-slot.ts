@@ -33,6 +33,7 @@ import type { ProviderId } from '@/lib/types/provider';
 import { withoutThinkingEffort } from '@/lib/ai/thinking-config';
 import {
   getSlot,
+  isSlotId,
   slotLineage,
   slotRefusesThinkingEffort,
   type SlotCapability,
@@ -40,7 +41,7 @@ import {
   type SlotRequirement,
 } from '@/lib/config/model-slots';
 import { getProviderPreset } from '@/lib/config/provider-presets';
-import { retiredPresetReason } from '@/lib/config/preset-ids';
+import { removedChatReason, retiredPresetReason } from '@/lib/config/preset-ids';
 import type { ThinkingConfig } from '@/lib/types/provider';
 import {
   parseModelRef,
@@ -239,8 +240,11 @@ function resolveTarget(
     ? undefined
     : preset.capabilities[capability];
   if (!target) {
+    const removed = capability === 'chat' ? removedChatReason(preset.id) : undefined;
     throw new SlotResolutionError(
-      `${at}: the provider (preset "${preset.id}") does not offer ${capability}`,
+      removed
+        ? `${at}: the provider can no longer be used for chat: ${removed}`
+        : `${at}: the provider (preset "${preset.id}") does not offer ${capability}`,
     );
   }
   const effectiveModel =
@@ -335,13 +339,33 @@ export function retiredProviderIds(layers: readonly (ModelConfigLayer | null)[])
 }
 
 /**
+ * The providers whose preset stays for other capabilities but no longer
+ * serves chat in this build (DeepSeek and Kimi keep web search and fetch):
+ * their chat assignments are dropped as a retired provider's are.
+ */
+export function retiredChatProviderIds(layers: readonly (ModelConfigLayer | null)[]): Set<string> {
+  const seen = new Set<string>();
+  const retired = new Set<string>();
+  for (const layer of inPrecedence(layers.filter((entry): entry is ModelConfigLayer => !!entry))) {
+    for (const [id, provider] of Object.entries(layer.config.providers ?? {})) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      if (getProviderPreset(provider.preset) && removedChatReason(provider.preset)) retired.add(id);
+    }
+  }
+  return retired;
+}
+
+/**
  * Slot assignments without the ones that name a provider in `ids`, so those
  * slots follow their parents again. An assignment whose fallback alone names
- * one keeps its model.
+ * one keeps its model. With a capability, only that capability's slots lose
+ * them.
  */
 export function withoutAssignmentsNaming(
   slots: ModelConfigFile['slots'],
   ids: ReadonlySet<string>,
+  capability?: SlotCapability,
 ): Record<string, SlotAssignment> {
   const names = (ref: string | undefined) => {
     if (!ref) return false;
@@ -355,6 +379,10 @@ export function withoutAssignmentsNaming(
   for (const [slot, assignment] of Object.entries(slots ?? {})) {
     if (assignment === null || assignment === undefined) {
       if (assignment === null) kept[slot] = null;
+      continue;
+    }
+    if (capability && (!isSlotId(slot) || getSlot(slot).capability !== capability)) {
+      kept[slot] = assignment;
       continue;
     }
     if (typeof assignment === 'string') {

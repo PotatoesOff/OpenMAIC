@@ -42,8 +42,6 @@ import {
 } from '@/lib/config/official-endpoints';
 
 import { acceptsWorkspaceToolBaseUrl, isForceDisabled, isLocalEndpoint } from './media';
-import { serverLanguageModelAdapter } from './server-adapters';
-import { isPersonalInstallationOwner, type OwnerPrincipal } from '@/lib/server/identity';
 import {
   checkModelConfigShape,
   parseModelRef,
@@ -56,6 +54,7 @@ import {
   findAssignment,
   lockingNode,
   resolveSlot,
+  retiredChatProviderIds,
   retiredProviderIds,
   withoutAssignmentsNaming,
   SlotResolutionError,
@@ -382,8 +381,6 @@ function capabilityModels(
                 : undefined;
             if (
               vision !== undefined &&
-              // An account model gets its input capabilities from the account's catalogue.
-              !serverLanguageModelAdapter(registryId ?? '') &&
               (next.capabilities?.vision === undefined || preset.trustsModelCatalogue === false)
             ) {
               next = { ...next, capabilities: { ...next.capabilities, vision } };
@@ -431,13 +428,6 @@ function officialEndpointOf(provider: Pick<Provider, 'preset' | 'baseUrl'>): str
 }
 
 function workspacePresetProblem(preset: ProviderPreset): string | undefined {
-  if (preset.capabilities.chat?.registryId === 'bedrock') {
-    return 'Amazon Bedrock can only be configured by the deployment (openmaic.yml)';
-  }
-  // A provider the server signs in to is offered where this installation can use it.
-  const adapter = serverLanguageModelAdapter(preset.capabilities.chat?.registryId ?? '');
-  const adapterProblem = adapter?.problem();
-  if (adapterProblem) return adapterProblem.message;
   // The settings take one key per provider; a key pair stays in openmaic.yml.
   if (preset.requiresCredentials) {
     return `${preset.name} authenticates with a key pair, which only the deployment (openmaic.yml) can configure`;
@@ -555,10 +545,7 @@ function withCloneTarget(view: ProviderView): ProviderView {
 }
 
 /** The view of the settings for a workspace's stored configuration (or none). */
-export function modelSettingsView(
-  stored: StoredWorkspaceConfig | null,
-  owner?: OwnerPrincipal,
-): ModelSettingsView {
+export function modelSettingsView(stored: StoredWorkspaceConfig | null): ModelSettingsView {
   const { layer: deployment } = deploymentConfig();
   const workspace: ModelConfigLayer | null = stored
     ? { source: 'workspace', config: stored.config }
@@ -644,14 +631,6 @@ export function modelSettingsView(
       capabilities: { webFetch: { models: [], registryId: DEFAULT_WEB_FETCH_PROVIDER.id } },
     },
   ];
-
-  if (owner && isPersonalInstallationOwner(owner)) {
-    for (const provider of providers) {
-      const registryId = provider.capabilities.chat?.registryId;
-      const adapter = registryId && serverLanguageModelAdapter(registryId);
-      if (adapter && !adapter.problem()) provider.accountPlan = registryId;
-    }
-  }
 
   const deploymentSlots = deployment?.config.slots ?? {};
   const workspaceSlots = counted?.config.slots ?? {};
@@ -1010,11 +989,15 @@ export async function applyModelSettingsChange(
     { source: 'workspace', config: next },
   ];
   const retired = retiredProviderIds(nextLayers);
+  const retiredChat = retiredChatProviderIds(nextLayers);
   // Repair saved references against the edited providers. Newly submitted
   // assignments still go through normal validation below.
   for (const [slot, assignment] of Object.entries(slots)) {
     if (change.kind === 'slots' && Object.hasOwn(change.set ?? {}, slot)) continue;
     const stale = new Set(retired);
+    if (isSlotId(slot) && getSlot(slot).capability === 'chat') {
+      for (const id of retiredChat) stale.add(id);
+    }
     const refs =
       typeof assignment === 'string' ? [assignment] : [assignment?.model, assignment?.fallback];
     for (const ref of refs) {

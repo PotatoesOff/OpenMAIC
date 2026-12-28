@@ -26,11 +26,11 @@ function server(overrides: Partial<ServerConfig> = {}): ServerConfig {
 const withProviders = server({
   providers: {
     openai: { apiKey: 'sk-openai', models: ['gpt-5.6'], proxy: 'http://127.0.0.1:7890' },
-    deepseek: { apiKey: 'sk-ds' },
+    openrouter: { apiKey: 'sk-or' },
     ollama: { apiKey: '', baseUrl: 'http://ollama:11434/v1' },
   },
   tts: { 'minimax-tts': { apiKey: 'sk-mm' } },
-  webSearch: { minimax: { apiKey: 'sk-mm' }, tavily: { apiKey: 'tv' } },
+  webSearch: { bocha: { apiKey: 'sk-bc' }, tavily: { apiKey: 'tv' } },
   pdf: { alidocmind: { apiKey: '', accessKeyId: 'ak', accessKeySecret: 'sk' } },
 });
 
@@ -51,10 +51,10 @@ describe('translateLegacyConfig: providers', () => {
         models: ['gpt-5.6'],
         proxy: 'http://127.0.0.1:7890',
       },
-      deepseek: { preset: 'deepseek', apiKey: 'sk-ds' },
+      openrouter: { preset: 'openrouter', apiKey: 'sk-or' },
       ollama: { preset: 'ollama', baseUrl: 'http://ollama:11434/v1' },
       'minimax-tts': { preset: 'minimax-tts', apiKey: 'sk-mm' },
-      'minimax-search': { preset: 'minimax-search', apiKey: 'sk-mm' },
+      bocha: { preset: 'bocha', apiKey: 'sk-bc' },
       tavily: { preset: 'tavily', apiKey: 'tv' },
       alidocmind: {
         preset: 'alidocmind',
@@ -86,13 +86,13 @@ describe('translateLegacyConfig: providers', () => {
         providers: {
           azure: { apiKey: 'sk-azure' },
           openai: { apiKey: 'sk-openai', baseUrl: 'sk-pasted-here' },
-          deepseek: { apiKey: 'sk-ds' },
+          openrouter: { apiKey: 'sk-or' },
         },
       }),
     );
-    expect(Object.keys(config.providers ?? {})).toEqual(['deepseek']);
+    expect(Object.keys(config.providers ?? {})).toEqual(['openrouter']);
     expect(notices).toEqual([
-      'providers.azure is not carried over: it needs a base URL',
+      "providers.azure is not carried over: chat goes only to OpenAI-compatible endpoints in this build; reach this vendor's models through OpenRouter or another OpenAI-compatible endpoint",
       'providers.openai is not carried over: invalid baseUrl',
     ]);
   });
@@ -112,13 +112,13 @@ describe('translateLegacyConfig: media defaults', () => {
     const { config } = translateLegacyConfig(
       server({
         tts: { 'minimax-tts': { apiKey: 'sk', models: ['speech-2.8-turbo'] } },
-        webSearch: { claude: { apiKey: 'c' }, exa: { apiKey: 'e' } },
+        webSearch: { bocha: { apiKey: 'b' }, exa: { apiKey: 'e' } },
         pdf: { mineru: { apiKey: 'm', baseUrl: 'https://mineru.example' } },
       }),
     );
     expect(config.slots).toEqual({
       tts: 'minimax-tts:speech-2.8-turbo',
-      // By the old priority, not by order: exa before claude.
+      // By the old priority, not by order: exa before bocha.
       webSearch: 'exa',
       document: 'mineru',
     });
@@ -127,10 +127,10 @@ describe('translateLegacyConfig: media defaults', () => {
   });
 
   it('keeps the earlier web search providers ahead of Firecrawl', () => {
-    const withClaude = translateLegacyConfig(
-      server({ webSearch: { firecrawl: { apiKey: 'f' }, claude: { apiKey: 'c' } } }),
+    const withBaidu = translateLegacyConfig(
+      server({ webSearch: { firecrawl: { apiKey: 'f' }, baidu: { apiKey: 'b' } } }),
     );
-    expect(withClaude.config.slots?.webSearch).toBe('claude');
+    expect(withBaidu.config.slots?.webSearch).toBe('baidu');
     const alone = translateLegacyConfig(server({ webSearch: { firecrawl: { apiKey: 'f' } } }));
     expect(alone.config.slots?.webSearch).toBe('firecrawl');
   });
@@ -293,17 +293,17 @@ describe('translateLegacyConfig: models', () => {
   it('attaches MODEL_FALLBACK to the llm root', () => {
     const { config } = translateLegacyConfig(withProviders, {
       defaultModel: 'openai:gpt-5.6',
-      globalFallback: 'deepseek:deepseek-flash',
+      globalFallback: 'openrouter:deepseek/deepseek-v4-flash',
     });
     expect(chatSlots(config.slots)).toEqual({
-      llm: { model: 'openai:gpt-5.6', fallback: 'deepseek:deepseek-flash' },
+      llm: { model: 'openai:gpt-5.6', fallback: 'openrouter:deepseek/deepseek-v4-flash' },
       agent: null,
     });
   });
 
   it('drops MODEL_FALLBACK without DEFAULT_MODEL', () => {
     const { config, notices } = translateLegacyConfig(withProviders, {
-      globalFallback: 'deepseek:deepseek-flash',
+      globalFallback: 'openrouter:deepseek/deepseek-v4-flash',
     });
     expect(chatSlots(config.slots)).toBeUndefined();
     expect(notices).toEqual([
@@ -321,7 +321,7 @@ describe('translateLegacyConfig: models', () => {
     });
     expect(chatSlots(config.slots)).toBeUndefined();
     expect(notices).toEqual([
-      'DEFAULT_MODEL uses provider "anthropic" without server configuration; each workspace chooses its model in Settings → Course Model Config, or configure that provider and set DEFAULT_MODEL',
+      'DEFAULT_MODEL uses a provider without server configuration; each workspace chooses its model in Settings → Course Model Config, or configure that provider and set DEFAULT_MODEL',
     ]);
   });
 
@@ -373,11 +373,11 @@ describe('translateLegacyConfig: models', () => {
     const secret = 'sk-live-0123456789';
     const { config, notices } = translateLegacyConfig(
       server({
-        providers: { [secret]: { apiKey: 'x' }, deepseek: { apiKey: 'sk-ds' } },
+        providers: { [secret]: { apiKey: 'x' }, openrouter: { apiKey: 'sk-or' } },
         disabled: { ...noDisabled(), tts: new Set([secret]) },
       }),
     );
-    expect(Object.keys(config.providers ?? {})).toEqual(['deepseek']);
+    expect(Object.keys(config.providers ?? {})).toEqual(['openrouter']);
     expect(notices).toEqual([
       'An entry in providers has no matching preset and is not carried over',
     ]);
@@ -388,7 +388,7 @@ describe('translateLegacyConfig output', () => {
   it('is a valid openmaic.yml that resolves the same models', () => {
     const { config } = translateLegacyConfig(withProviders, {
       defaultModel: 'openai:gpt-5.6',
-      globalFallback: 'deepseek:deepseek-flash',
+      globalFallback: 'openrouter:deepseek/deepseek-v4-flash',
     });
     const reparsed = parseModelConfig(yaml.dump(config), { env: {} });
     expect(reparsed).toEqual(config);
@@ -396,7 +396,7 @@ describe('translateLegacyConfig output', () => {
     expect(resolveSlot('course.outline', layers)).toMatchObject({
       providerId: 'openai',
       modelId: 'gpt-5.6',
-      fallback: { providerId: 'deepseek', modelId: 'deepseek-flash' },
+      fallback: { providerId: 'openrouter', modelId: 'deepseek/deepseek-v4-flash' },
     });
     expect(resolveSlot('tts', layers)).toMatchObject({ registryId: 'minimax-tts' });
   });
@@ -450,68 +450,22 @@ it('reports old Google-compatible provider settings without assigning a Pi model
   }
 });
 
-describe('shared legacy account collisions', () => {
-  it.each([
-    { apiKey: 'search-key', baseUrl: 'https://api.moonshot.cn/v1' },
-    { apiKey: 'chat-key', baseUrl: 'https://api.kimi.com/coding/v1' },
-  ])('warns and skips a conflicting search account without replacing chat: %j', (search) => {
-    const chat = { apiKey: 'chat-key', baseUrl: 'https://api.moonshot.cn/v1', models: ['kimi-k3'] };
-    const { config, notices } = translateLegacyConfig(
-      server({ providers: { kimi: chat }, webSearch: { kimi: search } }),
-    );
-    expect(config.providers?.kimi).toMatchObject(chat);
-    expect(config.slots?.webSearch).toBeUndefined();
-    expect(notices).toEqual([
-      expect.stringContaining('webSearch.kimi conflicts with the existing provider "kimi"'),
-    ]);
-    expect(notices.join(' ')).not.toContain('chat-key');
-    expect(notices.join(' ')).not.toContain('search-key');
-  });
-
-  it('keeps chat model pins when an opted-in search entry shares the account', () => {
-    const { config, notices } = translateLegacyConfig(
-      server({
-        providers: { kimi: { apiKey: 'shared-key', models: ['kimi-k3'] } },
-        webSearch: { kimi: { apiKey: 'shared-key' } },
-      }),
-    );
-    expect(notices).toEqual([]);
-    expect(config.providers?.kimi.models).toEqual(['kimi-k3']);
-    expect(config.slots?.webSearch).toBe('kimi');
-  });
-});
-
-describe('DeepSeek shared legacy account collisions', () => {
-  it.each([
-    { apiKey: 'search-key', baseUrl: 'https://api.deepseek.com/v1' },
-    { apiKey: 'chat-key', baseUrl: 'https://gateway.example/v1' },
-  ])('warns and skips a conflicting search account without replacing chat: %j', (search) => {
-    const chat = {
-      apiKey: 'chat-key',
-      baseUrl: 'https://api.deepseek.com/v1',
-      models: ['deepseek-chat'],
-    };
-    const { config, notices } = translateLegacyConfig(
-      server({ providers: { deepseek: chat }, webSearch: { deepseek: search } }),
-    );
-    expect(config.providers?.deepseek).toMatchObject(chat);
-    expect(config.slots?.webSearch).toBeUndefined();
-    expect(notices).toEqual([
-      expect.stringContaining('webSearch.deepseek conflicts with the existing provider "deepseek"'),
-    ]);
-    expect(notices.join(' ')).not.toContain('chat-key');
-    expect(notices.join(' ')).not.toContain('search-key');
-  });
-
-  it('keeps chat model pins when an opted-in search entry shares the account', () => {
-    const { config, notices } = translateLegacyConfig(
-      server({
-        providers: { deepseek: { apiKey: 'shared-key', models: ['deepseek-chat'] } },
-        webSearch: { deepseek: { apiKey: 'shared-key' } },
-      }),
-    );
-    expect(notices).toEqual([]);
-    expect(config.providers?.deepseek.models).toEqual(['deepseek-chat']);
-    expect(config.slots?.webSearch).toBe('deepseek');
-  });
+describe('legacy chat accounts of vendors this build no longer calls directly', () => {
+  it.each(['kimi', 'deepseek'])(
+    'leaves %s chat behind with a notice, and still carries its search account',
+    (id) => {
+      const { config, notices } = translateLegacyConfig(
+        server({
+          providers: { [id]: { apiKey: 'shared-key', models: ['some-model'] } },
+          webSearch: { [id]: { apiKey: 'shared-key' } },
+        }),
+      );
+      expect(notices).toEqual([
+        `providers.${id} is not carried over: chat goes only to OpenAI-compatible endpoints in this build; reach this vendor's models through OpenRouter or another OpenAI-compatible endpoint`,
+      ]);
+      expect(config.providers?.[id]).toEqual({ preset: id, apiKey: 'shared-key' });
+      expect(config.slots?.webSearch).toBe(id);
+      expect(notices.join(' ')).not.toContain('shared-key');
+    },
+  );
 });

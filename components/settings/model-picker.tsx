@@ -41,8 +41,6 @@ export interface ModelPickerGroup {
   id: string;
   name: string;
   models: PickerModel[];
-  /** Token Plan 套餐播种的目录：置顶展示并带标识 */
-  isTokenPlan?: boolean;
   /**
    * The provider's logo. `null` draws the generic service icon (a custom
    * endpoint); undefined draws none.
@@ -515,11 +513,6 @@ export function ModelPicker({
                   <p className="flex items-center gap-1.5 px-2.5 pb-1 pt-2 text-[10px] font-medium text-muted-foreground">
                     <ProviderLogo group={group} className="size-3.5" />
                     {group.name}
-                    {group.isTokenPlan && (
-                      <span className="rounded-full bg-primary/10 px-1.5 py-px text-[9px] font-semibold leading-tight text-primary">
-                        {t('settings.tokenPlan.nav')}
-                      </span>
-                    )}
                   </p>
                 )}
                 {matchingModels.map((model) => {

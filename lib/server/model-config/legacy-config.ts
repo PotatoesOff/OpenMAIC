@@ -15,7 +15,7 @@
 import { authorizeLegacyReferences } from './model-authorization';
 import { PROVIDERS, parseModelString } from '@/lib/ai/providers';
 import type { SlotCapability, SlotId } from '@/lib/config/model-slots';
-import { presetIdFor, retiredPresetReason } from '@/lib/config/preset-ids';
+import { presetIdFor, removedChatReason, retiredPresetReason } from '@/lib/config/preset-ids';
 import { getProviderPreset } from '@/lib/config/provider-presets';
 import {
   providerSchema,
@@ -89,16 +89,7 @@ const MEDIA_DEFAULTS: ReadonlyArray<[Section, SlotId]> = [
 ];
 
 /** The order the server preferred web search providers in (with a key). */
-const WEB_SEARCH_PRIORITY = [
-  'tavily',
-  'exa',
-  'bocha',
-  'baidu',
-  'minimax',
-  'claude',
-  'firecrawl',
-  'jina',
-];
+const WEB_SEARCH_PRIORITY = ['tavily', 'exa', 'bocha', 'baidu', 'firecrawl', 'jina'];
 
 /**
  * The document services the browser switched to when the server configured
@@ -136,7 +127,9 @@ export function translateLegacyConfig(
       const id = legacyProviderId(capability, registryId);
       const preset = getProviderPreset(id);
       if (!preset || !isKnown(capability, registryId)) {
-        const retired = retiredPresetReason(id);
+        const retired =
+          (capability === 'chat' ? removedChatReason(registryId) : undefined) ??
+          retiredPresetReason(id);
         // Not a registry id, so possibly anything: the key is not repeated.
         // A retired id is a known name and safe to repeat.
         notices.push(

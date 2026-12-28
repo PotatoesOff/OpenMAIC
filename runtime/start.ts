@@ -60,7 +60,6 @@ import {
 import {
   checkProvider,
   getModelSettings,
-  getProviderQuota,
   listProviderModels,
   updateModelSettings,
 } from '@/runtime/handlers/model-settings';
@@ -84,21 +83,6 @@ import {
   putImportPart,
   registerImport,
 } from '@/runtime/handlers/imports';
-import {
-  acknowledgePlanNotice,
-  cancelPlanOrder,
-  cancelPlanSignIn,
-  checkPlanOrder,
-  checkPlanSignIn,
-  completePlanSignIn,
-  disconnectPlan,
-  forgetPlanRegistration,
-  getPlanConnection,
-  getPlanShop,
-  listPlanModels,
-  orderFromPlan,
-  startPlanSignIn,
-} from '@/runtime/handlers/plans';
 import {
   answerSessionQuestion,
   cancelSession,
@@ -267,7 +251,6 @@ const handlers: HandlerTable = {
   updateModelSettings,
   listProviderModels,
   checkProvider,
-  getProviderQuota,
   getSandboxSettings,
   updateSandboxSettings,
   synthesizeSpeech,
@@ -275,19 +258,6 @@ const handlers: HandlerTable = {
   listVoices,
   registerVoice,
   deleteVoice,
-  getPlanConnection,
-  listPlanModels,
-  startPlanSignIn,
-  checkPlanSignIn,
-  cancelPlanSignIn,
-  completePlanSignIn,
-  acknowledgePlanNotice,
-  forgetPlanRegistration,
-  disconnectPlan,
-  getPlanShop,
-  orderFromPlan,
-  checkPlanOrder,
-  cancelPlanOrder,
 };
 
 /**

@@ -5,29 +5,7 @@
 /**
  * Built-in provider IDs
  */
-export type BuiltInProviderId =
-  | 'openai'
-  | 'azure'
-  | 'atlascloud'
-  | 'anthropic'
-  | 'bedrock'
-  | 'google'
-  | 'deepseek'
-  | 'qwen'
-  | 'kimi'
-  | 'minimax'
-  | 'glm'
-  | 'siliconflow'
-  | 'doubao'
-  | 'openrouter'
-  | 'grok'
-  | 'tencent-hunyuan'
-  | 'xiaomi'
-  | 'tokendance'
-  | 'olive'
-  | 'lemonade'
-  | 'ollama'
-  | 'chatgpt-plan';
+export type BuiltInProviderId = 'openai' | 'openrouter' | 'lemonade' | 'ollama';
 
 /**
  * Provider ID (built-in or custom)
@@ -38,7 +16,7 @@ export type ProviderId = BuiltInProviderId | `custom-${string}`;
 /**
  * Provider API types
  */
-export type ProviderType = 'openai' | 'azure' | 'anthropic' | 'bedrock' | 'google';
+export type ProviderType = 'openai';
 
 export type ThinkingControlType =
   | 'none'
@@ -189,15 +167,6 @@ export interface ProviderConfig {
    */
   alternateBaseUrls?: { label: string; url: string }[];
   requiresApiKey: boolean;
-  /**
-   * The server signs in to an account for this provider and builds its models
-   * itself (`lib/server/model-config/server-adapters.ts`): `getModel` refuses
-   * it, and settings show the account's sign-in instead of a key and endpoint.
-   */
-  serverAdapter?: {
-    /** Where the account owner reviews the account's usage. */
-    usageUrl: string;
-  };
   /**
    * The provider keeps no state between requests, so a tool follow-up sends
    * the earlier reasoning items back (`preservesReasoning`).

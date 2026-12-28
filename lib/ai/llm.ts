@@ -132,13 +132,8 @@ function getAnthropicEffort(
   return effort;
 }
 
-function normalizeProviderId(
-  provider: string | undefined,
-  modelId: string | undefined,
-): string | undefined {
+function normalizeProviderId(provider: string | undefined): string | undefined {
   if (!provider) return undefined;
-  if (provider === 'anthropic.messages' && modelId?.startsWith('MiniMax-')) return 'minimax';
-  if (provider === 'amazon-bedrock') return 'bedrock';
   if (provider in PROVIDERS) return provider;
   const prefix = provider.split('.')[0];
   return prefix in PROVIDERS ? prefix : undefined;
@@ -148,8 +143,7 @@ function getModelProviderId(params: GenerateTextParams | StreamTextParams): stri
   const m = params.model;
   if (!m || typeof m !== 'object' || !('provider' in m)) return undefined;
   const provider = (m as { provider?: string }).provider;
-  const modelId = 'modelId' in m ? (m as { modelId?: string }).modelId : undefined;
-  return normalizeProviderId(provider, modelId);
+  return normalizeProviderId(provider);
 }
 
 /**
@@ -246,11 +240,7 @@ export function resolveThinkingProviderOptions(
   if (typeof model !== 'object' || !('modelId' in model)) return undefined;
   const modelId = (model as { modelId?: string }).modelId ?? 'unknown';
   const provider = 'provider' in model ? (model as { provider?: string }).provider : undefined;
-  return buildThinkingProviderOptions(
-    normalizeProviderId(provider, modelId),
-    modelId,
-    thinkingConfig,
-  );
+  return buildThinkingProviderOptions(normalizeProviderId(provider), modelId, thinkingConfig);
 }
 
 /**

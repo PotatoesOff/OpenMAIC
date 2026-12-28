@@ -387,22 +387,11 @@ export function providerChange(
   return change;
 }
 
-/** Presets grouped for the picker: bundles first, then by what they offer. */
-export const PRESET_GROUPS = [
-  'bundle',
-  'chat',
-  'tts',
-  'asr',
-  'image',
-  'video',
-  'webFetch',
-  'webSearch',
-  'document',
-] as const;
+/** Presets grouped for the picker, by what they offer. */
+export const PRESET_GROUPS = ['chat', 'tts', 'asr', 'webFetch', 'webSearch', 'document'] as const;
 export type PresetGroup = (typeof PRESET_GROUPS)[number];
 
 export function presetGroup(preset: PresetView): PresetGroup {
-  if (preset.kind === 'token-plan') return 'bundle';
   const capabilities = Object.keys(preset.capabilities) as SlotCapability[];
   return capabilities.includes('chat') ? 'chat' : (capabilities[0] ?? 'chat');
 }

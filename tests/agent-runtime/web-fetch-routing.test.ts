@@ -230,7 +230,7 @@ it('forwards the resolved provider proxy and options through the shared media pa
       config: {
         providers: {
           reader: {
-            preset: 'kimi-coding-plan',
+            preset: 'kimi',
             apiKey: 'test-key',
             proxy: 'http://proxy.example:8080',
             options: { custom: true },
@@ -249,12 +249,11 @@ it('forwards the resolved provider proxy and options through the shared media pa
   expect(provider.extract).toHaveBeenCalledWith(
     url,
     expect.objectContaining({
-      credentials: {
+      credentials: expect.objectContaining({
         apiKey: 'test-key',
-        baseUrl: 'https://api.kimi.com/coding/v1',
         proxy: 'http://proxy.example:8080',
         options: { custom: true },
-      },
+      }),
     }),
   );
 });

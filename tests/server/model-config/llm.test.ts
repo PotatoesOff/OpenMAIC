@@ -41,7 +41,7 @@ describe('resolveStageModel', () => {
     ).rejects.toBeInstanceOf(SlotUnassignedError);
   });
 
-  it('refuses Bedrock and proxies from a workspace, where the deployment may set them', async () => {
+  it('refuses proxies from a workspace, where the deployment may set them', async () => {
     const ws = (provider: Record<string, unknown>) =>
       lookupFromLayers('llm', {
         deployment: null,
@@ -50,13 +50,6 @@ describe('resolveStageModel', () => {
           slots: { llm: 'p:m' },
         } as never),
       });
-    state.lookup = ws({ preset: 'bedrock' });
-    await expect(
-      resolveStageModel({ stage: 'chat-adapter', workspaceId: 'u' }),
-    ).rejects.toMatchObject({
-      code: 'MODEL_CONFIG_INVALID',
-      message: expect.stringMatching(/Amazon Bedrock can only be configured by the deployment/),
-    });
     state.lookup = ws({ preset: 'openai', apiKey: 'k', proxy: 'http://10.0.0.1:3128' });
     await expect(resolveStageModel({ stage: 'chat-adapter', workspaceId: 'u' })).rejects.toThrow(
       /A proxy can only be configured by the deployment/,
@@ -79,10 +72,10 @@ describe('resolveStageModel', () => {
       deployment: null,
       workspace: layer('workspace', {
         providers: {
-          td: { preset: 'tokendance', apiKey: 'k' },
-          ac: { preset: 'atlascloud', apiKey: 'k' },
+          td: { preset: 'openrouter', apiKey: 'k' },
+          ac: { preset: 'ollama', apiKey: 'k', baseUrl: 'https://ollama.example.com/v1' },
         },
-        slots: { agent: { model: 'td:deepseek-v4-pro', fallback: 'ac:qwen/qwen3.5-flash' } },
+        slots: { agent: { model: 'td:deepseek/deepseek-v4-pro', fallback: 'ac:deepseek-r1' } },
       }),
     });
     const resolved = await resolveStageModel({ stage: 'maic-agent-driver', workspaceId: 'u' });
@@ -90,7 +83,7 @@ describe('resolveStageModel', () => {
   });
 
   it.each([
-    ['atlascloud', 'qwen/qwen3.5-flash', false],
+    ['ollama', 'deepseek-r1', false],
     ['openai', 'gpt-5.6', true],
     ['openai-compatible', 'unknown-model', true],
   ])('applies Pi tool requirements to the existing %s fallback', async (preset, model, allowed) => {
@@ -118,12 +111,12 @@ describe('resolveStageModel', () => {
   it("never lends a workspace provider the deployment's key", async () => {
     state.lookup = lookupFromLayers('llm', {
       deployment: layer('deployment', {
-        providers: { deepseek: { preset: 'deepseek', apiKey: 'sk-operator' } },
+        providers: { openrouter: { preset: 'openrouter', apiKey: 'sk-operator' } },
       }),
       // A workspace provider of the same vendor whose key did not open.
       workspace: layer('workspace', {
-        providers: { mine: { preset: 'deepseek' } },
-        slots: { llm: 'mine:deepseek-v4-pro' },
+        providers: { mine: { preset: 'openrouter' } },
+        slots: { llm: 'mine:deepseek/deepseek-v4-pro' },
       }),
     });
     await expect(
@@ -170,8 +163,7 @@ describe('Pi Google route on resolved slot targets', () => {
     ['openai-compatible', official, true],
     ['openai', official + '/', true],
     ['openai', 'https://GENERATIVELANGUAGE.GOOGLEAPIS.COM:443/v1beta/openai?x=1', true],
-    ['google', official, false],
-    ['google', undefined, false],
+    ['openrouter', undefined, false],
     ['openai-compatible', 'https://gateway.example/v1', false],
     ['openai-compatible', official + '.evil.example/v1', false],
     [
@@ -239,7 +231,7 @@ describe('Pi Google route on resolved slot targets', () => {
   it.each([
     ['openai-compatible', official, true, false],
     ['openai-compatible', official, false, true],
-    ['google', undefined, true, true],
+    ['openrouter', undefined, true, true],
     ['openai-compatible', 'https://example.com/v1', true, true],
   ])(
     'skips only incompatible Pi fallback (%s, tools=%s)',
@@ -248,11 +240,14 @@ describe('Pi Google route on resolved slot targets', () => {
       state.lookup = lookupFromLayers('classroom', {
         deployment: layer('deployment', {
           providers: {
-            primary: { preset: 'google', apiKey: 'test-key' },
+            primary: { preset: 'openrouter', apiKey: 'test-key' },
             backup: { preset, apiKey: 'test-key', ...(baseUrl ? { baseUrl } : {}) },
           },
           slots: {
-            classroom: { model: 'primary:gemini-3.8-flash', fallback: 'backup:gemini-alias' },
+            classroom: {
+              model: 'primary:google/gemini-3.8-flash',
+              fallback: 'backup:gemini-alias',
+            },
           },
         }),
         workspace: null,
@@ -399,13 +394,13 @@ describe('declared context windows', () => {
     const resolved = await resolvesWith({
       providers: {
         ac: {
-          preset: 'atlascloud',
+          preset: 'openrouter',
           apiKey: 'sk-test',
-          models: ['deepseek-ai/deepseek-v4-pro'],
-          modelVision: { 'deepseek-ai/deepseek-v4-pro': true },
+          models: ['deepseek/deepseek-v4-pro'],
+          modelVision: { 'deepseek/deepseek-v4-pro': true },
         },
       },
-      slots: { 'course.content': 'ac:deepseek-ai/deepseek-v4-pro' },
+      slots: { 'course.content': 'ac:deepseek/deepseek-v4-pro' },
     });
     expect(resolved.modelInfo?.capabilities?.vision).toBe(false);
   });
@@ -484,13 +479,13 @@ describe('declared context windows', () => {
     const catalogueFalse = await resolvesWith({
       providers: {
         ac: {
-          preset: 'atlascloud',
+          preset: 'openrouter',
           apiKey: 'sk-test',
-          models: ['deepseek-ai/deepseek-v4-pro'],
-          modelVision: { 'deepseek-ai/deepseek-v4-pro': true },
+          models: ['deepseek/deepseek-v4-pro'],
+          modelVision: { 'deepseek/deepseek-v4-pro': true },
         },
       },
-      slots: { 'course.content': 'ac:deepseek-ai/deepseek-v4-pro' },
+      slots: { 'course.content': 'ac:deepseek/deepseek-v4-pro' },
     });
     const ignoredFlag = toModelMessages([previewToolResult], {
       includeToolImages: catalogueFalse.modelInfo?.capabilities?.vision,

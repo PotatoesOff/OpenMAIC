@@ -134,11 +134,6 @@ const WEB_SEARCH_ENV_MAP: Record<string, string> = {
   BOCHA: 'bocha',
   BRAVE: 'brave',
   BAIDU: 'baidu',
-  // WEB_SEARCH_ prefix avoids colliding with ANTHROPIC_* LLM provider vars.
-  WEB_SEARCH_CLAUDE: 'claude',
-  WEB_SEARCH_MINIMAX: 'minimax',
-  // Dedicated prefix avoids colliding with the Doubao LLM provider vars.
-  WEB_SEARCH_DOUBAO: 'doubao',
   SEARXNG: 'searxng',
 };
 

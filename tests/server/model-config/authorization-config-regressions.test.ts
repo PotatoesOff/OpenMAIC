@@ -2,17 +2,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-const calls = vi.hoisted(() => ({ modelId: '' }));
-vi.mock('@/lib/ai/llm', () => ({
-  callLLM: async (params: { model: { modelId: string } }) => {
-    calls.modelId = params.model.modelId;
-    return { text: 'OK', sources: [] };
-  },
-}));
 let dir: string;
 beforeEach(() => {
   vi.resetModules();
-  calls.modelId = '';
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'model-authorization-'));
   vi.spyOn(process, 'cwd').mockReturnValue(dir);
   for (const key of [
@@ -23,7 +15,6 @@ beforeEach(() => {
     'MODEL_ROUTES',
     'OLLAMA_API_KEY',
     'OLLAMA_BASE_URL',
-    'BEDROCK_BASE_URL',
     'TAVILY_API_KEY',
     'PDF_MINERU_CLOUD_API_KEY',
     'WEB_SEARCH_CLAUDE_API_KEY',
@@ -40,35 +31,17 @@ afterEach(() => {
 it('normalizes YAML model lists, defaults and fallbacks before authorization and SDK construction', async () => {
   const { parseModelConfig } = await import('@/lib/server/model-config/openmaic-yml');
   const config = parseModelConfig(`providers:
-  search:
-    preset: claude
-    apiKey: server-key
-    models: [" claude-sonnet-5 "]
   chat:
     preset: openai
     apiKey: server-key
     models: [" allowed "]
 slots:
-  webSearch: "search: claude-sonnet-5 "
   llm:
     model: "chat: allowed "
     fallback: "chat: fallback "
 `);
-  expect(config.providers?.search.models).toEqual(['claude-sonnet-5']);
+  expect(config.providers?.chat.models).toEqual(['allowed']);
   expect(config.slots?.llm).toEqual({ model: 'chat:allowed', fallback: 'chat:fallback' });
-  const runtime = await import('@/lib/server/model-config/runtime');
-  runtime.setDeploymentConfigForTests({
-    layer: { source: 'deployment', config },
-    legacy: false,
-    notices: [],
-  });
-  runtime.setWorkspaceLayerLoaderForTests(async () => null);
-  const { resolveWebSearchConnection } = await import('@/lib/server/web-search-config');
-  const { searchWeb } = await import('@/lib/web-search');
-  const connection = await resolveWebSearchConnection(null);
-  expect(connection.claudeModelId).toBe('claude-sonnet-5');
-  await searchWeb({ ...connection, query: 'test' });
-  expect(calls.modelId).toBe('claude-sonnet-5');
   expect(() =>
     parseModelConfig('providers:\n  chat:\n    preset: openai\n    models: [" "]'),
   ).toThrow(/providers.chat.models.0/);
@@ -114,8 +87,6 @@ it('startup warns only for credentialed model selection in YAML and legacy confi
   chat:
     preset: openai
     apiKey: key
-  chain:
-    preset: bedrock
   local:
     preset: ollama
   voice:
@@ -127,15 +98,14 @@ it('startup warns only for credentialed model selection in YAML and legacy confi
 `,
   );
   expect(loadDeploymentLayer().notices.filter((n) => n.includes('no explicit model list'))).toEqual(
-    [
-      expect.stringContaining('providers.chat.models'),
-      expect.stringContaining('providers.chain.models'),
-    ],
+    [expect.stringContaining('providers.chat.models')],
   );
   fs.unlinkSync(path.join(dir, 'openmaic.yml'));
   vi.stubEnv('WEB_SEARCH_CLAUDE_API_KEY', 'legacy-key');
   const { layer, notices } = loadDeploymentLayer();
   expect(layer).toBeNull();
-  expect(notices).toEqual([expect.stringContaining('WEB_SEARCH_CLAUDE_API_KEY')]);
-  expect(notices[0]).not.toContain('legacy-key');
+  expect(notices).toContainEqual(
+    expect.stringContaining('WEB_SEARCH_CLAUDE_* is set but no longer used'),
+  );
+  expect(notices.join(' ')).not.toContain('legacy-key');
 });

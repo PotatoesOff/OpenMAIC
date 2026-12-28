@@ -17,6 +17,8 @@ Environment variables are optional on your own computer; a deployment needs `DAT
 
 ## モデルとプロバイダー
 
+このビルドはチャットを OpenAI 互換エンドポイントにのみ送信します。Token Plan、プランのサインイン、他ベンダーのチャットプリセットは削除され、他ベンダーのモデルは OpenRouter または他の OpenAI 互換エンドポイント経由で使います。これらを指定した設定も通知付きで読み込まれます。[削除されたプロバイダー](./configuration.mdx#removed-providers)を参照してください。
+
 ### 基本概念
 
 - **プロバイダー（provider）**：サーバーが呼び出せる 1 つのアカウント。たとえば OpenAI のキー、MiniMax の Token Plan、セルフホストの OpenAI 互換サーバーなど。各プロバイダーには自分で決める ID と、どのベンダーでどの機能をカバーするかを示す**プリセット**（preset）があります。
@@ -47,15 +49,15 @@ providers:
   openai:
     preset: openai
     apiKey: ${OPENAI_API_KEY}      # 起動時に環境変数から読み込む
-  anthropic:
-    preset: anthropic
-    apiKey: ${ANTHROPIC_API_KEY}
+  openrouter:
+    preset: openrouter
+    apiKey: ${OPENROUTER_API_KEY}
   openai-image:                    # 同じキーを画像生成に使う
     preset: openai-image
     apiKey: ${OPENAI_API_KEY}
-  minimax:                         # Token Plan：チャット、画像、動画、TTS、検索
-    preset: minimax
-    apiKey: ${MINIMAX_API_KEY}
+  minimax-tts:
+    preset: minimax-tts
+    apiKey: ${TTS_MINIMAX_API_KEY}
   tavily:
     preset: tavily
     apiKey: ${TAVILY_API_KEY}
@@ -67,17 +69,17 @@ providers:
 slots:
   llm: openai:gpt-5.5              # 以下のすべてのチャットスロットの既定値
   course.outline:
-    model: anthropic:claude-sonnet-4-6
+    model: openrouter:anthropic/claude-sonnet-4.6
     fallback: openai:gpt-5.4-mini  # 再試行可能な失敗時に一度だけ使う
   course.content.slide:
-    model: minimax:MiniMax-M3
+    model: openrouter:minimax/minimax-m3
     thinking: { enabled: false }
-    fallback: minimax:MiniMax-M2.7
+    fallback: openrouter:minimax/minimax-m2.7
   classroom: local:qwen3:8b        # モデル ID にコロンを含めてよい
   agent:
     model: openai:gpt-5.5          # ツール呼び出しが必要
     api: openai-completions
-  tts: minimax:speech-2.8-turbo
+  tts: minimax-tts:speech-2.8-turbo
   image: openai-image:gpt-image-2
   webSearch: tavily                # プロバイダーのみ：その既定モデル
   video: null                      # 既定では無効。ユーザーが有効にできる
@@ -105,8 +107,6 @@ allowUserKeys: false               # ユーザーはこれらのプロバイダ�
 | `options.defaultVoice` | いいえ | このプロバイダーのデフォルト音声 ID。空白だけでない文字列である必要があります。この ID を含む空でない `voices` リストが必須です。`voices` のみの場合は先頭を使い、有効な明示的選択が優先されます。両方を省略すると従来の動作を維持します。 |
 
 ほとんどのプリセットは組み込みレジストリに対応し、1 つの機能だけをカバーします。`openai` プリセットはチャットのみで、OpenAI の画像・音声合成・文字起こしはそれぞれ `openai-image`、`openai-tts`、`openai-whisper` プリセットです。機能ごとにプロバイダーを 1 つ宣言し、1 つのキーで複数の機能を使う場合は同じ `${VAR}` を参照してください。**Token Plan プリセット**（`minimax`、`tokendance`、`volcengine-ark`、`kimi-coding-plan`）は 1 つのキーで複数の機能をカバーし、各機能はプラン独自のエンドポイントを使います。プロバイダーに設定した `baseUrl` は、そのプロバイダーがカバーするすべての機能のエンドポイントを置き換えるため、Token Plan に `baseUrl` を設定するのは全機能が一緒に移る場合だけにしてください。
-
-Amazon Bedrock（`preset: bedrock`）はサーバーの AWS 認証情報チェーン（環境変数、プロファイル、ロール）でリクエストに署名し、リージョンは `BEDROCK_REGION`、`AWS_REGION`、`AWS_DEFAULT_REGION` から読み取ります。宣言済みの Bedrock プロバイダーでは `AWS_BEARER_TOKEN_BEDROCK` を使うか、`apiKey` を明示的に設定します。 リクエストで `bedrock:<model>` は指定できません。Bedrock はスロットに割り当ててください。
 
 ### スロット
 
@@ -152,7 +152,7 @@ slots:
   webSearch: tavily              # プロバイダーのみ：その既定モデル
   course.outline:                # パラメーター付きのオブジェクト
     model: openai:gpt-5.5
-    fallback: anthropic:claude-sonnet-4-6
+    fallback: openrouter:anthropic/claude-sonnet-4.6
     thinking: { effort: low }
   video: null                    # 無効
 ```
@@ -222,7 +222,7 @@ lock: [llm, video]   # これらのスロットとその下のすべてのスロ
 
 | 形 | 条件 | 表示されるもの |
 | --- | --- | --- |
-| **自分で設定する** | `allowUserKeys` が有効（既定） | Token Plan、モデルサービス、コースモデル設定 |
+| **自分で設定する** | `allowUserKeys` が有効（既定） | モデルサービス、コースモデル設定 |
 | **モデルを選ぶ** | `allowUserKeys: false` | コースモデル設定のみ。`openmaic.yml` が宣言したプロバイダーから選ぶ |
 | **管理者が設定済み** | すべてのスロットがロックされている（`lock: all`） | コースモデルの図。すべてのカードが読み取り専用（各カードにモデル、または無効・未設定を表示） |
 
@@ -230,7 +230,6 @@ lock: [llm, video]   # これらのスロットとその下のすべてのスロ
 
 Web アプリのモデル設定は、現在のワークスペースについて同じ木を読み書きします。
 
-- **Token Plan**：プランを接続すると、そのキーでプランのプロバイダーを追加し、プランが推奨するスロットのうちまだ割り当てのないものにモデルを設定します。Olive のようにアカウントを使うプランは、キーではなくログインで接続します。接続を解除するとプロバイダーが削除され、それを使っていたスロットは親に従います。
 - **モデルサービス**：機能ごとのタブ（言語モデル、画像、動画、音声合成、音声認識、ドキュメント解析、Web 検索）にそれぞれのサービスが並びます。`openmaic.yml` のプロバイダーは読み取り専用で表示され、キーに関する情報は一切表示されません。ワークスペースが設定したサービスはワークスペースのプロバイダーになり、キーは書き込み専用で `…abcd` のようなマスクだけが表示されます。独自のエンドポイントは言語モデルのみ（Azure Speech はリージョンの公式エンドポイント、例えば `https://<region>.tts.speech.microsoft.com` を使います）、セルフホストのサービスとキーペアは `openmaic.yml` で設定します。テストボタンは保存済みのプロバイダーをサーバー側で確認します。
 - **コースモデル設定**：メインモデルは `llm` スロット、パイプラインの各工程はそれぞれのスロットです（メインモデルに従う＝その工程に独自の割り当てがない）。画像・動画・音声・検索・文字起こしのスイッチはスロットを `null` にします。ロックされたスロットは読み取り専用の 1 行になり、サーバー既定のスロットはユーザーが変更すると **サーバー既定に戻す** を表示します。
 
@@ -265,7 +264,6 @@ OPENMAIC_CONFIG=/etc/openmaic/openmaic.yml   # 任意：openmaic.yml の別の�
 
 `openmaic.yml` のプロバイダーはスキーマが許すものなら何でも構いません。ワークスペースがモデル設定で追加するプロバイダーは、エンドポイントとキーを Web アプリのユーザーが入力するため、より制限されます。
 
-- Amazon Bedrock は提供されません。サーバー自身の AWS 認証情報で署名してしまうためです。
 - `proxy` とキーペア（`credentials`）は使えません。AliDocMind などキーペアで認証するプリセットはデプロイ専用です。
 - 独自の `baseUrl` はチャットを提供するプリセットでのみ使え、それを持つプロバイダーはチャットスロット専用になります。URL には認証情報、クエリ文字列、フラグメントを含められず、サーバーが `ALLOW_LOCAL_NETWORKS=true` を設定していない限り公開アドレスに解決される必要があります。このエンドポイントへのリクエストはリダイレクトに従いません。
 - ローカルのモデルサーバー（Ollama、Lemonade）は、プリセット既定の `localhost` ではなく自分のエンドポイントを指定する必要があります。
@@ -309,9 +307,9 @@ OPENMAIC_CONFIG=/etc/openmaic/openmaic.yml   # 任意：openmaic.yml の別の�
 
 ```bash
 OPENAI_API_KEY=sk-...
-ANTHROPIC_API_KEY=sk-ant-...
+OPENROUTER_API_KEY=sk-or-...
 DEFAULT_MODEL=openai:gpt-5.5
-MODEL_FALLBACK=anthropic:claude-sonnet-4-6
+MODEL_FALLBACK=openrouter:anthropic/claude-sonnet-4.6
 IMAGE_OPENAI_MODELS=gpt-image-2
 TTS_MINIMAX_API_KEY=...
 TTS_MINIMAX_MODELS=speech-2.8-turbo
@@ -329,9 +327,9 @@ providers:
   openai:
     preset: openai
     apiKey: ${OPENAI_API_KEY}
-  anthropic:
-    preset: anthropic
-    apiKey: ${ANTHROPIC_API_KEY}
+  openrouter:
+    preset: openrouter
+    apiKey: ${OPENROUTER_API_KEY}
   openai-image:
     preset: openai-image
     apiKey: ${OPENAI_API_KEY}
@@ -355,7 +353,7 @@ providers:
 slots:
   llm:
     model: openai:gpt-5.5
-    fallback: anthropic:claude-sonnet-4-6
+    fallback: openrouter:anthropic/claude-sonnet-4.6
   agent: null
   image: openai-image:gpt-image-2
   tts: minimax-tts:speech-2.8-turbo
@@ -432,7 +430,7 @@ slots:
 
 ```bash
 DEFAULT_MODEL=openai:gpt-5.5
-MODEL_ROUTES='{"scene-outlines-stream":"anthropic:claude-sonnet-4-6","scene-content:slide":{"model":"openai:gpt-5.4","thinking":{"effort":"low"}},"maic-agent-driver":{"model":"openai:gpt-5.5","api":"openai-completions"}}'
+MODEL_ROUTES='{"scene-outlines-stream":"openrouter:anthropic/claude-sonnet-4.6","scene-content:slide":{"model":"openai:gpt-5.4","thinking":{"effort":"low"}},"maic-agent-driver":{"model":"openai:gpt-5.5","api":"openai-completions"}}'
 ```
 
 移行後：
@@ -442,13 +440,13 @@ providers:
   openai:
     preset: openai
     apiKey: ${OPENAI_API_KEY}
-  anthropic:
-    preset: anthropic
-    apiKey: ${ANTHROPIC_API_KEY}
+  openrouter:
+    preset: openrouter
+    apiKey: ${OPENROUTER_API_KEY}
 
 slots:
   llm: openai:gpt-5.5
-  course.outline: anthropic:claude-sonnet-4-6
+  course.outline: openrouter:anthropic/claude-sonnet-4.6
   course.content.slide:
     model: openai:gpt-5.4
     thinking: { effort: low }
@@ -751,7 +749,6 @@ Brave と SearXNG は API key 不要です。Web 検索には生成ごとのス�
 
 廃止されました。プロバイダーは 1.6.0 で `openmaic.yml` に移り、1.7.0 では `enabled: false` のエントリも廃止されました。すべてのエントリを[プロバイダーを無効にする](#プロバイダーを無効にする)の変数に置き換えてから、ファイルを削除してください。それまではエントリは引き続き有効で、起動時に 1 件ずつ error レベルで記録されます。以下は移行用の旧形式の例です。
 
-
 ```yaml title="server-providers.yml"
 providers:
   openai:
@@ -797,7 +794,6 @@ web-search:
   searxng:
     baseUrl: http://localhost:8080
 ```
-
 
 ## サーバー管理プロバイダーのモデル認可
 
@@ -853,7 +849,6 @@ slots:
 ```
 
 Coding Plan のキーには `preset: kimi-coding-plan` と `llm: kimi:kimi-for-coding` を指定します。既定のベース URL は `https://api.kimi.com/coding/v1`。 `openmaic.yml` でプロバイダーを宣言し、次のスロットに割り当ててください： `llm` / `webSearch`。 `WEB_SEARCH_KIMI_ENABLED=false` を指定すると検索は引き続き無効になります。
-
 
 エンドポイントはベースパスに応じて選択されます。末尾のスラッシュを除いたパスが `/coding/v1` で終わる場合は `/search`、それ以外は `/tools/search_pro` を使用します。デプロイで設定するカスタムプロキシも、このパス構成を維持する必要があります。ウィザードが検索を推奨するのは公式アカウントのベース URL のみなので、ワークスペースのカスタムチャットプロキシに検索が自動で割り当てられることはありません。
 

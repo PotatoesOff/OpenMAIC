@@ -17,6 +17,8 @@ Environment variables are optional on your own computer; a deployment needs `DAT
 
 ## 模型與供應商
 
+本版本只將對話送往相容 OpenAI 的端點：Token Plan、方案登入和其他廠商的對話預設已移除，其他廠商的模型透過 OpenRouter 或其他相容 OpenAI 的端點使用。仍寫著它們的設定會照常載入並給出提示，請見[已移除的服務商](./configuration.mdx#removed-providers)。
+
 ### 基本概念
 
 - **供應商（provider）**：伺服器端可以呼叫的一個帳號，例如一把 OpenAI key、一個 MiniMax Token Plan 或一個自架的 OpenAI 相容服務。每個供應商有一個你自訂的 ID，以及一個**範本（preset）**，說明它是哪家廠商、涵蓋哪些能力。
@@ -47,15 +49,15 @@ providers:
   openai:
     preset: openai
     apiKey: ${OPENAI_API_KEY}      # 啟動時從環境變數讀取
-  anthropic:
-    preset: anthropic
-    apiKey: ${ANTHROPIC_API_KEY}
+  openrouter:
+    preset: openrouter
+    apiKey: ${OPENROUTER_API_KEY}
   openai-image:                    # 同一把 key，用於圖像生成
     preset: openai-image
     apiKey: ${OPENAI_API_KEY}
-  minimax:                         # Token Plan：對話、圖像、影片、TTS、搜尋
-    preset: minimax
-    apiKey: ${MINIMAX_API_KEY}
+  minimax-tts:
+    preset: minimax-tts
+    apiKey: ${TTS_MINIMAX_API_KEY}
   tavily:
     preset: tavily
     apiKey: ${TAVILY_API_KEY}
@@ -67,17 +69,17 @@ providers:
 slots:
   llm: openai:gpt-5.5              # 下方所有對話插槽的預設值
   course.outline:
-    model: anthropic:claude-sonnet-4-6
+    model: openrouter:anthropic/claude-sonnet-4.6
     fallback: openai:gpt-5.4-mini  # 遇到可重試的失敗時改用一次
   course.content.slide:
-    model: minimax:MiniMax-M3
+    model: openrouter:minimax/minimax-m3
     thinking: { enabled: false }
-    fallback: minimax:MiniMax-M2.7
+    fallback: openrouter:minimax/minimax-m2.7
   classroom: local:qwen3:8b        # 模型 ID 可以包含冒號
   agent:
     model: openai:gpt-5.5          # 需要支援工具呼叫
     api: openai-completions
-  tts: minimax:speech-2.8-turbo
+  tts: minimax-tts:speech-2.8-turbo
   image: openai-image:gpt-image-2
   webSearch: tavily                # 只寫供應商：使用它的預設模型
   video: null                      # 預設關閉；使用者可以自行開啟
@@ -105,8 +107,6 @@ allowUserKeys: false               # 使用者只能在這些供應商中選擇�
 | `options.defaultVoice` | 否 | 此供應商的預設音色 ID，必須是非空白字串。設定此項時必須同時提供包含該 ID 的非空 `voices` 清單。僅設定 `voices` 時使用第一項；有效的明確選擇優先。兩個覆寫項目均未設定時維持原有預設邏輯。 |
 
 大多數範本只涵蓋一種能力，與內建 registry 一一對應：`openai` 範本只有對話，OpenAI 的圖像、語音合成和語音辨識分別是 `openai-image`、`openai-tts` 和 `openai-whisper` 範本。每種能力宣告一個供應商；同一把 key 涵蓋多種能力時，引用同一個 `${VAR}` 即可。**Token Plan 範本**（`minimax`、`tokendance`、`volcengine-ark`、`kimi-coding-plan`）用一把 key 涵蓋多種能力，每種能力使用該方案自己的端點。供應商上的 `baseUrl` 會取代它涵蓋的所有能力的端點，因此只有當 Token Plan 的全部能力都一起搬移時，才為它設定 `baseUrl`。
-
-Amazon Bedrock（`preset: bedrock`）使用伺服器端的 AWS 憑證鏈（環境變數、profile 或 role）簽署請求，區域取自 `BEDROCK_REGION`、`AWS_REGION` 或 `AWS_DEFAULT_REGION`；已宣告的 Bedrock 供應商可使用 `AWS_BEARER_TOKEN_BEDROCK`，或明確設定其 `apiKey`。 請求不能直接選擇 `bedrock:<model>`，請透過插槽指派 Bedrock。
 
 ### 插槽
 
@@ -152,7 +152,7 @@ slots:
   webSearch: tavily              # 只寫供應商：使用它的預設模型
   course.outline:                # 帶參數的物件
     model: openai:gpt-5.5
-    fallback: anthropic:claude-sonnet-4-6
+    fallback: openrouter:anthropic/claude-sonnet-4.6
     thinking: { effort: low }
   video: null                    # 關閉
 ```
@@ -222,7 +222,7 @@ lock: [llm, video]   # 這些插槽及其下所有插槽
 
 | 形態 | 條件 | 顯示內容 |
 | --- | --- | --- |
-| **自行設定** | 開啟 `allowUserKeys`（預設） | Token Plan、模型服務和課程模型設定 |
+| **自行設定** | 開啟 `allowUserKeys`（預設） | 模型服務和課程模型設定 |
 | **選擇模型** | `allowUserKeys: false` | 只顯示課程模型設定，在 `openmaic.yml` 宣告的供應商中選擇 |
 | **由管理員設定** | 所有插槽都被鎖定（`lock: all`） | 課程模型圖，每張卡片皆為唯讀（顯示其模型，或已關閉、未設定） |
 
@@ -230,7 +230,6 @@ lock: [llm, video]   # 這些插槽及其下所有插槽
 
 Web 端的模型設定讀寫目前工作區的同一棵樹：
 
-- **Token Plan**：連接方案會用該 key 新增方案的供應商，並為方案推薦、且仍未指派的插槽填入模型。帶帳號的方案（如 Olive）透過登入連接，不用填 key。解除連接會刪除該供應商，原本使用它的插槽重新跟隨父插槽。
 - **模型服務**：每種能力一個分頁（語言模型、圖像、影片、語音合成、語音辨識、文件解析、網路搜尋），列出各自的服務。來自 `openmaic.yml` 的供應商以唯讀方式顯示，不顯示任何關於 key 的資訊。工作區設定的服務會成為工作區供應商：key 只能寫入，只顯示類似 `…abcd` 的遮罩；自訂位址僅限語言模型（Azure 語音服務使用其官方區域位址，例如 `https://<region>.tts.speech.microsoft.com`）；自架服務與金鑰對需在 `openmaic.yml` 中設定。測試按鈕在伺服器端檢查已儲存的供應商。
 - **課程模型設定**：主線模型就是 `llm` 插槽，管線的每個環節對應自己的插槽（跟隨主線即該環節沒有自己的指派）；圖像、影片、語音、搜尋和轉寫的開關會把對應插槽設為 `null`。被鎖定的插槽顯示為一行唯讀內容；使用伺服器端預設值的插槽在使用者修改後提供**恢復伺服器預設**。
 
@@ -265,7 +264,6 @@ OPENMAIC_CONFIG=/etc/openmaic/openmaic.yml   # 選填：openmaic.yml 的其他�
 
 `openmaic.yml` 中的供應商可以是 schema 允許的任何內容。工作區在模型設定中新增的供應商限制較多，因為其端點和 key 由 Web 端的使用者填寫：
 
-- 不提供 Amazon Bedrock：它會使用伺服器端自己的 AWS 憑證簽署。
 - 不能設定 `proxy`，也不能使用金鑰對（`credentials`）：AliDocMind 等使用金鑰對驗證的範本只能由部署設定。
 - 只有提供對話能力的範本才能設定自訂 `baseUrl`，而且帶自訂端點的供應商只能用於對話插槽。URL 不能包含憑證、查詢字串或片段，而且必須解析到公網位址，除非伺服器端設定了 `ALLOW_LOCAL_NETWORKS=true`。對它的請求不會跟隨重新導向。
 - 本機模型服務（Ollama、Lemonade）必須填寫自己的端點，不能使用範本預設的 `localhost`。
@@ -309,9 +307,9 @@ OPENMAIC_CONFIG=/etc/openmaic/openmaic.yml   # 選填：openmaic.yml 的其他�
 
 ```bash
 OPENAI_API_KEY=sk-...
-ANTHROPIC_API_KEY=sk-ant-...
+OPENROUTER_API_KEY=sk-or-...
 DEFAULT_MODEL=openai:gpt-5.5
-MODEL_FALLBACK=anthropic:claude-sonnet-4-6
+MODEL_FALLBACK=openrouter:anthropic/claude-sonnet-4.6
 IMAGE_OPENAI_MODELS=gpt-image-2
 TTS_MINIMAX_API_KEY=...
 TTS_MINIMAX_MODELS=speech-2.8-turbo
@@ -329,9 +327,9 @@ providers:
   openai:
     preset: openai
     apiKey: ${OPENAI_API_KEY}
-  anthropic:
-    preset: anthropic
-    apiKey: ${ANTHROPIC_API_KEY}
+  openrouter:
+    preset: openrouter
+    apiKey: ${OPENROUTER_API_KEY}
   openai-image:
     preset: openai-image
     apiKey: ${OPENAI_API_KEY}
@@ -355,7 +353,7 @@ providers:
 slots:
   llm:
     model: openai:gpt-5.5
-    fallback: anthropic:claude-sonnet-4-6
+    fallback: openrouter:anthropic/claude-sonnet-4.6
   agent: null
   image: openai-image:gpt-image-2
   tts: minimax-tts:speech-2.8-turbo
@@ -432,7 +430,7 @@ slots:
 
 ```bash
 DEFAULT_MODEL=openai:gpt-5.5
-MODEL_ROUTES='{"scene-outlines-stream":"anthropic:claude-sonnet-4-6","scene-content:slide":{"model":"openai:gpt-5.4","thinking":{"effort":"low"}},"maic-agent-driver":{"model":"openai:gpt-5.5","api":"openai-completions"}}'
+MODEL_ROUTES='{"scene-outlines-stream":"openrouter:anthropic/claude-sonnet-4.6","scene-content:slide":{"model":"openai:gpt-5.4","thinking":{"effort":"low"}},"maic-agent-driver":{"model":"openai:gpt-5.5","api":"openai-completions"}}'
 ```
 
 遷移後：
@@ -442,13 +440,13 @@ providers:
   openai:
     preset: openai
     apiKey: ${OPENAI_API_KEY}
-  anthropic:
-    preset: anthropic
-    apiKey: ${ANTHROPIC_API_KEY}
+  openrouter:
+    preset: openrouter
+    apiKey: ${OPENROUTER_API_KEY}
 
 slots:
   llm: openai:gpt-5.5
-  course.outline: anthropic:claude-sonnet-4-6
+  course.outline: openrouter:anthropic/claude-sonnet-4.6
   course.content.slide:
     model: openai:gpt-5.4
     thinking: { effort: low }
@@ -753,7 +751,6 @@ Brave 和 SearXNG 不需要 API key。網路搜尋沒有逐次生成的開關：
 
 已退役。供應商從 1.6.0 起遷移至 `openmaic.yml`；1.7.0 起其中的 `enabled: false` 項目也已退役：請將每一項都改為[關閉某個供應商](#關閉某個供應商)中的對應變數，再刪除檔案。在此之前這些項目仍然有效，啟動時會逐項以 error 等級記錄。以下舊格式範例供遷移時參考。
 
-
 ```yaml title="server-providers.yml"
 providers:
   openai:
@@ -799,7 +796,6 @@ web-search:
   searxng:
     baseUrl: http://localhost:8080
 ```
-
 
 ## 伺服器端託管供應商的模型授權
 
@@ -855,7 +851,6 @@ slots:
 ```
 
 使用 Coding Plan 金鑰時，請設定 `preset: kimi-coding-plan` 和 `llm: kimi:kimi-for-coding`；其預設位址為 `https://api.kimi.com/coding/v1`。 在 `openmaic.yml` 中宣告供應商，並將它指派給 `llm` / `webSearch`。 `WEB_SEARCH_KIMI_ENABLED=false` 仍可強制停用搜尋。
-
 
 端點選擇取決於基礎路徑：移除結尾斜線後，以 `/coding/v1` 結尾的路徑使用 `/search`，其他路徑使用 `/tools/search_pro`。部署設定的自訂代理必須保留此路徑配置。精靈只為官方帳號位址推薦搜尋，因此工作區自訂對話代理不會自動取得搜尋指派。
 

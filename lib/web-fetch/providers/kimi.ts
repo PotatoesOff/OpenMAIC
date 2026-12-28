@@ -1,6 +1,8 @@
 import { withAbort } from '../abort';
-import { PROVIDERS } from '@/lib/ai/providers';
 import type { WebFetchProvider } from '../types';
+
+/** The Moonshot open platform, where a Kimi key belongs by default. */
+const KIMI_DEFAULT_BASE_URL = 'https://api.moonshot.cn/v1';
 
 /** Endpoint identity comes from the configured API base, never the selected model. */
 export function kimiFetchEndpoint(baseUrl: string): string {
@@ -37,10 +39,10 @@ function isTransportError(error: unknown): boolean {
 export const kimi: Extract<WebFetchProvider, { hosted: true }> = {
   id: 'kimi',
   name: 'Kimi',
-  icon: PROVIDERS.kimi.icon,
+  icon: '/logos/kimi.png',
   hosted: true,
   requiresApiKey: true,
-  credentialPresets: ['kimi', 'kimi-coding-plan', 'kimi-intl'],
+  credentialPresets: ['kimi'],
   acceptsWorkspaceBaseUrl: (baseUrl) =>
     [
       'https://api.moonshot.cn/v1',
@@ -48,10 +50,10 @@ export const kimi: Extract<WebFetchProvider, { hosted: true }> = {
       'https://api.kimi.com/coding/v1',
       'https://api.kimi.ai/coding/v1',
     ].includes(baseUrl.replace(/\/+$/, '')),
-  defaultBaseUrl: PROVIDERS.kimi.defaultBaseUrl,
+  defaultBaseUrl: KIMI_DEFAULT_BASE_URL,
   resolveCredentials: (credentials = {}) => ({
     ...credentials,
-    baseUrl: credentials.baseUrl ?? PROVIDERS.kimi.defaultBaseUrl,
+    baseUrl: credentials.baseUrl ?? KIMI_DEFAULT_BASE_URL,
   }),
   extract: async (url, options) => {
     const credentials = kimi.resolveCredentials(options.credentials);

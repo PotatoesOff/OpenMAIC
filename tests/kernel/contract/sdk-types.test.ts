@@ -45,18 +45,6 @@ type SdkTypes = {
   ProviderModels: Sdk.ProviderModels;
   CheckProviderBody: Sdk.CheckProviderBody;
   ProviderCheck: Sdk.ProviderCheck;
-  PlanQuota: Sdk.PlanQuota;
-  PlanConnection: Sdk.PlanConnection;
-  PlanModels: Sdk.PlanModels;
-  StartPlanSignInBody: Sdk.StartPlanSignInBody;
-  PlanSignIn: Sdk.PlanSignIn;
-  PlanSignInOutcome: Sdk.PlanSignInOutcome;
-  CompletePlanSignInBody: Sdk.CompletePlanSignInBody;
-  CompletedPlanSignIn: Sdk.CompletedPlanSignIn;
-  PlanDisconnected: Sdk.PlanDisconnected;
-  PlanOrder: Sdk.PlanOrder;
-  PlanShop: Sdk.PlanShop;
-  OrderFromPlanBody: Sdk.OrderFromPlanBody;
   SynthesizeSpeechBody: Sdk.SynthesizeSpeechBody;
   SynthesizedSpeech: Sdk.SynthesizedSpeech;
   TranscribeBody: Sdk.TranscribeBody;

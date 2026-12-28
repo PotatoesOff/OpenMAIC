@@ -129,7 +129,6 @@ const { resolveSlot } = await import('@/lib/server/model-config/resolve-slot');
 const { createGenerationAiCallFactory } =
   await import('@/lib/server/agent-runtime/generation-ai-call');
 const { resolveAgentDriverModel } = await import('@/lib/server/agent-runtime/agent-driver-model');
-const { resolveWebSearchConnection } = await import('@/lib/server/web-search-config');
 const { runFailureCode } = await import('@/lib/server/generation/run/failure-code');
 const { ModelAuthorizationError, deploymentAuthorizedModels } =
   await import('@/lib/server/model-config/model-authorization');
@@ -141,7 +140,6 @@ const providers: NonNullable<ModelConfigFile['providers']> = {
   seedance: { preset: 'seedance', apiKey: 'server', models: ['allowed'] },
   'openai-tts': { preset: 'openai-tts', apiKey: 'server', models: ['allowed'] },
   'openai-whisper': { preset: 'openai-whisper', apiKey: 'server', models: ['allowed'] },
-  claude: { preset: 'claude', apiKey: 'server', models: ['allowed'] },
 };
 const refusal = {
   success: false,
@@ -154,7 +152,6 @@ const SLOT_PROVIDERS = {
   agent: 'openai',
   tts: 'openai-tts',
   asr: 'openai-whisper',
-  webSearch: 'claude',
 };
 
 function request(
@@ -328,7 +325,7 @@ describe('server model authorization coverage matrix', () => {
       expect(admission ? mocks.admitted : mocks.upstream).toHaveBeenCalled();
     },
   );
-  it.each(['tts', 'asr', 'webSearch', 'llm'] as const)(
+  it.each(['tts', 'asr', 'llm'] as const)(
     'workspace %s assignments cannot expand a deployment list',
     (slot) => {
       const providerId = SLOT_PROVIDERS[slot];
@@ -360,13 +357,6 @@ describe('server model authorization coverage matrix', () => {
         mocks.upstream();
       },
     ],
-    [
-      'web-search model',
-      async () => {
-        await resolveWebSearchConnection('test-owner');
-        mocks.upstream();
-      },
-    ],
   ] as const)('%s refuses before any upstream call', async (_name, invoke) => {
     mocks.model = 'unlisted';
     const error = await invoke().catch((error) => error);
@@ -379,23 +369,20 @@ describe('server model authorization coverage matrix', () => {
     expect(mocks.upstream).toHaveBeenCalled();
   });
 
-  it.each(['tts', 'asr', 'webSearch'] as const)(
-    '%s BYOK keeps arbitrary model ids usable',
-    (slot) => {
-      const preset = SLOT_PROVIDERS[slot];
-      expect(
-        resolveSlot(slot, [
-          {
-            source: 'workspace',
-            config: {
-              providers: { mine: { preset, apiKey: 'own-key' } },
-              slots: { [slot]: 'mine:arbitrary' },
-            },
+  it.each(['tts', 'asr'] as const)('%s BYOK keeps arbitrary model ids usable', (slot) => {
+    const preset = SLOT_PROVIDERS[slot];
+    expect(
+      resolveSlot(slot, [
+        {
+          source: 'workspace',
+          config: {
+            providers: { mine: { preset, apiKey: 'own-key' } },
+            slots: { [slot]: 'mine:arbitrary' },
           },
-        ]),
-      ).toMatchObject({ providerSource: 'workspace', modelId: 'arbitrary', apiKey: 'own-key' });
-    },
-  );
+        },
+      ]),
+    ).toMatchObject({ providerSource: 'workspace', modelId: 'arbitrary', apiKey: 'own-key' });
+  });
   it.each(['speech', 'transcriptions'] as const)(
     '%s saved-provider preview uses the same authorization',
     async (path) => {
@@ -417,23 +404,6 @@ describe('server model authorization coverage matrix', () => {
       expect(mocks.upstream).toHaveBeenCalled();
     },
   );
-  it('chat/pi refuses an unauthorized search model before starting the LLM stream', async () => {
-    mocks.model = 'allowed';
-    runtime.setWorkspaceLayerLoaderForTests(async () => ({
-      source: 'workspace',
-      config: { slots: { llm: 'openai:allowed', webSearch: 'claude:unlisted' } },
-    }));
-    const response = await (
-      await import('@/app/api/chat/pi/route')
-    ).POST(
-      request('/api/chat/pi', {
-        ...chatBody('allowed'),
-      }),
-    );
-    expect(response.status).toBe(403);
-    expect(await response.json()).toEqual(refusal);
-    expect(mocks.upstream).not.toHaveBeenCalled();
-  });
   it('deployment references grant only models for the matching capability', () => {
     const config: ModelConfigFile = {
       providers: { plan: { preset: 'minimax', apiKey: 'server' } },

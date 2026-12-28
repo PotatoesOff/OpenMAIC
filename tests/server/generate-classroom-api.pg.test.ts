@@ -528,15 +528,15 @@ describe.skipIf(!contractUrl)('the headless classroom API on PostgreSQL', () => 
       layer: {
         source: 'deployment',
         config: {
-          providers: { keyless: { preset: 'deepseek' } },
-          slots: { llm: 'keyless:deepseek-flash' },
+          providers: { keyless: { preset: 'openrouter' } },
+          slots: { llm: 'keyless:deepseek/deepseek-v4-flash' },
         },
       },
       legacy: false,
       notices: [],
     });
     const keyless = '6a7b8c9d-0e1f-4a2b-9c3d-5e6f7a8b9c0d';
-    vi.stubEnv('DEEPSEEK_API_KEY', '');
+    vi.stubEnv('OPENROUTER_API_KEY', '');
 
     const refused = await submit(keyless, { requirement: 'Teach' });
     vi.unstubAllEnvs();
@@ -544,7 +544,7 @@ describe.skipIf(!contractUrl)('the headless classroom API on PostgreSQL', () => 
     expect(refused.status).toBe(400);
     expect(await refused.json()).toMatchObject({
       errorCode: 'MISSING_API_KEY',
-      error: expect.stringContaining('API key required for provider: deepseek'),
+      error: expect.stringContaining('API key required for provider: openrouter'),
     });
   });
 

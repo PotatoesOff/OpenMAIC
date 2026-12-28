@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { readProviderQuota, testProvider } from '@/lib/model-settings/provider-checks';
+import { testProvider } from '@/lib/model-settings/provider-checks';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -30,12 +30,4 @@ it('tests a provider by its id, and passes on what the server says of it', async
 it('throws a lost connection, which is no answer of the provider', async () => {
   answering(() => Promise.reject(new TypeError('Failed to fetch')));
   await expect(testProvider('acme', { capability: 'document' })).rejects.toThrow('Failed to fetch');
-});
-
-it('takes a quota that cannot be read for unavailable', async () => {
-  const quota = { status: 'available', windows: [], balances: [] };
-  answering(() => Response.json(quota));
-  expect(await readProviderQuota('acme')).toEqual(quota);
-  answering(() => Response.json({ error: { code: 'X', message: '' } }, { status: 500 }));
-  expect(await readProviderQuota('acme')).toEqual({ status: 'unavailable' });
 });

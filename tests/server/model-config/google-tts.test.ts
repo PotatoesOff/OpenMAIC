@@ -81,9 +81,8 @@ describe('google-tts preset', () => {
     ]);
   });
 
-  it('does not take the chat google preset id', () => {
-    expect(getProviderPreset('google')?.capabilities.tts).toBeUndefined();
-    expect(getProviderPreset('google')?.capabilities.chat?.registryId).toBe('google');
+  it('is not the retired chat google preset', () => {
+    expect(getProviderPreset('google')).toBeUndefined();
   });
 });
 

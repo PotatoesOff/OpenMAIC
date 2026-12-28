@@ -1,16 +1,12 @@
 /**
- * Chat models served by pi-ai (`@earendil-works/pi-ai`) instead of the AI SDK.
+ * Chat models served by pi-ai (`@earendil-works/pi-ai`).
  *
- * The migration moves chat to one wire layer, pi-ai, whose OpenAI-compatible
- * API (`openai-completions`) describes a server's quirks as data in its
- * `compat` settings rather than as code keyed by provider id. While both
- * layers exist, `getModel` still returns an AI SDK model for every provider,
- * and attaches a pi target to the ones pi-ai serves; a caller that can speak
- * pi (the agent loop) uses it, every other caller keeps the AI SDK model.
- *
- * Served by pi-ai: OpenRouter, a self-hosted or third-party OpenAI-compatible
- * endpoint (the `openai-compatible` preset), Ollama and Lemonade.
- * `OPENMAIC_CHAT_TRANSPORT=ai-sdk` turns it off while the migration settles.
+ * Every chat model goes to an OpenAI-compatible endpoint, through pi-ai's
+ * OpenAI-compatible API (`openai-completions`), which describes a server's
+ * quirks as data in its `compat` settings rather than as code keyed by
+ * provider id. `getModel` returns an AI SDK model (lib/ai/pi/language-model.ts)
+ * for the callers that still use the AI SDK, and attaches its pi target, which
+ * a caller that speaks pi (the agent loop) uses directly.
  */
 import type { Model, OpenAICompletionsCompat } from '@earendil-works/pi-ai';
 
@@ -41,15 +37,6 @@ export interface PiChatTarget {
 }
 
 const targets = new WeakMap<object, PiChatTarget>();
-
-/** The registries whose chat pi-ai serves (see the module comment). */
-const PI_CHAT_REGISTRIES = new Set(['openrouter', 'ollama', 'lemonade']);
-
-/** Whether pi-ai serves chat for this registry and endpoint. */
-export function piServesChat(registryId: string, customOpenAIEndpoint: boolean): boolean {
-  if (process.env.OPENMAIC_CHAT_TRANSPORT?.trim() === 'ai-sdk') return false;
-  return PI_CHAT_REGISTRIES.has(registryId) || (registryId === 'openai' && customOpenAIEndpoint);
-}
 
 /** Attach the pi target of an AI SDK model built for the same provider and model. */
 export function attachPiTarget(model: unknown, target: PiChatTarget): void {

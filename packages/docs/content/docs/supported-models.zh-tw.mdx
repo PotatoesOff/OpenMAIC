@@ -7,30 +7,11 @@ description: 開源版 OpenMAIC 的內建模型與 provider 清單。
 
 ## 範本
 
+本版本只將對話送往相容 OpenAI 的端點：Token Plan、方案登入和其他廠商的對話預設已移除，其他廠商的模型透過 OpenRouter 或其他相容 OpenAI 的端點使用。仍寫著它們的設定會照常載入並給出提示，請見[已移除的服務商](./configuration.mdx#removed-providers)。
+
 範本（preset）是內建的供應商樣板：哪家廠商、哪個端點，以及一個帳號涵蓋哪些能力。`openmaic.yml` 或模型設定中的每個供應商都要指定一個範本。
 
 **單一能力範本**使用下方各表中的 provider ID，每種能力一個：`openai` 是 OpenAI 對話，OpenAI 的圖像、語音合成和語音辨識分別是 `openai-image`、`openai-tts` 和 `openai-whisper`。有三個 ID 因為已被其他範本占用而與 registry ID 不同：MiniMax 網路搜尋是 `minimax-search`，豆包網路搜尋是 `doubao-search`，Lemonade 圖像生成是 `lemonade-image`。
-
-**Token Plan 範本**用一把 key 涵蓋多種能力，每種能力使用該方案自己的端點。在 **設定 → Token Plan** 中連接這類供應商時，也會為方案推薦了模型且仍未指派的插槽填入模型。
-
-| 範本 | 方案 | 涵蓋能力 |
-| --- | --- | --- |
-| `minimax` | MiniMax | 對話、TTS、網路搜尋 |
-| `tokendance` | TokenDance | 對話、TTS、網路搜尋 |
-| `volcengine-ark` | 火山方舟 Agent Plan | 對話、TTS、網路搜尋 |
-| `xiaomi-token-plan` | 小米 MiMo Token Plan（中國大陸） | 對話、TTS、ASR |
-| `xiaomi-intl` | 小米 MiMo Token Plan（海外） | 對話、TTS、ASR |
-| `kimi-coding-plan` | Kimi 程式設計方案 | 對話、網路搜尋、網頁擷取 |
-| `deepseek-token-plan` | DeepSeek | 對話、TTS、ASR、文件解析、網路搜尋、網頁擷取 |
-| `olive` | Olive | 對話、TTS、ASR、文件解析、網路搜尋、網頁擷取 |
-
-在**設定 → Token Plan** 中連接 Kimi Coding Plan，會同時推薦對話、網路搜尋和網頁擷取，共用方案金鑰和 `https://api.kimi.com/coding/v1`。如果網頁擷取僅使用隱含的內建預設值，連接會直接指定 Kimi，不顯示衝突確認，即使選擇保留目前設定也是如此。工作區的明確選擇（包括 `null`）以及部署設定的非內建讀取器或 `null` 仍按現有衝突選項處理。中斷連接會移除方案的指定值，恢復伺服器預設值（未設定讀取器時為內建讀取器），不會恢復先前工作區的明確選擇。鎖定的欄位保持不變，未宣告網頁擷取的方案不會修改該欄位。
-
-在**設定 → Token Plan** 中連接 DeepSeek，會同時推薦對話（預設 `deepseek-flash`）、TTS（`deepseek-tts`）、ASR（`deepseek-asr`）、文件解析（`deepseek-ocr`）、網路搜尋和網頁擷取，共用一把 DeepSeek API 金鑰和 `https://api.deepseek.com/v1`。圖片和影片不在涵蓋範圍內。它與 `deepseek` 範本是同一個按量計費帳號和位址；方案使用獨立的 `deepseek-token-plan` 範本，中斷連接只會移除方案自己的供應商和指定值，不影響另外設定的 `deepseek` 供應商。
-
-Olive 透過登入帳號連接，不用金鑰：在**設定 → Token Plan** 中選擇 Olive，並在它的頁面上同意連接。用 `localhost` 開啟 OpenMAIC 時，瀏覽器會自動返回；用其他位址開啟時，需要在 Olive 頁面輸入一組短碼。這些能力都使用你的 Olive 訂閱點數，設定頁會顯示剩餘點數。它沒有可以寫進 `openmaic.yml` 的 API 金鑰。解除連接時，也會在 Olive 一側撤銷這次連接。
-
-首次設定精靈會將網頁擷取保留為內建讀取器；只有透過 Token Plan 設定頁面連接方案，才會套用方案的擷取建議設定。
 
 `openai-compatible` 用於連接任何 OpenAI 相容的對話服務：需要填寫 `baseUrl`，模型設定中提供的就是它的 `models` 清單。
 
@@ -38,14 +19,14 @@ Olive 透過登入帳號連接，不用金鑰：在**設定 → Token Plan** 中
 
 | 能力 | 範本 |
 | --- | --- |
-| 對話 | `openai`、`azure`、`atlascloud`、`anthropic`、`bedrock`、`google`、`glm`、`qwen`、`deepseek`、`kimi`、`siliconflow`、`doubao`、`openrouter`、`grok`、`tencent-hunyuan`、`xiaomi`、`ollama`、`lemonade`、`openai-compatible`，以及各 Token Plan |
+| 對話 | `openai`、`openrouter`、`ollama`、`lemonade`、`openai-compatible` |
 | TTS | `openai-tts`、`azure-tts`、`glm-tts`、`qwen-tts`、`minimax-tts`、`xiaomi-tts`、`voxcpm-tts`、`doubao-tts`、`elevenlabs-tts`、`google-tts`、`browser-native-tts`、`lemonade-tts`、`deepseek-tts` |
 | ASR | `openai-whisper`、`qwen-asr`、`azure-asr`、`browser-native`、`funasr-asr`、`lemonade-asr`、`xiaomi-asr`、`deepseek-asr` |
-| 網路搜尋 | `tavily`、`exa`、`firecrawl`、`jina`、`bocha`、`brave`、`baidu`、`claude`、`minimax-search`、`doubao-search`、`deepseek`、`deepseek-token-plan`、`kimi`、`kimi-coding-plan`、`searxng` |
-| 網頁擷取 | `builtin`、`deepseek`、`deepseek-token-plan`、`firecrawl`、`jina`、`kimi`、`kimi-coding-plan` |
+| 網路搜尋 | `tavily`、`exa`、`firecrawl`、`jina`、`bocha`、`brave`、`baidu`、`deepseek`、`kimi`、`searxng` |
+| 網頁擷取 | `builtin`、`deepseek`、`firecrawl`、`jina`、`kimi` |
 | 文件解析 | `unpdf`、`mineru`、`mineru-cloud`、`alidocmind`、`minicpm-ocr`、`deepseek-ocr` |
 
-`azure`、`openai-compatible`、`searxng` 和 `mineru` 需要 `baseUrl`；`alidocmind` 使用 `credentials`（金鑰對）驗證；`minicpm-ocr` 預設使用託管 API，自架 Web Demo 透過 `baseUrl` 指向。自架的 TTS、ASR、圖像、搜尋和文件範本、金鑰對範本以及 Bedrock 只能在 `openmaic.yml` 中設定，請見[設定說明](./configuration.mdx)。
+`openai-compatible`、`searxng` 和 `mineru` 需要 `baseUrl`；`alidocmind` 使用 `credentials`（金鑰對）驗證；`minicpm-ocr` 預設使用託管 API，自架 Web Demo 透過 `baseUrl` 指向。自架的 TTS、ASR、圖像、搜尋和文件範本、金鑰對範本以及 Bedrock 只能在 `openmaic.yml` 中設定，請見[設定說明](./configuration.mdx)。
 
 ## LLM 模型
 
@@ -54,25 +35,9 @@ Olive 透過登入帳號連接，不用金鑰：在**設定 → Token Plan** 中
 | 供應商          | Provider ID       | 內建模型                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | --------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | OpenAI          | `openai`          | GPT-5.6 Sol (`gpt-5.6`)<br />GPT-5.6 Terra (`gpt-5.6-terra`)<br />GPT-5.6 Luna (`gpt-5.6-luna`)<br />GPT-5.5 (`gpt-5.5`)<br />GPT-5.4 Pro (`gpt-5.4-pro`)<br />GPT-5.4 (`gpt-5.4`)<br />GPT-5.4 Mini (`gpt-5.4-mini`)<br />GPT-5.4 Nano (`gpt-5.4-nano`)                                                                                                                                                                                                                                       |
-| Azure OpenAI    | `azure`           | 無預設模型 ID；填寫 Azure OpenAI deployment name。                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| Claude          | `anthropic`       | Claude Opus 5 (`claude-opus-5`)<br />Claude Sonnet 5 (`claude-sonnet-5`)<br />Claude Fable 5 (`claude-fable-5`)<br />Claude Opus 4.8 (`claude-opus-4-8`)<br />Claude Opus 4.7 (`claude-opus-4-7`)<br />Claude Opus 4.6 (`claude-opus-4-6`)<br />Claude Sonnet 4.6 (`claude-sonnet-4-6`)<br />Claude Sonnet 4.5 (`claude-sonnet-4-5`)<br />Claude Haiku 4.5 (`claude-haiku-4-5`) |
-| Gemini          | `google`          | Gemini 3.8 Flash (`gemini-3.8-flash`)<br />Gemini 3.7 Flash (`gemini-3.7-flash`)<br />Gemini 3.6 Flash (`gemini-3.6-flash`)<br />Gemini 3.5 Flash-Lite (`gemini-3.5-flash-lite`)<br />Gemini 3.5 Flash (`gemini-3.5-flash`)<br />Gemini 3.1 Pro Preview (`gemini-3.1-pro-preview`)<br />Gemini 3 Flash Preview (`gemini-3-flash-preview`)<br />Gemini 2.5 Flash (`gemini-2.5-flash`)<br />Gemini 2.5 Flash Lite (`gemini-2.5-flash-lite`)<br />Gemini 2.5 Pro (`gemini-2.5-pro`) |
-| GLM             | `glm`             | GLM-5.4 (`glm-5.4`)<br />GLM-5.3 (`glm-5.3`)<br />GLM-5.3-Flash (`glm-5.3-flash`)<br />GLM-5.2 (`glm-5.2`)<br />GLM-5.1 (`glm-5.1`)<br />GLM-5V-Turbo (`glm-5v-turbo`)<br />GLM-5 (`glm-5`)<br />GLM-4.7 (`glm-4.7`)<br />GLM-4.7-FlashX (`glm-4.7-flashx`)<br />GLM-4.7-Flash (`glm-4.7-flash`)<br />GLM-4.6 (`glm-4.6`)<br />GLM-4.6V (`glm-4.6v`)<br />GLM-4.6V-Flash (`glm-4.6v-flash`) |
-| Qwen            | `qwen`            | Qwen3.7 Plus (`qwen3.7-plus`)<br />Qwen3.7 Max (`qwen3.7-max`)<br />Qwen3.6 Plus (`qwen3.6-plus`)<br />Qwen3.6 Plus 2026-04-02 (`qwen3.6-plus-2026-04-02`)<br />Qwen3.6 Flash (`qwen3.6-flash`)<br />Qwen3.6 Flash 2026-04-16 (`qwen3.6-flash-2026-04-16`)<br />Qwen3.6 35B A3B (`qwen3.6-35b-a3b`)<br />Qwen3.5 Flash (`qwen3.5-flash`)<br />Qwen3.5 Plus (`qwen3.5-plus`)<br />Qwen3 VL Plus (`qwen3-vl-plus`) |
-| DeepSeek        | `deepseek`        | DeepSeek V4 Pro (`deepseek-v4-pro`)<br />DeepSeek Flash (`deepseek-flash`) |
-| Kimi            | `kimi`            | Kimi K3 (`kimi-k3`)<br />Kimi K2.7 Code (`kimi-k2.7-code`)<br />Kimi K2.7 Code HighSpeed (`kimi-k2.7-code-highspeed`)<br />Kimi K2.6 (`kimi-k2.6`) |
-| MiniMax         | `minimax`         | MiniMax M4 (`MiniMax-M4`)<br />MiniMax M3.1 Flash (`MiniMax-M3.1-Flash`)<br />MiniMax M3 (`MiniMax-M3`)<br />MiniMax M2.7 (`MiniMax-M2.7`)<br />MiniMax M2.7 Highspeed (`MiniMax-M2.7-highspeed`)<br />MiniMax M2.5 (`MiniMax-M2.5`)<br />MiniMax M2.5 Highspeed (`MiniMax-M2.5-highspeed`)<br />MiniMax M2.1 (`MiniMax-M2.1`)<br />MiniMax M2.1 Highspeed (`MiniMax-M2.1-highspeed`)<br />MiniMax M2 (`MiniMax-M2`)                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| SiliconFlow     | `siliconflow`     | DeepSeek-V3.2 (`deepseek-ai/DeepSeek-V3.2`)<br />DeepSeek-R1 (`deepseek-ai/DeepSeek-R1`)<br />Qwen3-VL-32B-Instruct (`Qwen/Qwen3-VL-32B-Instruct`) |
-| Doubao          | `doubao`          | Doubao Seed 2.1 Pro (`doubao-seed-2-1-pro-260628`)<br />Doubao Seed 2.1 Turbo (`doubao-seed-2-1-turbo-260628`)<br />Doubao Seed Evolving (`doubao-seed-evolving`)<br />Doubao Seed Character (`doubao-seed-character-260628`)<br />Doubao Seed 2.0 Pro (`doubao-seed-2-0-pro-260215`)<br />Doubao Seed 2.0 Lite (`doubao-seed-2-0-lite-260215`)<br />Doubao Seed 2.0 Mini (`doubao-seed-2-0-mini-260215`) |
 | OpenRouter      | `openrouter`      | DeepSeek V4 Pro (`deepseek/deepseek-v4-pro`)<br />DeepSeek V4 Flash (`deepseek/deepseek-v4-flash`)                                                                                                                                                                                                                                                                                                                                                                                             |
-| Grok            | `grok`            | Grok 4.6 (`grok-4.6`)<br />Grok 4.5 (`grok-4.5`)<br />Grok 4.3 (`grok-4.3`)<br />Grok Build 0.1 (`grok-build-0.1`)<br />Grok 4.20 Reasoning (`grok-4.20-reasoning`)<br />Grok 4.20 (`grok-4.20`)<br />Grok 4.20 Multi-Agent (`grok-4.20-multi-agent`) |
-| Tencent Hunyuan | `tencent-hunyuan` | Tencent Hy3 (`hy3`) |
-| Xiaomi MiMo     | `xiaomi`          | MiMo V2.6 Pro (`mimo-v2.6-pro`)<br />MiMo V2.6 Flash (`mimo-v2.6-flash`)<br />MiMo V2.5 Pro (`mimo-v2.5-pro`)<br />MiMo V2.5 (`mimo-v2.5`) |
 | Ollama          | `ollama`          | Llama 3.3 70B (`llama3.3`)<br />Gemma 3 12B (`gemma3`)<br />DeepSeek R1 (`deepseek-r1`)                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Lemonade        | `lemonade`        | Gemma 4 26B A4B IT GGUF (`Gemma-4-26B-A4B-it-GGUF`)                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Atlas Cloud | `atlascloud` | Qwen3.5 Flash (`qwen/qwen3.5-flash`)<br />DeepSeek V4 Pro (`deepseek-ai/deepseek-v4-pro`) |
-| Amazon Bedrock | `bedrock` | Claude Sonnet 5 (Bedrock) (`us.anthropic.claude-sonnet-5`)<br />Claude Opus 4.8 (Bedrock) (`us.anthropic.claude-opus-4-8`)<br />Claude Opus 4.7 (Bedrock) (`us.anthropic.claude-opus-4-7`)<br />Claude Sonnet 4.6 (Bedrock) (`us.anthropic.claude-sonnet-4-6`)<br />Amazon Nova Pro (`us.amazon.nova-pro-v1:0`)<br />Amazon Nova Lite (`us.amazon.nova-lite-v1:0`)<br />Amazon Nova Micro (`us.amazon.nova-micro-v1:0`)<br />Llama 3.3 70B Instruct (Bedrock) (`us.meta.llama3-3-70b-instruct-v1:0`) |
-| TokenDance | `tokendance` | Cogevol Base (`cogevol-base`)<br />Cogevol Slide (`cogevol-slide-0828`)<br />Cogevol Interactive (`cogevol-interactive-0828`)<br />DeepSeek V4.1 Flash (`deepseek-v4.1-flash`)<br />DeepSeek V4 Pro (`deepseek-v4-pro`)<br />GLM-5.3 (`glm-5.3`)<br />Kimi K3 (`kimi-k3`)<br />Qwen3.8 Max (`qwen3.8-max`)<br />Seed 2.1 Pro (`seed-2.1-pro`)<br />MiniMax M3 (`minimax-m3`) |
 
 ## TTS 模型與後端
 
@@ -151,12 +116,9 @@ Google TTS 預設使用 `gemini-3.8-flash-lite-tts`，已明確選取的模型�
 | Bocha        | `bocha`     | No preset model IDs. |
 | Brave Search | `brave`     | No preset model IDs. |
 | Baidu        | `baidu`     | No preset model IDs. |
-| MiniMax      | `minimax`   | No preset model IDs. |
 | Kimi         | `kimi`      | No preset model IDs. |
 | DeepSeek | `deepseek` | No preset model IDs. |
-| Doubao       | `doubao`    | No preset model IDs. |
 | SearXNG      | `searxng`   | No preset model IDs. |
-| Claude | `claude` | Claude Opus 5 (`claude-opus-5`)<br />Claude Sonnet 5 (`claude-sonnet-5`)<br />Claude Opus 4.6 (`claude-opus-4-6`)<br />Claude Sonnet 4.6 (`claude-sonnet-4-6`)<br />Claude Haiku 4.5 (`claude-haiku-4-5`) |
 
 ### DeepSeek 網路搜尋與網頁擷取
 
@@ -194,29 +156,3 @@ Open Platform 的 `https://api.moonshot.cn/v1` 和 `https://api.moonshot.ai/v1` 
 `webFetch` 插槽預設使用不需金鑰的 `builtin` 讀取服務（Readability 和 Turndown；PDF 仍使用 `document`）。`kimi` 和 `kimi-coding-plan` 都重用對應供應商的金鑰和 API 基底網址進行託管擷取。Moonshot 開放平台使用 `/tools/fetch`，Coding Plan 使用 `/fetch`。`firecrawl` 使用獨立的 Firecrawl 金鑰（與 Firecrawl 網路搜尋共用），呼叫 `/v2/scrape`。`jina` 使用獨立的 Jina AI 金鑰（與 Jina AI 網路搜尋 `https://s.jina.ai` 共用），呼叫 `POST https://r.jina.ai/`。沒有備援服務。可在模型服務或課程模型設定中選擇讀取服務，也可在 `openmaic.yml` 中指定 `slots.webFetch`。Kimi 的金鑰與對話共用。所有讀取服務都保留本機工作階段授權、公開位址檢查和不可信結果邊界。
 
 DeepSeek 也透過 `deepseek` 預設提供託管 Markdown 擷取，共用對話金鑰與 API 基底位址。依上述範例明確指定 `webFetch`，呼叫 `/v1/tools/fetch`，並保留部署中的閘道位址。逾時與僅對傳輸錯誤重試一次的行為與 Kimi 相同，不重試 HTTP 錯誤或無效回應。
-
-## Token plan model IDs
-
-These IDs belong to the plan endpoint, independently of the direct provider catalog. Availability depends on the plan tier.
-
-| Preset | Modality | Model IDs |
-| --- | --- | --- |
-| `olive` | llm | `olive-chat` |
-| `olive` | tts | `olive-tts` |
-| `olive` | asr | `olive-asr` |
-| `tokendance` | llm | `deepseek-v4.1-flash`, `deepseek-v4-pro`, `glm-5.3`, `kimi-k3`, `qwen3.8-max`, `seed-2.1-pro`, `minimax-m3` |
-| `tokendance` | tts | `minimax-speech-2.8-turbo`, `minimax-speech-2.8-hd` |
-| `minimax` | llm | `MiniMax-M4`, `MiniMax-M3.1-Flash`, `MiniMax-M3`, `MiniMax-M2.7`, `MiniMax-M2.7-highspeed`, `MiniMax-M2.5`, `MiniMax-M2.5-highspeed`, `MiniMax-M2.1`, `MiniMax-M2.1-highspeed`, `MiniMax-M2` |
-| `minimax` | tts | `speech-2.8-hd`, `speech-2.8-turbo`, `speech-2.6-hd`, `speech-2.6-turbo`, `speech-02-hd`, `speech-02-turbo` |
-| `volcengine-ark` | llm | `doubao-seed-2.1-pro`, `doubao-seed-2.1-lite`, `ark-code-latest`, `doubao-seed-2.0-mini`, `deepseek-v4-pro`, `deepseek-v4-flash`, `minimax-m3`, `glm-5.3`, `kimi-k3`, `kimi-k2.8-preview`, `kimi-k2.7-code` |
-| `volcengine-ark` | tts | `seed-tts-2.0` |
-| `xiaomi-token-plan` | llm | `mimo-v2.6-pro`, `mimo-v2.6-flash`, `mimo-v2.6-pro-ultraspeed` |
-| `xiaomi-token-plan` | tts | `mimo-v2.5-tts` |
-| `xiaomi-token-plan` | asr | `mimo-v2.5-asr` |
-| `xiaomi-intl` | llm | `mimo-v2.6-pro`, `mimo-v2.6-flash`, `mimo-v2.6-pro-ultraspeed` |
-| `xiaomi-intl` | tts | `mimo-v2.5-tts` |
-| `xiaomi-intl` | asr | `mimo-v2.5-asr` |
-| `kimi-coding-plan` | llm | `k3`, `k3-256k`, `kimi-for-coding`, `kimi-for-coding-highspeed` |
-| `deepseek-token-plan` | llm | `deepseek-flash`, `deepseek-v4-pro` |
-
-Ark migration targets follow the [supported model list](https://docs.volcengine.com/docs/ark/agent-plan-personal-plan-overview?lang=zh) and [retirement notice](https://docs.volcengine.com/docs/ark/agent-plan-personal-model-deprecation-announcement?lang=zh). Kimi K3 requires Medium or higher; Kimi K2.8 Preview is the Small-tier replacement for Kimi K2.7 Code.

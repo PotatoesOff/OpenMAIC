@@ -60,15 +60,15 @@ describe('resolveWebSearchCapability', () => {
 
   it("forwards the slot's whole search configuration, model included", async () => {
     mocked.mockResolvedValue({
-      providerId: 'claude',
-      apiKey: 'sk-ant',
-      claudeModelId: 'claude-sonnet-5-5',
+      providerId: 'kimi',
+      apiKey: 'sk-kimi',
+      searchModelId: 'kimi-k2.6',
     });
     searchWebMock.mockResolvedValue({ answer: '', query: 'q', responseTime: 0, sources: [] });
     const capability = await resolveWebSearchCapability('user:alice');
     await buildWebSearchTool(capability!).execute('call_1', { query: 'q' } as never, undefined);
     expect(searchWebMock).toHaveBeenCalledWith(
-      expect.objectContaining({ providerId: 'claude', claudeModelId: 'claude-sonnet-5-5' }),
+      expect.objectContaining({ providerId: 'kimi', searchModelId: 'kimi-k2.6' }),
     );
   });
 

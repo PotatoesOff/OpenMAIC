@@ -6,22 +6,20 @@ import { modelSettingsView } from '@/lib/server/model-config/settings';
 import {
   canAddService,
   narrationVoicesManageable,
-  tokenPlanListed,
   canChangeDefaultModel,
   canResetToServerDefault,
   capabilityEditable,
   settingsSections,
   settingsShape,
   slotEditable,
-  tokenPlanCanChange,
 } from '@/lib/model-settings/shape';
 import type { ModelSettingsView } from '@/lib/model-settings/client';
 
 // The views come from the real settings service over a deployment layer, so
 // the shape is derived from what the server would answer.
 const providers = {
-  operator: { preset: 'deepseek', apiKey: 'sk-operator-secret-0001' },
-  voice: { preset: 'minimax', apiKey: 'sk-operator-secret-0002' },
+  operator: { preset: 'openai', apiKey: 'sk-operator-secret-0001' },
+  voice: { preset: 'minimax-tts', apiKey: 'sk-operator-secret-0002' },
 };
 
 function viewFor(config: ModelConfigLayer['config'] | null): ModelSettingsView {
@@ -35,8 +33,6 @@ function viewFor(config: ModelConfigLayer['config'] | null): ModelSettingsView {
 
 const slot = (view: ModelSettingsView, id: string) =>
   view.slots.find((entry) => entry.slot === id)!;
-const plan = (view: ModelSettingsView, id: string) =>
-  view.presets.find((preset) => preset.id === id)!;
 
 beforeEach(() => vi.stubEnv('ALLOW_LOCAL_NETWORKS', ''));
 afterEach(() => {
@@ -46,11 +42,10 @@ afterEach(() => {
 
 describe('settingsShape', () => {
   it('is "set it up yourself" with nothing configured, and with server defaults', () => {
-    for (const config of [null, { providers, slots: { llm: 'operator:deepseek-v4-pro' } }]) {
+    for (const config of [null, { providers, slots: { llm: 'operator:gpt-5.6' } }]) {
       const view = viewFor(config);
       expect(settingsShape(view)).toBe('yourself');
       const sections = settingsSections(view);
-      expect(sections.tokenPlan).toBe(true);
       expect(sections.modelServices).toEqual([
         'chat',
         'tts',
@@ -65,14 +60,13 @@ describe('settingsShape', () => {
   it('is "choose a model" without user keys: only the map', () => {
     const view = viewFor({
       providers,
-      slots: { llm: 'operator:deepseek-v4-pro', document: null },
+      slots: { llm: 'operator:gpt-5.6', document: null },
       allowUserKeys: false,
       lock: ['document'],
     });
     expect(settingsShape(view)).toBe('choose');
     expect(settingsSections(view)).toEqual({
       shape: 'choose',
-      tokenPlan: false,
       modelServices: [],
     });
     expect(canAddService(view, 'chat')).toBe(false);
@@ -82,11 +76,10 @@ describe('settingsShape', () => {
   });
 
   it('is "configured by the administrator" when every slot is locked', () => {
-    const view = viewFor({ providers, slots: { llm: 'operator:deepseek-v4-pro' }, lock: 'all' });
+    const view = viewFor({ providers, slots: { llm: 'operator:gpt-5.6' }, lock: 'all' });
     expect(settingsShape(view)).toBe('admin');
     expect(settingsSections(view)).toEqual({
       shape: 'admin',
-      tokenPlan: false,
       modelServices: [],
     });
     // Unwritten roots resolve to nothing, and are shown so.
@@ -105,7 +98,7 @@ describe('settingsShape', () => {
 describe('a mixed deployment (llm locked, user keys allowed)', () => {
   const config = {
     providers,
-    slots: { llm: 'operator:deepseek-v4-pro' },
+    slots: { llm: 'operator:gpt-5.6' },
     lock: ['llm'],
   } satisfies ModelConfigLayer['config'];
 
@@ -125,31 +118,6 @@ describe('a mixed deployment (llm locked, user keys allowed)', () => {
     expect(settingsSections(view).modelServices).not.toContain('chat');
     expect(settingsSections(view).modelServices).toContain('tts');
   });
-
-  it('keeps plans that can still fill media or search slots', () => {
-    const view = viewFor(config);
-    expect(tokenPlanCanChange(view, plan(view, 'tokendance'))).toBe(true);
-    expect(tokenPlanCanChange(view, plan(view, 'kimi-coding-plan'))).toBe(true);
-    expect(settingsSections(view).tokenPlan).toBe(true);
-  });
-
-  it('keeps Kimi available when only web fetch can still be set', () => {
-    const view = viewFor({ ...config, lock: ['llm', 'tts', 'image', 'video', 'webSearch'] });
-    expect(tokenPlanCanChange(view, plan(view, 'kimi-coding-plan'))).toBe(true);
-    expect(tokenPlanCanChange(view, plan(view, 'tokendance'))).toBe(false);
-    expect(settingsSections(view).tokenPlan).toBe(true);
-  });
-
-  it('hides Token Plan when no plan can fill an unlocked slot', () => {
-    const view = viewFor({
-      ...config,
-      lock: ['llm', 'tts', 'asr', 'image', 'video', 'webSearch', 'webFetch', 'document'],
-    });
-    for (const preset of view.presets.filter((entry) => entry.kind === 'token-plan')) {
-      expect(tokenPlanCanChange(view, preset)).toBe(false);
-    }
-    expect(settingsSections(view).tokenPlan).toBe(false);
-  });
 });
 
 describe('canResetToServerDefault', () => {
@@ -157,7 +125,7 @@ describe('canResetToServerDefault', () => {
     setDeploymentConfigForTests({
       layer: {
         source: 'deployment',
-        config: { providers, slots: { llm: 'operator:deepseek-v4-pro' } },
+        config: { providers, slots: { llm: 'operator:gpt-5.6' } },
       },
       legacy: false,
       notices: [],
@@ -165,7 +133,7 @@ describe('canResetToServerDefault', () => {
     const untouched = modelSettingsView(null);
     expect(canResetToServerDefault(slot(untouched, 'llm'))).toBe(false);
     const changed = modelSettingsView({
-      config: { slots: { llm: 'operator:deepseek-flash', 'course.outline': null } },
+      config: { slots: { llm: 'operator:gpt-5.5', 'course.outline': null } },
       revision: 1,
       unreadableSecrets: [],
     });
@@ -177,18 +145,18 @@ describe('canResetToServerDefault', () => {
 
 describe('canChangeDefaultModel', () => {
   it('holds while llm is not locked and some provider serves chat', () => {
-    expect(
-      canChangeDefaultModel(viewFor({ providers, slots: { llm: 'operator:deepseek-v4-pro' } })),
-    ).toBe(true);
+    expect(canChangeDefaultModel(viewFor({ providers, slots: { llm: 'operator:gpt-5.6' } }))).toBe(
+      true,
+    );
     expect(
       canChangeDefaultModel(
-        viewFor({ providers, slots: { llm: 'operator:deepseek-v4-pro' }, allowUserKeys: false }),
+        viewFor({ providers, slots: { llm: 'operator:gpt-5.6' }, allowUserKeys: false }),
       ),
     ).toBe(true);
   });
 
   it('fails when llm is locked, everything is locked, or nothing offers a language model', () => {
-    const fixed = { providers, slots: { llm: 'operator:deepseek-v4-pro' } };
+    const fixed = { providers, slots: { llm: 'operator:gpt-5.6' } };
     expect(canChangeDefaultModel(viewFor({ ...fixed, lock: ['llm'] }))).toBe(false);
     expect(canChangeDefaultModel(viewFor({ ...fixed, lock: 'all' }))).toBe(false);
     expect(
@@ -204,7 +172,7 @@ describe('narration voices', () => {
   it('keeps the Text-to-Speech tab for user voices while a slot can be set', () => {
     const view = viewFor({
       providers: { ...providers, qwen },
-      slots: { llm: 'operator:deepseek-v4-pro', tts: 'qwen:qwen3-tts-flash' },
+      slots: { llm: 'operator:gpt-5.6', tts: 'qwen:qwen3-tts-flash' },
       allowUserKeys: false,
     });
     expect(narrationVoicesManageable(view)).toBe(true);
@@ -214,7 +182,7 @@ describe('narration voices', () => {
   it('hides Model Services when everything is locked, user voices included', () => {
     const view = viewFor({
       providers: { ...providers, qwen },
-      slots: { llm: 'operator:deepseek-v4-pro', tts: 'qwen:qwen3-tts-flash' },
+      slots: { llm: 'operator:gpt-5.6', tts: 'qwen:qwen3-tts-flash' },
       lock: 'all',
     });
     expect(narrationVoicesManageable(view)).toBe(true);
@@ -224,34 +192,11 @@ describe('narration voices', () => {
   it('does not for narration without user voices', () => {
     const view = viewFor({
       providers,
-      slots: { llm: 'operator:deepseek-v4-pro', tts: 'voice:speech-2.8-turbo' },
+      slots: { llm: 'operator:gpt-5.6', tts: 'voice:speech-2.8-turbo' },
       lock: 'all',
     });
     expect(narrationVoicesManageable(view)).toBe(false);
     expect(settingsSections(view).modelServices).toEqual([]);
-  });
-});
-
-describe('connected token plans', () => {
-  it('stay listed to manage or disconnect when their slots are locked, but not when all is', () => {
-    setDeploymentConfigForTests({
-      layer: {
-        source: 'deployment',
-        config: { providers, slots: { llm: 'operator:deepseek-v4-pro' }, lock: 'all' },
-      },
-      legacy: false,
-      notices: [],
-    });
-    const connected = modelSettingsView({
-      config: { providers: { tokendance: { preset: 'tokendance', apiKey: 'sk-plan-key-0001' } } },
-      revision: 1,
-      unreadableSecrets: [],
-    });
-    expect(tokenPlanListed(connected, plan(connected, 'tokendance'))).toBe(true);
-    expect(tokenPlanListed(connected, plan(connected, 'minimax'))).toBe(false);
-    // Everything is locked: the connected plan changes nothing, so Token Plan is hidden.
-    expect(settingsSections(connected).tokenPlan).toBe(false);
-    expect(settingsSections(modelSettingsView(null)).tokenPlan).toBe(false);
   });
 });
 
@@ -262,7 +207,7 @@ describe('reset to server default', () => {
         source: 'deployment',
         config: {
           providers,
-          slots: { llm: { model: 'operator:deepseek-v4-pro', thinking: { enabled: false } } },
+          slots: { llm: { model: 'operator:gpt-5.6', thinking: { enabled: false } } },
         },
       },
       legacy: false,
@@ -270,14 +215,14 @@ describe('reset to server default', () => {
     });
     const same = modelSettingsView({
       config: {
-        slots: { llm: { thinking: { enabled: false }, model: 'operator:deepseek-v4-pro' } },
+        slots: { llm: { thinking: { enabled: false }, model: 'operator:gpt-5.6' } },
       },
       revision: 1,
       unreadableSecrets: [],
     });
     expect(canResetToServerDefault(slot(same, 'llm'))).toBe(false);
     const different = modelSettingsView({
-      config: { slots: { llm: 'operator:deepseek-v4-pro' } },
+      config: { slots: { llm: 'operator:gpt-5.6' } },
       revision: 1,
       unreadableSecrets: [],
     });

@@ -1,9 +1,12 @@
 import { withAbort } from '../abort';
-import { PROVIDERS } from '@/lib/ai/providers';
+
 import type { FetchUrlOptions } from '../builtin-extraction';
 import type { WebFetchCredentials, WebFetchProvider, WebFetchResult } from '../types';
 
-import { deepseekToolsEndpoint } from '@/lib/web-search/deepseek-endpoint';
+import {
+  DEEPSEEK_TOOLS_DEFAULT_BASE_URL,
+  deepseekToolsEndpoint,
+} from '@/lib/web-search/deepseek-endpoint';
 
 /** Only fetch transport failures qualify; HTTP and response parsing stay outside the retry. */
 function isTransportError(error: unknown): boolean {
@@ -142,19 +145,19 @@ export async function extractWithToolsFetch(
 export const deepseek: Extract<WebFetchProvider, { hosted: true }> = {
   id: 'deepseek',
   name: 'DeepSeek',
-  icon: PROVIDERS.deepseek.icon,
+  icon: '/logos/deepseek.svg',
   hosted: true,
   requiresApiKey: true,
-  credentialPresets: ['deepseek', 'deepseek-token-plan'],
+  credentialPresets: ['deepseek'],
   // This only permits workspace overrides; deployment bases are always preserved.
   acceptsWorkspaceBaseUrl: (baseUrl) =>
     ['https://api.deepseek.com', 'https://api.deepseek.com/v1'].includes(
       baseUrl.replace(/\/+$/, ''),
     ),
-  defaultBaseUrl: PROVIDERS.deepseek.defaultBaseUrl,
+  defaultBaseUrl: DEEPSEEK_TOOLS_DEFAULT_BASE_URL,
   resolveCredentials: (credentials = {}) => ({
     ...credentials,
-    baseUrl: credentials.baseUrl ?? PROVIDERS.deepseek.defaultBaseUrl,
+    baseUrl: credentials.baseUrl ?? DEEPSEEK_TOOLS_DEFAULT_BASE_URL,
   }),
   extract: async (url, options) => {
     const credentials = deepseek.resolveCredentials(options.credentials);

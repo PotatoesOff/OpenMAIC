@@ -7,7 +7,7 @@ OpenMAIC generation does not automatically reuse the OpenClaw agent's current mo
 OpenMAIC resolves every model and key on the server, from its own model configuration:
 
 - `openmaic.yml` (written by the operator; path overridable with `OPENMAIC_CONFIG`) declares providers and assigns models to capability slots. Keys stay in `.env.local` and are referenced from the file as `${VAR}`.
-- The model settings in the OpenMAIC web app (**Settings → Token Plan**, **Model Services** and **Course Model Config**) edit the slots and providers `openmaic.yml` leaves open, for the current workspace.
+- The model settings in the OpenMAIC web app (**Settings → Model Services** and **Course Model Config**) edit the slots and providers `openmaic.yml` leaves open, for the current workspace.
 
 This skill does not rely on runtime overrides for model, provider, API key, base URL, or provider type. The old request headers (`x-model`, `x-api-key`, `x-base-url`, `x-model-routes`, `x-*-provider`, …) return HTTP 400 starting in 1.6.0.
 
@@ -35,64 +35,65 @@ As shipped, the example has one active provider (`openai`, reading `OPENAI_API_K
 Three concepts:
 
 - **Provider** — an account the server can call: an id the user chooses, a `preset` (which vendor), and `apiKey: ${VAR}`.
-- **Slot** — a use of AI. `llm` is the default chat model for everything; `course.outline`, `course.content`, `course.content.slide`, `classroom`, `agent`, … override it for one use; `tts`, `asr`, `image`, `video`, `webSearch` and `document` are the media and tool capabilities.
+- **Slot** — a use of AI. `llm` is the default chat model for everything; `course.outline`, `course.content`, `course.content.slide`, `classroom`, `agent`, … override it for one use; `tts`, `asr`, `webSearch`, `webFetch` and `document` are the media and tool capabilities.
 - **Assignment** — `slot: <provider id>:<model id>`, or `<provider id>` alone for search/document/media providers (their default model), or `null` to turn the capability off.
 
 Minimal file:
 
 ```yaml
 providers:
-  anthropic:
-    preset: anthropic
-    apiKey: ${ANTHROPIC_API_KEY}
+  openrouter:
+    preset: openrouter
+    apiKey: ${OPENROUTER_API_KEY}
 
 slots:
-  llm: anthropic:claude-sonnet-4-6
+  llm: openrouter:anthropic/claude-sonnet-4.6
 ```
 
-with `ANTHROPIC_API_KEY=sk-ant-...` in `.env.local`.
+with `OPENROUTER_API_KEY=sk-or-...` in `.env.local`.
 
-Slots written in `openmaic.yml` are server defaults that users may still change in the model settings; slots left out follow their parent (`llm` for chat slots). To fix slots for everyone, list them under `lock` (`lock: all` fixes every slot); `allowUserKeys: false` keeps users from adding keys or token plans of their own.
+Chat goes only to OpenAI-compatible endpoints: `openai`, `openrouter`, `ollama`, `lemonade` and `openai-compatible`. Other vendors' models (Anthropic, Google, DeepSeek, Kimi, Qwen, …) are reached through OpenRouter or another OpenAI-compatible endpoint. Token plans and plan sign-ins were removed.
+
+Slots written in `openmaic.yml` are server defaults that users may still change in the model settings; slots left out follow their parent (`llm` for chat slots). To fix slots for everyone, list them under `lock` (`lock: all` fixes every slot); `allowUserKeys: false` keeps users from adding keys of their own.
 
 ## Recommendation Paths
 
-### 1. One Key for Everything (token plan)
+### 1. OpenRouter (one key, many vendors)
 
-Recommended when the user wants narration and web search with the least setup. A token plan preset covers several capabilities with one key:
-
-```yaml
-providers:
-  minimax:
-    preset: minimax
-    apiKey: ${MINIMAX_API_KEY}
-
-slots:
-  llm: minimax:MiniMax-M3
-  tts: minimax
-  webSearch: minimax
-```
-
-Other token plan presets: `tokendance`, `volcengine-ark`, `kimi-coding-plan` (chat only).
-
-### 2. A Single Chat Vendor
-
-Recommended when the user already has a key for one vendor:
+Recommended when the user wants the least setup or already uses models from several vendors:
 
 ```yaml
 providers:
-  google:
-    preset: google
-    apiKey: ${GOOGLE_API_KEY}
+  openrouter:
+    preset: openrouter
+    apiKey: ${OPENROUTER_API_KEY}
 
 slots:
-  llm: google:gemini-2.5-flash
+  llm: openrouter:deepseek/deepseek-v4-pro
 ```
 
-Same shape for `openai` (`OPENAI_API_KEY`), `anthropic`, `deepseek`, `qwen`, `glm`, `kimi`, `openrouter` and the other chat presets.
+Narration and search are separate providers (see Optional Features below).
+
+### 2. OpenAI, or a Self-Hosted OpenAI-Compatible Server
+
+With an OpenAI key, use `preset: openai` (`OPENAI_API_KEY`). For a local or self-hosted server (Ollama, Lemonade, vLLM, llama.cpp, LM Studio, a gateway):
+
+```yaml
+providers:
+  local:
+    preset: openai-compatible
+    baseUrl: http://localhost:8000/v1
+    models: [qwen3-32b]
+
+slots:
+  llm: local:qwen3-32b
+```
+
+`ollama` and `lemonade` presets work the same way and need no key. `compat` describes how a server differs from OpenAI's chat API; see the Configuration guide.
 
 ### 3. Web App Only
 
-For a personal install where the user does not want to edit files: start OpenMAIC, open **Settings → Token Plan** and enter a plan key, or **Settings → Model Services** and enter a service key. The key is entered in the browser, stored encrypted on the server, and never shown again. Nothing to edit in `openmaic.yml`.
+For a personal install where the user does not want to edit files: start OpenMAIC, open **Settings → Model Services** and enter a service key. The key is entered in the browser, stored encrypted on the server, and never shown again. Nothing to edit in `openmaic.yml`.
 
 ### 4. Existing Environment-Variable Setups
 
@@ -102,10 +103,10 @@ Starting in 1.6.0, the server warns about detected legacy provider settings and 
 
 In `openmaic.yml`, a chat slot always names `<provider id>:<model id>`, where the provider id is the key under `providers` (not necessarily the preset):
 
-- `google:gemini-2.5-flash`
-- `anthropic:claude-sonnet-4-6`
 - `openai:gpt-5.4-mini`
-- `deepseek:deepseek-v4-flash`
+- `openrouter:google/gemini-2.5-flash`
+- `openrouter:anthropic/claude-sonnet-4.6`
+- `local:qwen3-32b` (an `openai-compatible` provider declared as `local`)
 
 A chat slot with a provider id alone (`llm: openai`) is refused at startup. Non-chat slots may use the provider id alone.
 
@@ -154,6 +155,6 @@ These are all optional. Classroom generation works without them — they only un
 Example phrasing the agent can adapt:
 
 - "I recommend configuring OpenMAIC with `openmaic.yml`: copy `openmaic.example.yml`, keep your key in `.env.local`, and tell me when you're done."
-- "For the least setup, one token plan key covers chat, images, narration, video and search. If you already have an Anthropic or Google key, a single `llm` line is enough. Which path do you want?"
+- "For the least setup, one OpenRouter key covers chat with models from many vendors. If you run a local model server, point an `openai-compatible` provider at it. Which path do you want?"
 
 The "do not ask for the key in chat / do not offer to write it" rules are covered in [Interaction Flow](#interaction-flow) above — do not open by requesting the key.

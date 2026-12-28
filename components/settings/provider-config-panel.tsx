@@ -286,23 +286,7 @@ export function ProviderConfigPanel({ view, apply, entry }: ServicePanelProps) {
               {(() => {
                 const effectiveBaseUrl = baseUrl || registry?.defaultBaseUrl || '';
                 if (!effectiveBaseUrl) return null;
-                let endpointPath = '';
-                switch (registry?.type) {
-                  case 'openai':
-                    endpointPath = '/chat/completions';
-                    break;
-                  case 'azure':
-                    endpointPath = '/v1/responses?api-version=v1';
-                    break;
-                  case 'anthropic':
-                    endpointPath = '/messages';
-                    break;
-                  case 'google':
-                    endpointPath = '/models/[model]';
-                    break;
-                  default:
-                    endpointPath = '';
-                }
+                const endpointPath = registry?.type === 'openai' ? '/chat/completions' : '';
                 return (
                   <p className="text-xs text-muted-foreground break-all">
                     {t('settings.requestUrl')}: {effectiveBaseUrl + endpointPath}

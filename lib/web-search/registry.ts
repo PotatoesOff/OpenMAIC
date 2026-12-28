@@ -12,15 +12,11 @@ import type { WebSearchResult } from '@/lib/types/web-search';
 import { searchWithBaidu } from './baidu';
 import { searchWithBocha } from './bocha';
 import { searchWithBrave } from './brave';
-import { searchWithClaude } from './claude';
 import { searchWithDeepSeek } from './deepseek';
-import { searchWithDoubao } from './doubao';
 import { searchWithExa } from './exa';
 import { searchWithFirecrawl } from './firecrawl';
 import { searchWithJina } from './jina';
 import { searchWithKimi } from './kimi';
-import { searchWithMiniMax } from './minimax';
-import { searchWithOlive } from './olive';
 import { searchWithSearxng } from './searxng';
 import { searchWithTavily } from './tavily';
 import type { WebSearchProviderId } from './types';
@@ -67,23 +63,11 @@ export const WEB_SEARCH_REGISTRY: Readonly<Record<WebSearchProviderId, WebSearch
       baseUrl,
       ...(signal ? { signal } : {}),
     }),
-  claude: ({ query, apiKey, maxResults, baseUrl, modelId, signal }) =>
-    searchWithClaude({
-      query,
-      apiKey,
-      modelId,
-      baseUrl,
-      maxResults,
-      ...(signal ? { signal } : {}),
-    }),
   deepseek: standardAdapter(searchWithDeepSeek),
-  doubao: standardAdapter(searchWithDoubao),
   exa: standardAdapter(searchWithExa),
   firecrawl: standardAdapter(searchWithFirecrawl),
   jina: standardAdapter(searchWithJina),
   kimi: standardAdapter(searchWithKimi),
-  minimax: standardAdapter(searchWithMiniMax),
-  olive: standardAdapter(searchWithOlive),
   searxng: ({ query, maxResults, baseUrl, signal }) =>
     searchWithSearxng({
       query,

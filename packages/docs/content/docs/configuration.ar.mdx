@@ -17,6 +17,8 @@ Environment variables are optional on your own computer; a deployment needs `DAT
 
 ## النماذج والمزودون
 
+يرسل هذا الإصدار المحادثة إلى نقاط نهاية متوافقة مع OpenAI فقط: أُزيلت خطط Token Plan وتسجيل الدخول بالاشتراك وإعدادات المحادثة المسبقة للمزوّدين الآخرين، وتُستخدم نماذج المزوّدين الآخرين عبر OpenRouter أو نقطة نهاية أخرى متوافقة مع OpenAI. يُحمَّل الإعداد الذي ما زال يذكرها مع إشعار؛ راجع [المزوّدون المُزالون](./configuration.mdx#removed-providers).
+
 ### المفاهيم
 
 - **المزود (provider)**: حساب يستطيع الخادم استدعاءه، مثل مفتاح OpenAI أو Token Plan من MiniMax أو خادم متوافق مع OpenAI تستضيفه بنفسك. لكل مزود معرّف تختاره أنت، و**إعداد مسبق (preset)** يحدد المورّد والقدرات التي يغطيها.
@@ -47,15 +49,15 @@ providers:
   openai:
     preset: openai
     apiKey: ${OPENAI_API_KEY}      # يُقرأ من البيئة عند بدء التشغيل
-  anthropic:
-    preset: anthropic
-    apiKey: ${ANTHROPIC_API_KEY}
+  openrouter:
+    preset: openrouter
+    apiKey: ${OPENROUTER_API_KEY}
   openai-image:                    # المفتاح نفسه لتوليد الصور
     preset: openai-image
     apiKey: ${OPENAI_API_KEY}
-  minimax:                         # Token Plan: محادثة وصور وفيديو وTTS وبحث
-    preset: minimax
-    apiKey: ${MINIMAX_API_KEY}
+  minimax-tts:
+    preset: minimax-tts
+    apiKey: ${TTS_MINIMAX_API_KEY}
   tavily:
     preset: tavily
     apiKey: ${TAVILY_API_KEY}
@@ -67,17 +69,17 @@ providers:
 slots:
   llm: openai:gpt-5.5              # الافتراضي لكل خانات المحادثة أدناه
   course.outline:
-    model: anthropic:claude-sonnet-4-6
+    model: openrouter:anthropic/claude-sonnet-4.6
     fallback: openai:gpt-5.4-mini  # يُجرَّب مرة واحدة عند فشل قابل لإعادة المحاولة
   course.content.slide:
-    model: minimax:MiniMax-M3
+    model: openrouter:minimax/minimax-m3
     thinking: { enabled: false }
-    fallback: minimax:MiniMax-M2.7
+    fallback: openrouter:minimax/minimax-m2.7
   classroom: local:qwen3:8b        # قد يحتوي معرّف النموذج على نقطتين
   agent:
     model: openai:gpt-5.5          # يحتاج إلى استدعاء الأدوات
     api: openai-completions
-  tts: minimax:speech-2.8-turbo
+  tts: minimax-tts:speech-2.8-turbo
   image: openai-image:gpt-image-2
   webSearch: tavily                # المزود وحده: نموذجه الافتراضي
   video: null                      # موقوف افتراضيًا؛ يمكن للمستخدمين تشغيله
@@ -152,7 +154,7 @@ slots:
   webSearch: tavily              # المزود وحده: نموذجه الافتراضي
   course.outline:                # كائن مع معاملات
     model: openai:gpt-5.5
-    fallback: anthropic:claude-sonnet-4-6
+    fallback: openrouter:anthropic/claude-sonnet-4.6
     thinking: { effort: low }
   video: null                    # موقوف
 ```
@@ -222,7 +224,7 @@ lock: [llm, video]   # هذه الخانات وكل الخانات تحتها
 
 | الشكل | متى | ما يُعرض |
 | --- | --- | --- |
-| **اضبطها بنفسك** | `allowUserKeys` مفعّل (الافتراضي) | Token Plan وخدمات النماذج وإعدادات نماذج الدورة |
+| **اضبطها بنفسك** | `allowUserKeys` مفعّل (الافتراضي) | خدمات النماذج وإعدادات نماذج الدورة |
 | **اختر نموذجًا** | `allowUserKeys: false` | إعدادات نماذج الدورة فقط، مع الاختيار من بين المزودين الذين يعلنهم `openmaic.yml` |
 | **مُهيأ من قِبل المسؤول** | كل الخانات مقفلة (`lock: all`) | مخطط نماذج الدورة، وكل بطاقة فيه للقراءة فقط (تعرض نموذجها، أو أنها موقوفة أو غير مضبوطة) |
 
@@ -230,7 +232,6 @@ lock: [llm, video]   # هذه الخانات وكل الخانات تحتها
 
 تقرأ إعدادات النماذج في تطبيق الويب الشجرة نفسها وتعدّلها لمساحة العمل الحالية:
 
-- **Token Plan**: يضيف ربط خطة مزودها بالمفتاح ويملأ الخانات التي توصي بها الخطة ولم تُعيّن بعد. والخطة ذات الحساب، مثل Olive، تُربط بتسجيل الدخول لا بمفتاح. يزيل فك الربط المزود، وتعود الخانات التي كانت تستخدمه إلى اتباع خاناتها الأم.
 - **خدمات النماذج**: تبويب لكل قدرة (نماذج اللغة، الصور، الفيديو، تحويل النص إلى كلام، التعرف على الكلام، تحليل المستندات، البحث على الويب) يسرد خدماتها. يُعرض مزودو `openmaic.yml` للقراءة فقط ودون أي معلومات عن مفاتيحهم. الخدمة التي تعدّها مساحة العمل تصبح مزودًا لها: مفتاحها للكتابة فقط ولا يظهر إلا كقناع مثل `…abcd`، والعنوان المخصص متاح لنماذج اللغة فقط (تستخدم Azure Speech نقطة النهاية الرسمية لمنطقتها، مثل `https://<region>.tts.speech.microsoft.com`)، والخدمات المستضافة ذاتيًا وأزواج المفاتيح تُعدّ في `openmaic.yml`. تتحقق أزرار الاختبار من المزود المحفوظ على الخادم.
 - **إعدادات نماذج الدورة**: النموذج الرئيسي هو خانة `llm`، ولكل مرحلة في المسار خانتها (اتباع النموذج الرئيسي يعني أنه لا تعيين خاصًا بالمرحلة)؛ وتضبط مفاتيح الصور والفيديو والكلام والبحث والتفريغ خانتها على `null`. الخانة المقفلة سطر واحد للقراءة فقط، والخانة التي على قيمة الخادم الافتراضية تعرض **إعادة التعيين إلى افتراضي الخادم** بعد أن يغيّرها المستخدم.
 
@@ -265,7 +266,6 @@ OPENMAIC_CONFIG=/etc/openmaic/openmaic.yml   # اختياري: مسار آخر �
 
 يمكن أن يكون مزودو `openmaic.yml` أي شيء يقبله المخطط. أما المزودون الذين تضيفهم مساحة العمل في إعدادات النماذج فهم أكثر تقييدًا، لأن عنوانهم ومفتاحهم يكتبهما مستخدم تطبيق الويب:
 
-- لا يُعرض Amazon Bedrock: فهو سيوقّع ببيانات اعتماد AWS الخاصة بالخادم.
 - لا `proxy` ولا أزواج مفاتيح (`credentials`): الإعدادات المسبقة التي تستخدم زوج مفاتيح، مثل AliDocMind، متاحة للنشر فقط.
 - يُسمح بـ `baseUrl` مخصص فقط للإعدادات المسبقة التي تقدم المحادثة، والمزود الذي يملكه يخدم خانات المحادثة فقط. يجب ألا يحتوي العنوان على بيانات اعتماد أو سلسلة استعلام أو جزء (fragment)، ويجب أن يُحل إلى عنوان عام ما لم يضبط الخادم `ALLOW_LOCAL_NETWORKS=true`. الطلبات إليه لا تتبع عمليات إعادة التوجيه.
 - يجب على خوادم النماذج المحلية (Ollama وLemonade) تسمية عنوانها الخاص بدل `localhost` الافتراضي في الإعداد المسبق.
@@ -309,9 +309,9 @@ OPENMAIC_CONFIG=/etc/openmaic/openmaic.yml   # اختياري: مسار آخر �
 
 ```bash
 OPENAI_API_KEY=sk-...
-ANTHROPIC_API_KEY=sk-ant-...
+OPENROUTER_API_KEY=sk-or-...
 DEFAULT_MODEL=openai:gpt-5.5
-MODEL_FALLBACK=anthropic:claude-sonnet-4-6
+MODEL_FALLBACK=openrouter:anthropic/claude-sonnet-4.6
 IMAGE_OPENAI_MODELS=gpt-image-2
 TTS_MINIMAX_API_KEY=...
 TTS_MINIMAX_MODELS=speech-2.8-turbo
@@ -329,9 +329,9 @@ providers:
   openai:
     preset: openai
     apiKey: ${OPENAI_API_KEY}
-  anthropic:
-    preset: anthropic
-    apiKey: ${ANTHROPIC_API_KEY}
+  openrouter:
+    preset: openrouter
+    apiKey: ${OPENROUTER_API_KEY}
   openai-image:
     preset: openai-image
     apiKey: ${OPENAI_API_KEY}
@@ -355,7 +355,7 @@ providers:
 slots:
   llm:
     model: openai:gpt-5.5
-    fallback: anthropic:claude-sonnet-4-6
+    fallback: openrouter:anthropic/claude-sonnet-4.6
   agent: null
   image: openai-image:gpt-image-2
   tts: minimax-tts:speech-2.8-turbo
@@ -432,7 +432,7 @@ slots:
 
 ```bash
 DEFAULT_MODEL=openai:gpt-5.5
-MODEL_ROUTES='{"scene-outlines-stream":"anthropic:claude-sonnet-4-6","scene-content:slide":{"model":"openai:gpt-5.4","thinking":{"effort":"low"}},"maic-agent-driver":{"model":"openai:gpt-5.5","api":"openai-completions"}}'
+MODEL_ROUTES='{"scene-outlines-stream":"openrouter:anthropic/claude-sonnet-4.6","scene-content:slide":{"model":"openai:gpt-5.4","thinking":{"effort":"low"}},"maic-agent-driver":{"model":"openai:gpt-5.5","api":"openai-completions"}}'
 ```
 
 بعد:
@@ -442,13 +442,13 @@ providers:
   openai:
     preset: openai
     apiKey: ${OPENAI_API_KEY}
-  anthropic:
-    preset: anthropic
-    apiKey: ${ANTHROPIC_API_KEY}
+  openrouter:
+    preset: openrouter
+    apiKey: ${OPENROUTER_API_KEY}
 
 slots:
   llm: openai:gpt-5.5
-  course.outline: anthropic:claude-sonnet-4-6
+  course.outline: openrouter:anthropic/claude-sonnet-4.6
   course.content.slide:
     model: openai:gpt-5.4
     thinking: { effort: low }
@@ -751,7 +751,6 @@ WEB_SEARCH_MINIMAX_BASE_URL=https://api.minimaxi.com  # تجاوز اختيار�
 
 متقاعد. انتقل المزودون إلى `openmaic.yml` في 1.6.0، وفي 1.7.0 تقاعدت إدخالات `enabled: false` أيضًا: استبدل كل إدخال بمتغيره في [إيقاف مزود](#إيقاف-مزود) ثم احذف الملف. حتى ذلك الحين تظل الإدخالات سارية، ويُسجَّل كل منها بمستوى error عند بدء التشغيل. يوضّح المثال أدناه التنسيق القديم للرجوع إليه أثناء الانتقال.
 
-
 ```yaml title="server-providers.yml"
 providers:
   openai:
@@ -797,7 +796,6 @@ web-search:
   searxng:
     baseUrl: http://localhost:8080
 ```
-
 
 ## تفويض النماذج لدى المزودين المدارين من الخادم
 
@@ -853,7 +851,6 @@ slots:
 ```
 
 لمفتاح Coding Plan، استخدم `preset: kimi-coding-plan` و`llm: kimi:kimi-for-coding`؛ عنوانه الأساسي الافتراضي هو `https://api.kimi.com/coding/v1`. عرّف المزوّد في `openmaic.yml` وأسنده إلى `llm` / `webSearch`. `WEB_SEARCH_KIMI_ENABLED=false` يبقى خيارًا لتعطيل البحث.
-
 
 يعتمد اختيار نقطة النهاية على المسار الأساسي: بعد إزالة الشرطات المائلة الختامية، يستخدم المسار المنتهي بـ `/coding/v1` نقطة `/search`، وتستخدم المسارات الأخرى `/tools/search_pro`. يجب أن تحافظ الوكلاء المخصصة المضبوطة في النشر على بنية المسار هذه. يوصي المعالج بالبحث لعناوين الحسابات الرسمية فقط، لذلك لا يحصل وكيل المحادثة المخصص لمساحة العمل على تعيين بحث تلقائيًا.
 

@@ -104,17 +104,15 @@ async function turn(languageModel: ReturnType<typeof model>, messages?: PiMessag
 }
 
 describe('chat through pi-ai', () => {
-  it('serves OpenRouter, OpenAI-compatible endpoints, Ollama and Lemonade, and no other chat', () => {
+  it('serves every chat provider, OpenAI and a proxied one included, and nothing else', () => {
     expect(piTargetOf(model('openrouter'))).toBeDefined();
     expect(piTargetOf(model('ollama'))).toBeDefined();
     expect(piTargetOf(model('lemonade'))).toBeDefined();
     expect(piTargetOf(model('openai', { baseUrl: 'https://llm.example/v1' }))).toBeDefined();
-    expect(piTargetOf(model('openai'))).toBeUndefined();
-    expect(piTargetOf(model('deepseek'))).toBeUndefined();
-    // A proxy stays on the AI SDK transport for now.
-    expect(piTargetOf(model('openrouter', { proxy: 'http://127.0.0.1:7890' }))).toBeUndefined();
-    vi.stubEnv('OPENMAIC_CHAT_TRANSPORT', 'ai-sdk');
-    expect(piTargetOf(model('openrouter'))).toBeUndefined();
+    expect(piTargetOf(model('openai'))).toBeDefined();
+    expect(piTargetOf(model('openrouter', { proxy: 'http://127.0.0.1:7890' }))).toBeDefined();
+    // A vendor this build no longer calls directly has no chat at all.
+    expect(() => model('deepseek')).toThrow(/Unknown provider: deepseek/);
   });
 
   it('streams thinking and text from an OpenRouter model, with the key and usage', async () => {

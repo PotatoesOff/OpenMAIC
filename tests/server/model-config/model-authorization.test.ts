@@ -198,8 +198,8 @@ describe('operator model authorization', () => {
 });
 
 describe('Pi classroom tool requirement through real model resolution', () => {
-  const noTools = 'qwen/qwen3.5-flash';
-  const atlas = { preset: 'atlascloud', apiKey: 'test-key' };
+  const noTools = 'deepseek-r1';
+  const atlas = { preset: 'ollama', apiKey: 'test-key', baseUrl: 'https://ollama.example.com/v1' };
 
   beforeEach(() => {
     mocks.workspaceId = 'test-owner';
@@ -321,7 +321,7 @@ describe('Pi Google native migration through real model resolution', () => {
     baseUrl: endpoint,
     models: ['alias'],
   };
-  const native = { preset: 'google', apiKey: 'test-key', models: ['gemini-3.8-flash'] };
+  const native = { preset: 'openrouter', apiKey: 'test-key', models: ['google/gemini-3.8-flash'] };
   const body = chatBody;
   async function refused(response: Response) {
     expect(response.status).toBe(400);
@@ -329,7 +329,7 @@ describe('Pi Google native migration through real model resolution', () => {
     expect(await response.json()).toMatchObject({
       errorCode: 'MODEL_CONFIG_INVALID',
       reason: 'gemini_native_required',
-      error: expect.stringContaining('google preset'),
+      error: expect.stringContaining('through OpenRouter'),
     });
     expect(mocks.getModel).not.toHaveBeenCalled();
     expect(mocks.callLLM).not.toHaveBeenCalled();
@@ -348,7 +348,7 @@ describe('Pi Google native migration through real model resolution', () => {
     async (slot) => {
       deployment({
         providers: { bad, native },
-        slots: { [slot]: { model: 'bad:alias', fallback: 'native:gemini-3.8-flash' } },
+        slots: { [slot]: { model: 'bad:alias', fallback: 'native:google/gemini-3.8-flash' } },
       });
       await refused(await pi(request(body())));
     },
@@ -360,13 +360,13 @@ describe('Pi Google native migration through real model resolution', () => {
       deployment({
         allowUserKeys,
         providers: { native },
-        slots: { classroom: 'native:gemini-3.8-flash' },
+        slots: { classroom: 'native:google/gemini-3.8-flash' },
       });
       const response = await pi(request(body()));
       expect(response.status).toBe(200);
       await response.text();
       expect(mocks.getModel).toHaveBeenCalledWith(
-        expect.objectContaining({ providerId: 'google' }),
+        expect.objectContaining({ providerId: 'openrouter' }),
       );
     },
   );
@@ -374,7 +374,7 @@ describe('Pi Google native migration through real model resolution', () => {
     const base = { providers: { bad, native }, slots: { llm: 'bad:alias' } };
     runtime.setWorkspaceLayerLoaderForTests(async () => ({
       source: 'workspace',
-      config: { slots: { classroom: 'native:gemini-3.8-flash' } },
+      config: { slots: { classroom: 'native:google/gemini-3.8-flash' } },
     }));
     deployment(base);
     const response = await pi(request(body()));
@@ -383,7 +383,10 @@ describe('Pi Google native migration through real model resolution', () => {
     vi.clearAllMocks();
     deployment({ ...base, lock: ['llm'] });
     await refused(await pi(request(body())));
-    deployment({ providers: { bad, native }, slots: { classroom: 'native:gemini-3.8-flash' } });
+    deployment({
+      providers: { bad, native },
+      slots: { classroom: 'native:google/gemini-3.8-flash' },
+    });
     runtime.setWorkspaceLayerLoaderForTests(async () => ({
       source: 'workspace',
       config: { slots: { classroom: 'bad:alias' } },

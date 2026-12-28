@@ -11,7 +11,6 @@ const serverExceptions = [
   'agent-runtime/route-response.ts -> next/server',
   'agents/http.ts -> next/server',
   'api-response.ts -> next/server',
-  'chatgpt-plan/route.ts -> next/server',
   'classroom-storage.ts -> next/server',
   'identity/anonymous-cookie.ts -> next/headers',
   'identity/resolve.ts -> next/headers',

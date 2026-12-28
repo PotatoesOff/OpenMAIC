@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 // The first Agent construction fails and later ones succeed, so this file can
 // observe both the fallback path and the cache reset in getLlmDispatcher.
@@ -16,29 +16,11 @@ vi.mock('undici', () => ({
   },
 }));
 
-const openAiMock = vi.hoisted(() => ({
-  chat: vi.fn((modelId: string) => ({ endpoint: 'chat', modelId })),
-  responses: vi.fn((modelId: string) => ({ endpoint: 'responses', modelId })),
-  createOpenAI: vi.fn(),
-}));
-
-vi.mock('@ai-sdk/openai', () => ({
-  createOpenAI: openAiMock.createOpenAI,
-}));
-
 import { getModel, llmFetchTimeoutMs, LLM_FETCH_TIMEOUT_MS } from '@/lib/ai/providers';
 import { llmExecutionContext } from '@/lib/ai/thinking-context';
+import { piTargetOf } from '@/lib/ai/pi/target';
 
 describe('LLM dispatcher failure handling', () => {
-  beforeEach(() => {
-    vi.stubEnv('OPENAI_COMPAT_USE_STREAMING_CHAT', 'false');
-    openAiMock.createOpenAI.mockReset();
-    openAiMock.createOpenAI.mockReturnValue({
-      chat: openAiMock.chat,
-      responses: openAiMock.responses,
-    });
-  });
-
   it('uses an unbounded dispatcher only inside the V3 call scope', async () => {
     const fetchMock = vi.fn(async () => Response.json({ ok: true }));
     const { model } = getModel({
@@ -47,8 +29,7 @@ describe('LLM dispatcher failure handling', () => {
       apiKey: 'test',
       fetchImpl: fetchMock,
     });
-    void model;
-    const options = openAiMock.createOpenAI.mock.calls.at(-1)?.[0] as { fetch: typeof fetch };
+    const options = piTargetOf(model)!;
     // The failure-handling test below owns its first failed construction.
     undiciMock.constructions = 1;
     expect(llmFetchTimeoutMs()).toBe(LLM_FETCH_TIMEOUT_MS);
@@ -72,10 +53,8 @@ describe('LLM dispatcher failure handling', () => {
     try {
       globalThis.fetch = fetchMock as typeof fetch;
 
-      getModel({ providerId: 'openai', modelId: 'gpt-5.3', apiKey: 'sk-test' });
-      const options = openAiMock.createOpenAI.mock.calls.at(-1)?.[0] as {
-        fetch?: typeof fetch;
-      };
+      const { model } = getModel({ providerId: 'openai', modelId: 'gpt-5.3', apiKey: 'sk-test' });
+      const options = piTargetOf(model);
 
       // First call: the Agent constructor throws — the request must still go
       // out (without a dispatcher, riding undici's default timeout) rather

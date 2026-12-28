@@ -133,13 +133,13 @@ providers:
   openai:
     preset: openai
     apiKey: ${OPENAI_API_KEY}      # OPENAI_API_KEY=sk-... in .env.local
-  anthropic:
-    preset: anthropic
-    apiKey: ${ANTHROPIC_API_KEY}
+  openrouter:
+    preset: openrouter
+    apiKey: ${OPENROUTER_API_KEY}  # one key for many vendors' models
 
 slots:
   llm: openai:gpt-5.5              # the default chat model
-  course.outline: anthropic:claude-sonnet-4-6
+  course.outline: openrouter:anthropic/claude-sonnet-4.6
   asr: null                        # turn a capability off
 ```
 
@@ -152,75 +152,42 @@ The slots you write are the server's defaults; users can change them, or connect
 | Upgrading: migrate provider variables, `server-providers.yml`, `DEFAULT_MODEL`, `MODEL_FALLBACK` and `MODEL_ROUTES` to `openmaic.yml` or Model Settings | [Migrating from the legacy configuration](packages/docs/content/docs/configuration.mdx#migrating-from-the-legacy-configuration) |
 | Which models users may pick: a provider whose key the server holds and that selects an upstream model offers only the models in its `models` list, plus the slot, default and fallback models | [Model authorization](packages/docs/content/docs/configuration.mdx#model-authorization-for-server-managed-providers) |
 
-**Providers:** OpenAI, Azure OpenAI, Anthropic, Amazon Bedrock, Google Gemini, DeepSeek, Qwen, Kimi, MiniMax, Grok (xAI), OpenRouter, TokenDance, Doubao, Tencent Hunyuan/TokenHub, Xiaomi MiMo, GLM (Zhipu), Ollama, [Lemonade](#lemonade-local-ai) and [FunASR](#funasr-local-asr) (local), and any OpenAI-compatible API.
+**Chat providers:** chat goes only to OpenAI-compatible endpoints: OpenAI, [OpenRouter](https://openrouter.ai) (Anthropic, Google, DeepSeek, Kimi, Qwen and other vendors' models with one key), Ollama and [Lemonade](#lemonade-local-ai) (local), and any other OpenAI-compatible server (vLLM, llama.cpp, LM Studio, a gateway of your own). Token plans, plan sign-ins and direct vendor chat (Anthropic, Gemini, Bedrock, Azure, …) were removed; a configuration that still names one loads with a notice, see [Removed providers](packages/docs/content/docs/configuration.mdx#removed-providers). Speech, transcription, search and document services keep their own presets, including [FunASR](#funasr-local-asr) (local).
 
 > [!TIP]
-> **Recommended setup:** OpenMAIC is at its best with narration, web search, and web fetch turned on. This build does not generate images or videos with AI: slides use uploaded images and images from the course materials. A token plan configures the capabilities it supports with one key (see the examples below). Choose a fast long-context model such as `deepseek-v4.1-flash` as the default.
+> **Recommended setup:** OpenMAIC is at its best with narration, web search, and web fetch turned on. This build does not generate images or videos with AI: slides use uploaded images and images from the course materials. Choose a fast long-context model as the default.
 
 <details>
-<summary><b>More examples</b>: token plans, Xiaomi MiMo and GLM, Amazon Bedrock</summary>
+<summary><b>More examples</b>: OpenRouter, a self-hosted OpenAI-compatible server</summary>
 
-MiniMax token plan quick example (one key for chat, TTS and web search; `tokendance` works the same way):
-
-```yaml
-providers:
-  minimax:
-    preset: minimax
-    apiKey: ${MINIMAX_API_KEY}
-
-slots:
-  llm: minimax:MiniMax-M3
-  tts: minimax                     # a provider id alone: the plan's default model
-  webSearch: minimax
-```
-
-TokenDance quick example with a fast long-context default model:
+OpenRouter for every chat slot, with a cheaper model for slide content:
 
 ```yaml
 providers:
-  tokendance:
-    preset: tokendance
-    apiKey: ${TOKENDANCE_API_KEY}
+  openrouter:
+    preset: openrouter
+    apiKey: ${OPENROUTER_API_KEY}
 
 slots:
-  llm: tokendance:deepseek-v4.1-flash
-  tts: tokendance
-  webSearch: tokendance
+  llm: openrouter:deepseek/deepseek-v4-pro
+  course.content.slide: openrouter:deepseek/deepseek-v4-flash
 ```
 
-Xiaomi MiMo Token Plan and GLM (Zhipu) quick example:
+A self-hosted OpenAI-compatible server (vLLM, llama.cpp, LM Studio, …). `compat` describes how it differs from OpenAI's chat API, for example how it takes reasoning settings:
 
 ```yaml
 providers:
-  mimo:
-    preset: xiaomi
-    apiKey: ${MIMO_API_KEY}
-    baseUrl: https://token-plan-cn.xiaomimimo.com/v1
-  glm:
-    preset: glm
-    apiKey: ${GLM_API_KEY}
-    baseUrl: https://open.bigmodel.cn/api/paas/v4   # or https://api.z.ai/api/paas/v4
+  local:
+    preset: openai-compatible
+    baseUrl: http://gpu-box:8000/v1
+    models: [qwen3-32b]
+    compat:
+      thinkingFormat: qwen
+      supportsUsageInStreaming: false
 
 slots:
-  llm: mimo:mimo-v2.5-pro
-  course.content: glm:glm-5.1
+  llm: local:qwen3-32b
 ```
-
-Use `https://token-plan-sgp.xiaomimimo.com/v1` or `https://token-plan-ams.xiaomimimo.com/v1` for the Singapore or Europe Token Plan clusters.
-
-Amazon Bedrock quick example:
-
-```yaml
-providers:
-  bedrock:
-    preset: bedrock
-    models: [us.anthropic.claude-sonnet-5, us.anthropic.claude-opus-4-8]
-
-slots:
-  llm: bedrock:us.anthropic.claude-sonnet-5
-```
-
-Bedrock uses AWS environment credentials or the AWS SDK credential provider chain, with the region from `BEDROCK_REGION` (for example `BEDROCK_REGION=us-east-1` in `.env.local`). For temporary credentials, set `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_SESSION_TOKEN`, or use an AWS profile / role available to the runtime.
 
 </details>
 

@@ -24,6 +24,7 @@ import type { ModelConfigFile } from './openmaic-yml';
 import {
   resolveModelReference,
   resolveSlot,
+  retiredChatProviderIds,
   retiredProviderIds,
   SlotResolutionError,
   withoutAssignmentsNaming,
@@ -186,22 +187,27 @@ export function usableWorkspace(
 ): ModelConfigLayer | null {
   if (!stored) return stored;
   const retired = retiredProviderIds([deployment, stored]);
+  const retiredChat = retiredChatProviderIds([deployment, stored]);
   const retiredSlots = Object.keys(stored.config.slots ?? {}).filter((slot) =>
     retiredSlotReason(slot),
   );
   const workspace: ModelConfigLayer =
-    retired.size || retiredSlots.length
+    retired.size || retiredChat.size || retiredSlots.length
       ? {
           ...stored,
           config: {
             ...stored.config,
             slots: withoutAssignmentsNaming(
-              Object.fromEntries(
-                Object.entries(stored.config.slots ?? {}).filter(
-                  ([slot]) => !retiredSlotReason(slot),
+              withoutAssignmentsNaming(
+                Object.fromEntries(
+                  Object.entries(stored.config.slots ?? {}).filter(
+                    ([slot]) => !retiredSlotReason(slot),
+                  ),
                 ),
+                retired,
               ),
-              retired,
+              retiredChat,
+              'chat',
             ),
           } as ModelConfigFile,
         }

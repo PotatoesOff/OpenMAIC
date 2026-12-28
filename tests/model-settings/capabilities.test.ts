@@ -285,32 +285,6 @@ describe('targetSupportsVision', () => {
     registryId: 'openai',
   };
 
-  it.each([
-    { vision: true, declaredVision: undefined },
-    { vision: false, declaredVision: true },
-  ])('uses the signed-in account model’s vision=$vision', ({ vision, declaredVision }) => {
-    const target = {
-      ...base,
-      presetId: 'chatgpt-plan',
-      registryId: 'chatgpt-plan',
-      modelId: 'account-model',
-      declaredVision,
-    };
-    const view = modelSettingsViewFor({ classroom: target });
-    view.providers.push({
-      id: target.providerId,
-      preset: target.presetId,
-      presetName: 'ChatGPT plan',
-      presetKind: 'single',
-      source: target.providerSource,
-      accountPlan: 'chatgpt-plan',
-      capabilities: {
-        chat: { models: [{ id: target.modelId, name: 'Account model', capabilities: { vision } }] },
-      },
-    });
-    expect(targetSupportsVision(target, view)).toBe(vision);
-  });
-
   it('uses declaredVision for catalogue-less models and stays false when unset', () => {
     expect(
       targetSupportsVision({
@@ -339,9 +313,9 @@ describe('targetSupportsVision', () => {
     expect(
       targetSupportsVision({
         ...base,
-        presetId: 'atlascloud',
-        registryId: 'atlascloud',
-        modelId: 'deepseek-ai/deepseek-v4-pro',
+        presetId: 'openrouter',
+        registryId: 'openrouter',
+        modelId: 'deepseek/deepseek-v4-pro',
         declaredVision: true,
       }),
     ).toBe(false);

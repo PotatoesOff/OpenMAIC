@@ -17,6 +17,8 @@ Environment variables are optional on your own computer; a deployment needs `DAT
 
 ## Модели и провайдеры
 
+Эта сборка отправляет чат только на OpenAI-совместимые эндпоинты: Token Plan, вход по подписке и чат-пресеты других поставщиков удалены, а модели других поставщиков доступны через OpenRouter или другой OpenAI-совместимый эндпоинт. Конфигурация, где они ещё указаны, загружается с уведомлением; см. [Удалённые провайдеры](./configuration.mdx#removed-providers).
+
 ### Основные понятия
 
 - **Провайдер (provider)** — учётная запись, к которой может обращаться сервер: ключ OpenAI, Token Plan MiniMax, собственный OpenAI-совместимый сервер и т. п. У каждого провайдера есть выбранный вами id и **пресет (preset)**, который определяет вендора и покрываемые возможности.
@@ -47,15 +49,15 @@ providers:
   openai:
     preset: openai
     apiKey: ${OPENAI_API_KEY}      # читается из окружения при запуске
-  anthropic:
-    preset: anthropic
-    apiKey: ${ANTHROPIC_API_KEY}
+  openrouter:
+    preset: openrouter
+    apiKey: ${OPENROUTER_API_KEY}
   openai-image:                    # тот же ключ для генерации изображений
     preset: openai-image
     apiKey: ${OPENAI_API_KEY}
-  minimax:                         # Token Plan: чат, изображения, видео, TTS, поиск
-    preset: minimax
-    apiKey: ${MINIMAX_API_KEY}
+  minimax-tts:
+    preset: minimax-tts
+    apiKey: ${TTS_MINIMAX_API_KEY}
   tavily:
     preset: tavily
     apiKey: ${TAVILY_API_KEY}
@@ -67,17 +69,17 @@ providers:
 slots:
   llm: openai:gpt-5.5              # по умолчанию для всех чат-слотов ниже
   course.outline:
-    model: anthropic:claude-sonnet-4-6
+    model: openrouter:anthropic/claude-sonnet-4.6
     fallback: openai:gpt-5.4-mini  # один повтор при сбое, допускающем повтор
   course.content.slide:
-    model: minimax:MiniMax-M3
+    model: openrouter:minimax/minimax-m3
     thinking: { enabled: false }
-    fallback: minimax:MiniMax-M2.7
+    fallback: openrouter:minimax/minimax-m2.7
   classroom: local:qwen3:8b        # id модели может содержать двоеточия
   agent:
     model: openai:gpt-5.5          # нужен вызов инструментов
     api: openai-completions
-  tts: minimax:speech-2.8-turbo
+  tts: minimax-tts:speech-2.8-turbo
   image: openai-image:gpt-image-2
   webSearch: tavily                # только провайдер: его модель по умолчанию
   video: null                      # выключено по умолчанию; пользователи могут включить
@@ -105,8 +107,6 @@ allowUserKeys: false               # пользователи выбирают �
 | `options.defaultVoice` | Нет | ID голоса по умолчанию для этого провайдера: непустая строка, не состоящая из пробелов. Требуется непустой список `voices`, содержащий этот ID. Если задан только `voices`, используется первый элемент. Допустимый явный выбор имеет приоритет. Без обоих переопределений сохраняется прежнее поведение. |
 
 Большинство пресетов покрывают одну возможность и соответствуют встроенным реестрам: пресет `openai` — только чат, а изображения, синтез и распознавание речи OpenAI — это пресеты `openai-image`, `openai-tts` и `openai-whisper`. Объявляйте по одному провайдеру на возможность и ссылайтесь на одну и ту же `${VAR}`, если один ключ покрывает несколько возможностей. **Пресеты Token Plan** (`minimax`, `tokendance`, `volcengine-ark`, `kimi-coding-plan`) покрывают несколько возможностей одним ключом, каждую — по собственному адресу тарифа. `baseUrl` у провайдера заменяет адрес для всех возможностей, которые он покрывает, поэтому задавайте `baseUrl` для Token Plan, только если вместе с ним переезжают все его возможности.
-
-Amazon Bedrock (`preset: bedrock`) подписывает запросы цепочкой учётных данных AWS на сервере (окружение, профиль или роль) и берёт регион из `BEDROCK_REGION`, `AWS_REGION` или `AWS_DEFAULT_REGION`; для объявленного провайдера Bedrock используйте `AWS_BEARER_TOKEN_BEDROCK` или явно задайте его `apiKey`. В запросе нельзя выбрать `bedrock:<model>`. Назначьте Bedrock через слот.
 
 ### Слоты
 
@@ -152,7 +152,7 @@ slots:
   webSearch: tavily              # только провайдер: его модель по умолчанию
   course.outline:                # объект с параметрами
     model: openai:gpt-5.5
-    fallback: anthropic:claude-sonnet-4-6
+    fallback: openrouter:anthropic/claude-sonnet-4.6
     thinking: { effort: low }
   video: null                    # выключено
 ```
@@ -222,7 +222,7 @@ lock: [llm, video]   # эти слоты и все слоты под ними
 
 | Вид | Когда | Что показано |
 | --- | --- | --- |
-| **Настройте сами** | `allowUserKeys` включён (по умолчанию) | Token Plan, сервисы моделей и настройка моделей курса |
+| **Настройте сами** | `allowUserKeys` включён (по умолчанию) | сервисы моделей и настройка моделей курса |
 | **Выберите модель** | `allowUserKeys: false` | Только настройка моделей курса, выбор среди провайдеров из `openmaic.yml` |
 | **Настроено администратором** | Все слоты закреплены (`lock: all`) | Схема моделей курса, каждая карточка только для чтения (на ней модель или пометка, что она выключена или не задана) |
 
@@ -230,7 +230,6 @@ lock: [llm, video]   # эти слоты и все слоты под ними
 
 Настройки моделей в веб-приложении читают и изменяют то же дерево для текущего рабочего пространства:
 
-- **Token Plan**: подключение тарифа добавляет его провайдера с ключом и заполняет ещё не назначенные слоты, которые тариф рекомендует. Тариф с аккаунтом, например Olive, подключается входом, а не ключом. Отключение удаляет провайдера; слоты, которые его использовали, снова следуют родителям.
 - **Сервисы моделей**: по вкладке на возможность (языковые модели, изображения, видео, синтез речи, распознавание речи, разбор документов, веб-поиск) со списком сервисов. Провайдеры из `openmaic.yml` показаны только для чтения и без сведений о ключах. Сервис, настроенный рабочим пространством, становится его провайдером: ключ только записывается и отображается лишь маской вида `…abcd`, собственный адрес возможен только для языковых моделей (Azure Speech использует официальный адрес своего региона, например `https://<region>.tts.speech.microsoft.com`), а самостоятельно размещённые сервисы и пары ключей настраиваются в `openmaic.yml`. Кнопки проверки проверяют сохранённого провайдера на сервере.
 - **Настройка моделей курса**: основная модель — это слот `llm`, каждый этап конвейера — свой слот (следовать основной модели значит не иметь своего назначения); переключатели изображений, видео, речи, поиска и расшифровки ставят слот в `null`. Закреплённый слот — одна строка только для чтения, а слот со значением сервера по умолчанию после изменения пользователем предлагает **Сбросить к значению сервера по умолчанию**.
 
@@ -265,7 +264,6 @@ OPENMAIC_CONFIG=/etc/openmaic/openmaic.yml   # необязательно: др�
 
 Провайдеры в `openmaic.yml` могут быть любыми, что допускает схема. Провайдеры, которых рабочее пространство добавляет в настройках моделей, ограничены сильнее, потому что их адрес и ключ вводит пользователь веб-приложения:
 
-- Amazon Bedrock не предлагается: он подписывал бы запросы собственными учётными данными AWS сервера.
 - Нельзя задать `proxy` и пары ключей (`credentials`): пресеты с аутентификацией парой ключей, такие как AliDocMind, доступны только развёртыванию.
 - Собственный `baseUrl` разрешён только пресетам с чатом, и такой провайдер обслуживает только чат-слоты. URL не должен содержать учётных данных, строки запроса или фрагмента и должен разрешаться в публичный адрес, если на сервере не задано `ALLOW_LOCAL_NETWORKS=true`. Запросы к нему не следуют перенаправлениям.
 - Локальные серверы моделей (Ollama, Lemonade) должны указывать собственный адрес, а не `localhost` по умолчанию из пресета.
@@ -309,9 +307,9 @@ OPENMAIC_CONFIG=/etc/openmaic/openmaic.yml   # необязательно: др�
 
 ```bash
 OPENAI_API_KEY=sk-...
-ANTHROPIC_API_KEY=sk-ant-...
+OPENROUTER_API_KEY=sk-or-...
 DEFAULT_MODEL=openai:gpt-5.5
-MODEL_FALLBACK=anthropic:claude-sonnet-4-6
+MODEL_FALLBACK=openrouter:anthropic/claude-sonnet-4.6
 IMAGE_OPENAI_MODELS=gpt-image-2
 TTS_MINIMAX_API_KEY=...
 TTS_MINIMAX_MODELS=speech-2.8-turbo
@@ -329,9 +327,9 @@ providers:
   openai:
     preset: openai
     apiKey: ${OPENAI_API_KEY}
-  anthropic:
-    preset: anthropic
-    apiKey: ${ANTHROPIC_API_KEY}
+  openrouter:
+    preset: openrouter
+    apiKey: ${OPENROUTER_API_KEY}
   openai-image:
     preset: openai-image
     apiKey: ${OPENAI_API_KEY}
@@ -355,7 +353,7 @@ providers:
 slots:
   llm:
     model: openai:gpt-5.5
-    fallback: anthropic:claude-sonnet-4-6
+    fallback: openrouter:anthropic/claude-sonnet-4.6
   agent: null
   image: openai-image:gpt-image-2
   tts: minimax-tts:speech-2.8-turbo
@@ -432,7 +430,7 @@ slots:
 
 ```bash
 DEFAULT_MODEL=openai:gpt-5.5
-MODEL_ROUTES='{"scene-outlines-stream":"anthropic:claude-sonnet-4-6","scene-content:slide":{"model":"openai:gpt-5.4","thinking":{"effort":"low"}},"maic-agent-driver":{"model":"openai:gpt-5.5","api":"openai-completions"}}'
+MODEL_ROUTES='{"scene-outlines-stream":"openrouter:anthropic/claude-sonnet-4.6","scene-content:slide":{"model":"openai:gpt-5.4","thinking":{"effort":"low"}},"maic-agent-driver":{"model":"openai:gpt-5.5","api":"openai-completions"}}'
 ```
 
 После:
@@ -442,13 +440,13 @@ providers:
   openai:
     preset: openai
     apiKey: ${OPENAI_API_KEY}
-  anthropic:
-    preset: anthropic
-    apiKey: ${ANTHROPIC_API_KEY}
+  openrouter:
+    preset: openrouter
+    apiKey: ${OPENROUTER_API_KEY}
 
 slots:
   llm: openai:gpt-5.5
-  course.outline: anthropic:claude-sonnet-4-6
+  course.outline: openrouter:anthropic/claude-sonnet-4.6
   course.content.slide:
     model: openai:gpt-5.4
     thinking: { effort: low }
@@ -751,7 +749,6 @@ Brave и SearXNG не требуют API key. У веб-поиска нет пе
 
 Устарело. Провайдеры перешли в `openmaic.yml` в 1.6.0, а в 1.7.0 устарели и записи `enabled: false`: замените каждую из них переменной из раздела [Как выключить провайдера](#как-выключить-провайдера), затем удалите файл. До этого записи продолжают действовать, и при запуске каждая записывается в журнал с уровнем error. Ниже показан старый формат для миграции.
 
-
 ```yaml title="server-providers.yml"
 providers:
   openai:
@@ -797,7 +794,6 @@ web-search:
   searxng:
     baseUrl: http://localhost:8080
 ```
-
 
 ## Авторизация моделей для провайдеров с серверными ключами
 
@@ -853,7 +849,6 @@ slots:
 ```
 
 Для ключа Coding Plan укажите `preset: kimi-coding-plan` и `llm: kimi:kimi-for-coding`; базовый URL по умолчанию — `https://api.kimi.com/coding/v1`. В `openmaic.yml` объявите провайдера и назначьте его слотам `llm` / `webSearch`. `WEB_SEARCH_KIMI_ENABLED=false` по-прежнему отключает поиск.
-
 
 Конечная точка выбирается по базовому пути: после удаления завершающих косых черт путь, оканчивающийся на `/coding/v1`, использует `/search`, а остальные — `/tools/search_pro`. Пользовательские прокси, настроенные в развертывании, должны сохранять эту структуру путей. Мастер рекомендует поиск только для официальных базовых URL учётных записей, поэтому пользовательский прокси чата рабочего пространства не получает назначение поиска автоматически.
 

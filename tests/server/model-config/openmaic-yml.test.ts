@@ -146,9 +146,9 @@ describe('parseModelConfig', () => {
       'slots.llm: provider "ghost" is not declared under providers',
     ]);
     const kimi =
-      'providers:\n  kimi:\n    preset: kimi-coding-plan\n    apiKey: k\nslots:\n  tts: kimi:voice\n';
+      'providers:\n  kimi:\n    preset: kimi\n    apiKey: k\nslots:\n  tts: kimi:voice\n';
     expect(issuesOf(kimi)).toEqual([
-      'slots.tts: provider "kimi" (preset "kimi-coding-plan") does not offer tts',
+      'slots.tts: provider "kimi" (preset "kimi") does not offer tts',
     ]);
   });
 
@@ -319,7 +319,7 @@ describe('parseModelConfig', () => {
 
   it.each([
     ['searxng', 'webSearch'],
-    ['azure', 'chat'],
+    ['openai-compatible', 'chat'],
     ['mineru', 'document'],
   ])('requires a baseUrl for %s', (preset) => {
     expect(issuesOf(`providers:\n  p:\n    preset: ${preset}\n`)).toEqual([

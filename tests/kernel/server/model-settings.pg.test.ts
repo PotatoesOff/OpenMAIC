@@ -32,7 +32,7 @@ const KEY = 'sk-made-up-key-that-must-not-leak';
 const provider = (id = 'mine'): ModelSettingsChange => ({
   kind: 'provider',
   id,
-  preset: 'deepseek',
+  preset: 'openai',
   apiKey: KEY,
 });
 const llm = (value: string | null): ModelSettingsChange => ({ kind: 'slots', set: { llm: value } });
@@ -148,7 +148,7 @@ describe.skipIf(!process.env.PG_CONTRACT_URL)('settings over the Runtime entry',
   it('applies a command once per key', async () => {
     const client = kernel.as(owner());
     const receipt = await change(client, 0, provider(), 'once');
-    await change(client, 1, llm('mine:deepseek-v4-pro'));
+    await change(client, 1, llm('mine:gpt-5.6'));
     // The settings have moved on; the repeat still answers as it did.
     expect(await change(client, 0, provider(), 'once')).toEqual({ ...receipt, duplicate: true });
     expect((await client.getModelSettings()).seq).toBe(2);
@@ -213,7 +213,7 @@ describe.skipIf(!process.env.PG_CONTRACT_URL)('settings over the Runtime entry',
     const client = kernel.as(owner());
     const { providers } = await client.getModelSettings();
     expect(providers.map(({ id }) => id)).not.toContain('theirs');
-    const body = { capability: 'chat' as const, model: 'deepseek-v4-pro' };
+    const body = { capability: 'chat' as const, model: 'gpt-5.6' };
     for (const call of [
       () => client.checkProvider({ id: 'theirs', body }),
       () => client.listProviderModels({ id: 'theirs' }),
@@ -221,13 +221,12 @@ describe.skipIf(!process.env.PG_CONTRACT_URL)('settings over the Runtime entry',
       const { status } = await refusal(call());
       expect([400, 404]).toContain(status);
     }
-    expect(await client.getProviderQuota({ id: 'theirs' })).toEqual({ status: 'unavailable' });
   });
 
   it('shows a slot that names a removed provider as invalid, and tests nothing for it', async () => {
     const client = kernel.as(owner());
     await change(client, 0, provider());
-    await change(client, 1, llm('mine:deepseek-v4-pro'));
+    await change(client, 1, llm('mine:gpt-5.6'));
     expect(slotOf(await client.getModelSettings(), 'llm').effective).toMatchObject({
       status: 'assigned',
       providerId: 'mine',
@@ -235,12 +234,12 @@ describe.skipIf(!process.env.PG_CONTRACT_URL)('settings over the Runtime entry',
     // As an older version or a direct write left it: the slot stays behind.
     await kernel.pool.query(
       `UPDATE workspace_model_config SET config = jsonb_set(config, '{providers}', '{}')
-        WHERE config->'providers' ? 'mine' AND config->'slots'->>'llm' = 'mine:deepseek-v4-pro'`,
+        WHERE config->'providers' ? 'mine' AND config->'slots'->>'llm' = 'mine:gpt-5.6'`,
     );
     const settings = await client.getModelSettings();
     expect(Value.Check(ModelSettingsSchema, settings)).toBe(true);
     expect(slotOf(settings, 'llm').effective.status).toBe('invalid');
-    const body = { capability: 'chat' as const, model: 'deepseek-v4-pro' };
+    const body = { capability: 'chat' as const, model: 'gpt-5.6' };
     expect((await refusal(client.checkProvider({ id: 'mine', body }))).status).toBe(400);
   });
 
@@ -252,13 +251,12 @@ describe.skipIf(!process.env.PG_CONTRACT_URL)('settings over the Runtime entry',
 
     const { providers } = await kernel.as(account).getModelSettings();
     expect(providers.map(({ id }) => id)).toContain('mine');
-    const body = { capability: 'chat' as const, model: 'deepseek-v4-pro' };
+    const body = { capability: 'chat' as const, model: 'gpt-5.6' };
     for (const call of [
       () => client.getModelSettings(),
       () => change(client, 0, provider(), 'before'),
       () => client.checkProvider({ id: 'mine', body }),
       () => client.listProviderModels({ id: 'mine' }),
-      () => client.getProviderQuota({ id: 'mine' }),
       () => client.getSandboxSettings(),
     ]) {
       expect(await refusal(call())).toEqual({ status: 403, code: 'OWNER_RETIRED' });
@@ -268,7 +266,6 @@ describe.skipIf(!process.env.PG_CONTRACT_URL)('settings over the Runtime entry',
   it('answers an owner that its request created without settings of its own', async () => {
     const client = as({ ownerId: visitor(), assurance: 'minted' });
     expect(await client.getModelSettings()).toMatchObject({ seq: 0 });
-    expect(await client.getProviderQuota({ id: 'mine' })).toEqual({ status: 'unavailable' });
   });
 
   it('tells the other tabs and devices of a change', async () => {

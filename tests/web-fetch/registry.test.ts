@@ -14,7 +14,6 @@ describe('web fetch registry and configuration', () => {
       'deepseek',
       'firecrawl',
       'jina',
-      'olive',
     ]);
     for (const provider of Object.values(WEB_FETCH_PROVIDERS))
       expect(getWebFetchProvider(provider.id)).toBe(provider);
@@ -49,7 +48,8 @@ describe('web fetch registry and configuration', () => {
       apiKey: 'test-key',
       baseUrl: 'https://api.moonshot.cn/v1',
     });
-    expect(getProviderPreset('kimi')?.capabilities).toHaveProperty('chat');
+    // Kimi chat is reached through OpenRouter; the preset keeps search and fetch.
+    expect(getProviderPreset('kimi')?.capabilities).not.toHaveProperty('chat');
   });
   it('validates and resolves a Firecrawl assignment with its own key', () => {
     const config = parseModelConfig(
@@ -272,7 +272,7 @@ it('lets an existing workspace kimi provider rotate or clear its key, edit model
   try {
     const current = {
       providers: { kimi: { preset: 'kimi', apiKey: 'old-key', models: ['kimi-k2.6'] } },
-      slots: { llm: 'kimi:kimi-k2.6', webFetch: 'kimi' },
+      slots: { webFetch: 'kimi' },
     };
     const rotated = await applyModelSettingsChange(current, {
       kind: 'provider',

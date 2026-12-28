@@ -14,8 +14,8 @@ const deployment: ModelConfigLayer = {
 const workspace: ModelConfigLayer = {
   source: 'workspace',
   config: {
-    providers: { ds: { preset: 'deepseek', apiKey: 'sk-user' } },
-    slots: { llm: 'ds:deepseek-v4-pro' },
+    providers: { ds: { preset: 'openai', apiKey: 'sk-user' } },
+    slots: { llm: 'ds:gpt-5.6' },
   },
 };
 
@@ -117,9 +117,9 @@ describe('lookupFromLayers', () => {
       config: {
         allowUserKeys: false,
         providers: {
-          op: { preset: 'deepseek', apiKey: 'k', models: ['deepseek-v4-pro', 'deepseek-flash'] },
+          op: { preset: 'openai', apiKey: 'k', models: ['gpt-5.6', 'gpt-5.5'] },
         },
-        slots: { llm: 'op:deepseek-v4-pro' },
+        slots: { llm: 'op:gpt-5.6' },
       },
     };
     const workspace: ModelConfigLayer = {
@@ -128,8 +128,8 @@ describe('lookupFromLayers', () => {
         providers: { mine: { preset: 'openai', apiKey: 'k' } },
         slots: {
           'course.outline': 'mine:gpt-5.6',
-          'course.actions': { model: 'op:deepseek-flash', fallback: 'mine:gpt-5.6' },
-          classroom: 'op:deepseek-flash',
+          'course.actions': { model: 'op:gpt-5.5', fallback: 'mine:gpt-5.6' },
+          classroom: 'op:gpt-5.5',
         },
       },
     };
@@ -137,14 +137,14 @@ describe('lookupFromLayers', () => {
     // Named its own provider: follows the deployment's llm instead.
     expect(lookupFromLayers('course.outline', layers)).toMatchObject({
       providerId: 'op',
-      modelId: 'deepseek-v4-pro',
+      modelId: 'gpt-5.6',
     });
     // Its own model on a deployment provider stays, without its fallback.
     const actions = lookupFromLayers('course.actions', layers);
-    expect(actions).toMatchObject({ providerId: 'op', modelId: 'deepseek-flash' });
+    expect(actions).toMatchObject({ providerId: 'op', modelId: 'gpt-5.5' });
     expect(actions).not.toHaveProperty('fallback');
     expect(lookupFromLayers('classroom', layers)).toMatchObject({
-      modelId: 'deepseek-flash',
+      modelId: 'gpt-5.5',
     });
 
     // Allowed again (the default), the workspace's providers count.
@@ -161,7 +161,7 @@ describe('lookupFromLayers', () => {
       config: {
         allowUserKeys: false,
         providers: {
-          op: { preset: 'deepseek', apiKey: 'k', models: ['deepseek-v4-pro', 'deepseek-flash'] },
+          op: { preset: 'openai', apiKey: 'k', models: ['gpt-5.6', 'gpt-5.5'] },
         },
       },
     };
@@ -169,13 +169,13 @@ describe('lookupFromLayers', () => {
       source: 'workspace',
       config: {
         providers: { op: { preset: 'openai', apiKey: 'k' } },
-        slots: { llm: { model: 'op:deepseek-v4-pro', fallback: 'op:deepseek-flash' } },
+        slots: { llm: { model: 'op:gpt-5.6', fallback: 'op:gpt-5.5' } },
       },
     };
     expect(lookupFromLayers('llm', { deployment, workspace })).toMatchObject({
       providerId: 'op',
-      modelId: 'deepseek-v4-pro',
-      fallback: { modelId: 'deepseek-flash' },
+      modelId: 'gpt-5.6',
+      fallback: { modelId: 'gpt-5.5' },
     });
   });
 });

@@ -6,7 +6,7 @@
  * the server, so the client only needs these facts to decide what to show and
  * what to ask for (browser speech runs in the browser, for instance).
  */
-import { getModelInfo, getProvider } from '@/lib/ai/providers';
+import { getModelInfo } from '@/lib/ai/providers';
 import { MODEL_SLOTS, type SlotId } from '@/lib/config/model-slots';
 import type { ProviderId } from '@/lib/types/provider';
 import {
@@ -75,20 +75,11 @@ export function effectiveTarget(
 
 /**
  * Whether a resolved chat target supports image inputs, mirroring server-side
- * `languageModelFor` precedence: a server account uses its discovered model.
- * For other providers the built-in catalogue wins when known and
+ * `languageModelFor` precedence: the built-in catalogue wins when known and
  * trusted, else the per-model `declaredVision` flag, else unsupported.
  */
-export function targetSupportsVision(
-  target: EffectiveTarget | null | undefined,
-  view?: ModelSettingsView | null,
-): boolean {
+export function targetSupportsVision(target: EffectiveTarget | null | undefined): boolean {
   if (!target?.modelId) return false;
-  if (getProvider(target.registryId as ProviderId)?.serverAdapter) {
-    const provider = view?.providers.find((entry) => entry.id === target.providerId);
-    const model = provider?.capabilities.chat?.models.find((entry) => entry.id === target.modelId);
-    return model?.capabilities?.vision === true;
-  }
   const catalogueVision = getModelInfo(target.registryId as ProviderId, target.modelId)
     ?.capabilities?.vision;
   if (

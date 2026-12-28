@@ -97,7 +97,7 @@ const CALLS: Record<string, { told: object; call: () => Promise<unknown> }> = {
       purpose: 'document-parsing',
       document: { id: expect.any(String) },
     },
-    call: () => parsePDF({ providerId: 'olive-document', ...connection() }, pdf),
+    call: () => parsePDF({ providerId: 'mineru-cloud', ...connection() }, pdf),
   },
 };
 
@@ -131,7 +131,7 @@ it.each(['speech', 'document parsing'])(
 );
 
 describe('a search', () => {
-  it.each(['baidu', 'claude'] as const)('by %s is a search, also when refused', async (id) => {
+  it.each(['baidu', 'tavily'] as const)('by %s is a search, also when refused', async (id) => {
     const search = () => searchWeb({ providerId: id, query: 'tides', ...connection() } as never);
     const calls = registerHost(async () => REFUSAL);
     // Baidu's adapter makes an empty result of a failed request.

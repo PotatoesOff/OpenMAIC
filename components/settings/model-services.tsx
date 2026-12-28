@@ -7,7 +7,6 @@ import { registryIdsFor } from '@/components/settings/service-display';
  * workspace's model configuration on the server; keys are written there and
  * never come back, and services the server configures are shown read-only.
  */
-import { isServerAccount } from '@/lib/model-settings/server-accounts';
 import { useMemo, useState } from 'react';
 import {
   Box,
@@ -51,7 +50,6 @@ import { AddProviderDialog } from './add-provider-dialog';
 import { ASRSettings } from './asr-settings';
 import { PDFSettings } from './pdf-settings';
 import { ProviderConfigPanel } from './provider-config-panel';
-import { PINNED_PROVIDER_ID } from './provider-links';
 import { ProviderList } from './provider-list';
 import { removeServiceProvider, rootUse } from './server-settings';
 import { entryIcon, entryName, isEntryConfigured } from './service-display';
@@ -131,12 +129,9 @@ export function ModelServicesPanel({
   const capability = TAB_CAPABILITY[tab];
   const entries = useMemo(() => {
     const list = serviceEntries(view, capability, registryIdsFor(view, capability));
-    // Kimi 推广位：置顶于内置服务之首（其他账号/自定义服务在前，其余保持原顺序）。
-    const rank = (entry: ServiceEntry) =>
-      entry.provider && !entry.serviceId ? 0 : entry.id === PINNED_PROVIDER_ID ? 1 : 2;
-    return capability === 'chat'
-      ? list.filter((entry) => !isServerAccount(entry.registryId)).sort((a, b) => rank(a) - rank(b))
-      : list;
+    // The workspace's own providers first, then the built-in ones in order.
+    const rank = (entry: ServiceEntry) => (entry.provider && !entry.serviceId ? 0 : 1);
+    return capability === 'chat' ? [...list].sort((a, b) => rank(a) - rank(b)) : list;
   }, [view, capability]);
   const [selected, setSelected] = useState<Partial<Record<ServiceTab, string>>>({});
   const [showAddProvider, setShowAddProvider] = useState(false);

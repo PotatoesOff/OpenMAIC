@@ -138,46 +138,48 @@ describe('loadDeploymentLayer', () => {
   });
 
   it('accepts an env variable referenced by openmaic.yml and warns about unused legacy settings', () => {
-    vi.stubEnv('DEEPSEEK_API_KEY', 'operator-secret');
+    vi.stubEnv('OPENROUTER_API_KEY', 'operator-secret');
     vi.stubEnv('DEFAULT_MODEL', 'openai:gpt-5.6');
+    fs.writeFileSync(
+      path.join(dir, 'openmaic.yml'),
+      [
+        'providers:',
+        '  or:',
+        '    preset: openrouter',
+        '    apiKey: ${OPENROUTER_API_KEY}',
+        '    models: [deepseek/deepseek-v4-pro]',
+        'slots:',
+        '  llm: or:deepseek/deepseek-v4-pro',
+      ].join('\n'),
+    );
+    const { layer, notices } = loadDeploymentLayer();
+    expect(layer?.config.slots).toEqual({ llm: 'or:deepseek/deepseek-v4-pro' });
+    expect(layer?.config.providers?.or?.apiKey).toBe('operator-secret');
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toContain('DEFAULT_MODEL');
+    expect(notices[0]).not.toMatch(/OPENROUTER_API_KEY|operator-secret/);
+  });
+
+  it('keeps loading an old file whose chat names DeepSeek, dropping only that chat', () => {
     fs.writeFileSync(
       path.join(dir, 'openmaic.yml'),
       [
         'providers:',
         '  ds:',
         '    preset: deepseek',
-        '    apiKey: ${DEEPSEEK_API_KEY}',
-        '    models: [deepseek-v4-pro]',
+        '    apiKey: k',
         'slots:',
         '  llm: ds:deepseek-v4-pro',
+        '  webSearch: ds',
       ].join('\n'),
     );
     const { layer, notices } = loadDeploymentLayer();
-    expect(layer?.config.slots).toEqual({ llm: 'ds:deepseek-v4-pro' });
-    expect(layer?.config.providers?.ds?.apiKey).toBe('operator-secret');
-    expect(notices).toHaveLength(1);
-    expect(notices[0]).toContain('DEFAULT_MODEL');
-    expect(notices[0]).not.toMatch(/DEEPSEEK_API_KEY|operator-secret/);
-  });
-
-  it('reports token-only Bedrock config until a Bedrock provider is declared', () => {
-    vi.stubEnv('AWS_BEARER_TOKEN_BEDROCK', 'example-token');
-    const legacy = loadDeploymentLayer();
-    expect(legacy.layer).toBeNull();
-    expect(legacy.notices.join(' ')).toContain('AWS_BEARER_TOKEN_BEDROCK');
-    expect(legacy.notices.join(' ')).not.toContain('example-token');
-
-    fs.writeFileSync(path.join(dir, 'openmaic.yml'), 'providers:\n  aws:\n    preset: bedrock\n');
-    expect(loadDeploymentLayer().notices.join(' ')).not.toContain('AWS_BEARER_TOKEN_BEDROCK');
-  });
-
-  it('uses BEDROCK_REGION for a declared Bedrock provider without a migration warning', () => {
-    vi.stubEnv('BEDROCK_REGION', 'us-west-2');
-    expect(loadDeploymentLayer().notices.join(' ')).toContain('BEDROCK_REGION');
-    fs.writeFileSync(path.join(dir, 'openmaic.yml'), 'providers:\n  aws:\n    preset: bedrock\n');
-    const deployment = loadDeploymentLayer();
-    expect(deployment.layer?.config.providers?.aws.preset).toBe('bedrock');
-    expect(deployment.notices.join(' ')).not.toContain('BEDROCK_REGION');
+    expect(layer?.config.slots).toEqual({ webSearch: 'ds' });
+    expect(notices).toContainEqual(
+      expect.stringMatching(
+        /^providers\.ds no longer serves chat: chat goes only to OpenAI-compatible/,
+      ),
+    );
   });
 
   it('warns about a legacy AliDocMind endpoint unless the deployment references it', () => {
@@ -245,10 +247,10 @@ describe('loadDeploymentLayer', () => {
         '    preset: seedream',
         '    apiKey: k',
         '  mm:',
-        '    preset: minimax',
+        '    preset: openrouter',
         '    apiKey: k',
         'slots:',
-        '  llm: mm:MiniMax-M3',
+        '  llm: mm:minimax/minimax-m3',
         '  image: sd',
         '  video: mm:MiniMax-Hailuo-2.3',
         'lock: [image]',
@@ -256,7 +258,7 @@ describe('loadDeploymentLayer', () => {
       ].join('\n'),
     );
     const { layer, notices } = loadDeploymentLayer();
-    expect(layer?.config.slots).toEqual({ llm: 'mm:MiniMax-M3' });
+    expect(layer?.config.slots).toEqual({ llm: 'mm:minimax/minimax-m3' });
     expect(layer?.config.lock).toEqual([]);
     expect(notices).toEqual(
       expect.arrayContaining([

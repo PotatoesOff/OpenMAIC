@@ -22,7 +22,6 @@ export * from './schema/connection';
 export * from './schema/profile';
 export * from './schema/preferences';
 export * from './schema/model-settings';
-export * from './schema/plans';
 export * from './schema/speech';
 export * from './schema/skills';
 export * from './schema/agents';

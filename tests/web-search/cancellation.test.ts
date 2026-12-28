@@ -9,8 +9,6 @@ vi.mock('@/lib/server/proxy-fetch', () => ({
 import { searchWithBaidu } from '@/lib/web-search/baidu';
 import { searchWithBocha } from '@/lib/web-search/bocha';
 import { searchWithBrave } from '@/lib/web-search/brave';
-import { searchWithDoubao } from '@/lib/web-search/doubao';
-import { searchWithMiniMax } from '@/lib/web-search/minimax';
 import { searchWithSearxng } from '@/lib/web-search/searxng';
 import { searchWithTavily } from '@/lib/web-search/tavily';
 
@@ -24,8 +22,6 @@ describe('registered Web Search provider cancellation', () => {
     ['bocha', (signal: AbortSignal) => searchWithBocha({ query: 'q', apiKey: 'k', signal })],
     ['brave', (signal: AbortSignal) => searchWithBrave({ query: 'q', signal })],
     ['baidu', (signal: AbortSignal) => searchWithBaidu({ query: 'q', apiKey: 'k', signal })],
-    ['minimax', (signal: AbortSignal) => searchWithMiniMax({ query: 'q', apiKey: 'k', signal })],
-    ['doubao', (signal: AbortSignal) => searchWithDoubao({ query: 'q', apiKey: 'k', signal })],
     [
       'searxng',
       (signal: AbortSignal) =>

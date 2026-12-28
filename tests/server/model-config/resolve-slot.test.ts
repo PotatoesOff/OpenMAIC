@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { PROVIDER_PRESETS } from '@/lib/config/provider-presets';
 import { parseModelConfig } from '@/lib/server/model-config/openmaic-yml';
 import {
   SlotResolutionError,
@@ -19,16 +18,16 @@ const deployment = layer(
   `
 providers:
   mm:
-    preset: minimax
+    preset: openrouter
     apiKey: \${KEY}
   td:
-    preset: tokendance
+    preset: openai
     apiKey: \${KEY}
 slots:
-  llm: mm:MiniMax-M3
+  llm: mm:deepseek/deepseek-v4-pro
   course.content.slide:
     model: td:cogevol-slide-0828
-    fallback: mm:MiniMax-M2.7
+    fallback: mm:deepseek/deepseek-v4-flash
     thinking: { enabled: false }
   tts: null
 `,
@@ -40,7 +39,7 @@ describe('resolveSlot', () => {
       status: 'assigned',
       resolvedAt: 'llm',
       capability: 'chat',
-      modelId: 'MiniMax-M3',
+      modelId: 'deepseek/deepseek-v4-pro',
     });
   });
   it('inherits from the nearest assigned ancestor', () => {
@@ -53,34 +52,37 @@ describe('resolveSlot', () => {
       source: 'default',
       locked: false,
       providerId: 'mm',
-      presetId: 'minimax',
-      registryId: 'minimax',
+      presetId: 'openrouter',
+      registryId: 'openrouter',
       apiKey: 'sk-test',
-      modelId: 'MiniMax-M3',
+      modelId: 'deepseek/deepseek-v4-pro',
       capability: 'chat',
     });
     // Two levels up: the quiz page follows course.content, which follows llm.
     expect(resolveSlot('course.content.quiz', [deployment])).toMatchObject({ resolvedAt: 'llm' });
   });
 
-  it('uses the slot’s own assignment with its options, fallback and the preset endpoint', () => {
+  it('uses the slot’s own assignment with its options and fallback', () => {
     const slide = resolveSlot('course.content.slide', [deployment]);
     expect(slide).toMatchObject({
       status: 'assigned',
       resolvedAt: 'course.content.slide',
       providerId: 'td',
-      registryId: 'tokendance',
-      baseUrl: 'https://tokendance.space/gateway/v1',
+      registryId: 'openai',
       modelId: 'cogevol-slide-0828',
       thinking: { enabled: false },
-      fallback: { providerId: 'mm', registryId: 'minimax', modelId: 'MiniMax-M2.7' },
+      fallback: {
+        providerId: 'mm',
+        registryId: 'openrouter',
+        modelId: 'deepseek/deepseek-v4-flash',
+      },
     });
   });
 
   it('prefers a provider’s own base URL over the preset’s', () => {
     const own = layer(
       'deployment',
-      'providers:\n  td:\n    preset: tokendance\n    baseUrl: https://proxy.example/v1\nslots:\n  llm: td:cogevol-base\n',
+      'providers:\n  td:\n    preset: openai\n    baseUrl: https://proxy.example/v1\nslots:\n  llm: td:cogevol-base\n',
     );
     expect(resolveSlot('llm', [own])).toMatchObject({ baseUrl: 'https://proxy.example/v1' });
   });
@@ -106,7 +108,7 @@ describe('resolveSlot', () => {
   it('lets the workspace replace a server default at a node and follow the rest', () => {
     const workspace = layer(
       'workspace',
-      'providers:\n  own:\n    preset: deepseek\n    apiKey: k\nslots:\n  course.outline: own:deepseek-flash\n',
+      'providers:\n  own:\n    preset: openrouter\n    apiKey: k\nslots:\n  course.outline: own:deepseek-flash\n',
     );
     const layers = [deployment, workspace];
     expect(resolveSlot('llm', layers)).toMatchObject({ source: 'default', providerId: 'mm' });
@@ -126,7 +128,7 @@ describe('resolveSlot', () => {
   it('resolves the same whatever order the layers come in', () => {
     const workspace = layer(
       'workspace',
-      'providers:\n  mm:\n    preset: deepseek\n    apiKey: other\n  mv:\n    preset: minimax-tts\n    apiKey: other\nslots:\n  llm: mm:MiniMax-M3\n  tts: mv:speech-2.8-turbo\n',
+      'providers:\n  mm:\n    preset: openrouter\n    apiKey: other\n  mv:\n    preset: minimax-tts\n    apiKey: other\nslots:\n  llm: mm:deepseek/deepseek-v4-pro\n  tts: mv:speech-2.8-turbo\n',
     );
     for (const slot of ['llm', 'tts', 'course.content.slide'] as const) {
       expect(resolveSlot(slot, [workspace, deployment])).toEqual(
@@ -137,7 +139,7 @@ describe('resolveSlot', () => {
     // deployment's provider answers for it.
     expect(resolveSlot('llm', [workspace, deployment])).toMatchObject({
       source: 'workspace',
-      presetId: 'minimax',
+      presetId: 'openrouter',
       apiKey: 'sk-test',
     });
   });
@@ -145,11 +147,11 @@ describe('resolveSlot', () => {
   it('does not let a workspace shadow a provider the deployment declares', () => {
     const workspace = layer(
       'workspace',
-      'providers:\n  mm:\n    preset: deepseek\n    apiKey: other\nslots:\n  course.outline: mm:MiniMax-M2.7\n',
+      'providers:\n  mm:\n    preset: openrouter\n    apiKey: other\nslots:\n  course.outline: mm:deepseek/deepseek-v4-flash\n',
     );
     expect(resolveSlot('course.outline', [deployment, workspace])).toMatchObject({
       providerId: 'mm',
-      presetId: 'minimax',
+      presetId: 'openrouter',
       apiKey: 'sk-test',
     });
   });
@@ -171,11 +173,10 @@ describe('resolveSlot', () => {
   }
 
   it.each([
-    ['atlascloud', 'qwen/qwen3.5-flash', 'unmet'],
-    ['tokendance', 'deepseek-v4-pro', 'met'],
-    ['tokendance', 'cogevol-base', 'unknown'],
-    ['kimi-coding-plan', 'kimi-for-coding', 'unknown'],
-    ['atlascloud', 'not-in-the-catalogue', 'unknown'],
+    ['ollama', 'deepseek-r1', 'unmet'],
+    ['openrouter', 'deepseek/deepseek-v4-pro', 'met'],
+    ['openai', 'not-in-the-catalogue', 'unknown'],
+    ['ollama', 'not-in-the-catalogue', 'unknown'],
   ])('reads tool calling for %s:%s from the catalogue as %s', (preset, model, status) => {
     expect(resolveSlot('agent', [agentOn(preset, model)])).toMatchObject({
       requirements: [{ requirement: 'toolCalling', status }],
@@ -209,7 +210,7 @@ describe('resolveSlot', () => {
   it('checks the fallback against the slot’s requirements too', () => {
     const agent = layer(
       'deployment',
-      'providers:\n  mm:\n    preset: minimax\n    apiKey: k\n  ac:\n    preset: atlascloud\n    apiKey: k\nslots:\n  agent:\n    model: mm:MiniMax-M3\n    fallback: ac:qwen/qwen3.5-flash\n',
+      'providers:\n  mm:\n    preset: openrouter\n    apiKey: k\n  ac:\n    preset: ollama\n    apiKey: k\n    baseUrl: https://ollama.example.com/v1\nslots:\n  agent:\n    model: mm:deepseek/deepseek-v4-pro\n    fallback: ac:deepseek-r1\n',
     );
     expect(resolveSlot('agent', [agent])).toMatchObject({
       requirements: [{ requirement: 'toolCalling', status: 'met' }],
@@ -224,7 +225,7 @@ describe('resolveSlot', () => {
   it('keeps agent driver parameters', () => {
     const agent = layer(
       'deployment',
-      'providers:\n  mm:\n    preset: minimax\n    apiKey: k\nslots:\n  agent:\n    model: mm:MiniMax-M3\n    api: anthropic-messages\n    contextWindow: 200000\n',
+      'providers:\n  mm:\n    preset: openrouter\n    apiKey: k\nslots:\n  agent:\n    model: mm:deepseek/deepseek-v4-pro\n    api: anthropic-messages\n    contextWindow: 200000\n',
     );
     expect(resolveSlot('agent', [agent])).toMatchObject({
       api: 'anthropic-messages',
@@ -235,7 +236,7 @@ describe('resolveSlot', () => {
   it('drops a thinking effort the agent inherits, and only for the agent', () => {
     const inherited = layer(
       'deployment',
-      'providers:\n  mm:\n    preset: minimax\n    apiKey: k\nslots:\n  llm:\n    model: mm:MiniMax-M3\n    thinking: { mode: enabled, effort: high, budgetTokens: 2048 }\n',
+      'providers:\n  mm:\n    preset: openrouter\n    apiKey: k\nslots:\n  llm:\n    model: mm:deepseek/deepseek-v4-pro\n    thinking: { mode: enabled, effort: high, budgetTokens: 2048 }\n',
     );
     expect(resolveSlot('agent', [inherited])).toMatchObject({
       resolvedAt: 'llm',
@@ -255,8 +256,8 @@ describe('resolveSlot', () => {
     const inherited: ModelConfigLayer = {
       source: 'workspace',
       config: {
-        providers: { mm: { preset: 'minimax', apiKey: 'k' } },
-        slots: { llm: { model: 'mm:MiniMax-M3', thinking: { effort: 'high' } } },
+        providers: { mm: { preset: 'openrouter', apiKey: 'k' } },
+        slots: { llm: { model: 'mm:deepseek/deepseek-v4-pro', thinking: { effort: 'high' } } },
       },
     };
     expect(resolveSlot('agent', [inherited])).not.toHaveProperty('thinking');
@@ -271,15 +272,15 @@ describe('resolveSlot', () => {
     expect(() => resolveSlot('llm', [broken])).toThrow('slots.llm: the provider is not declared');
     const wrongCapability: ModelConfigLayer = {
       source: 'workspace',
-      config: { providers: { k: { preset: 'kimi-coding-plan' } }, slots: { tts: 'k:voice' } },
+      config: { providers: { k: { preset: 'kimi' } }, slots: { tts: 'k:voice' } },
     };
     expect(() => resolveSlot('tts', [wrongCapability])).toThrow(/does not offer tts/);
     // Built directly so the parser's own checks cannot mask the resolver's.
     const wrongFallback: ModelConfigLayer = {
       source: 'workspace',
       config: {
-        providers: { mm: { preset: 'minimax' }, tv: { preset: 'tavily' } },
-        slots: { llm: { model: 'mm:MiniMax-M2', fallback: 'tv:search' } },
+        providers: { mm: { preset: 'openrouter' }, tv: { preset: 'tavily' } },
+        slots: { llm: { model: 'mm:deepseek/deepseek-v4-flash', fallback: 'tv:search' } },
       } as ModelConfigLayer['config'],
     };
     expect(() => resolveSlot('llm', [wrongFallback])).toThrow(
@@ -290,12 +291,20 @@ describe('resolveSlot', () => {
   it('does not echo a key pasted into the provider position', () => {
     const secret = 'sk-0123456789abcdef';
     for (const slots of [
-      { agent: `${secret}:MiniMax-M3` },
-      { agent: { model: 'mm:MiniMax-M3', fallback: `${secret}:MiniMax-M3` } },
+      { agent: `${secret}:deepseek/deepseek-v4-pro` },
+      {
+        agent: {
+          model: 'mm:deepseek/deepseek-v4-pro',
+          fallback: `${secret}:deepseek/deepseek-v4-pro`,
+        },
+      },
     ]) {
       const misplaced: ModelConfigLayer = {
         source: 'workspace',
-        config: { providers: { mm: { preset: 'minimax' } }, slots } as ModelConfigLayer['config'],
+        config: {
+          providers: { mm: { preset: 'openrouter' } },
+          slots,
+        } as ModelConfigLayer['config'],
       };
       expect(() => resolveSlot('agent', [misplaced])).toThrow(/the provider is not declared/);
       try {
@@ -358,26 +367,11 @@ describe('resolveSlot', () => {
     }
   });
 
-  it("resolves a provider-only reference to a token plan's own default model", () => {
-    const plan = PROVIDER_PRESETS.find(
-      (preset) => preset.kind === 'token-plan' && preset.capabilities.tts?.defaultModel,
-    )!;
-    for (const slot of ['tts'] as const) {
-      const expected = plan.capabilities[slot]?.defaultModel;
-      if (!expected) continue;
-      const layer: ModelConfigLayer = {
-        source: 'deployment',
-        config: { providers: { p: { preset: plan.id, apiKey: 'k' } }, slots: { [slot]: 'p' } },
-      };
-      expect(resolveSlot(slot, [layer])).toMatchObject({ status: 'assigned', modelId: expected });
-    }
-  });
-
   it('refuses a fallback on a slot whose calls never use one', () => {
     const layer: ModelConfigLayer = {
       source: 'deployment',
       config: {
-        providers: { mm: { preset: 'minimax', apiKey: 'k' } },
+        providers: { mm: { preset: 'minimax-tts', apiKey: 'k' } },
         slots: { tts: { model: 'mm:speech-2.8-turbo', fallback: 'mm:speech-2.8-hd' } },
       },
     };
@@ -391,11 +385,14 @@ describe('resolveSlot', () => {
     for (const [slots, path] of [
       [{ agent: secret }, 'slots.agent'],
       [{ llm: { model: secret } }, 'slots.llm'],
-      [{ llm: { model: 'mm:MiniMax-M3', fallback: secret } }, 'slots.llm.fallback'],
+      [{ llm: { model: 'mm:deepseek/deepseek-v4-pro', fallback: secret } }, 'slots.llm.fallback'],
     ] as const) {
       const malformed: ModelConfigLayer = {
         source: 'workspace',
-        config: { providers: { mm: { preset: 'minimax' } }, slots } as ModelConfigLayer['config'],
+        config: {
+          providers: { mm: { preset: 'openrouter' } },
+          slots,
+        } as ModelConfigLayer['config'],
       };
       const run = () =>
         resolveSlot(slots === undefined ? 'llm' : (Object.keys(slots)[0] as 'llm'), [malformed]);
@@ -448,14 +445,14 @@ describe('a provider with a retired preset', () => {
 describe('resolveSlot with server defaults and locks', () => {
   const providers = `providers:
   mm:
-    preset: minimax
+    preset: openrouter
     apiKey: \${KEY}
 `;
   const own = layer(
     'workspace',
     `providers:
   ds:
-    preset: deepseek
+    preset: openrouter
     apiKey: k
   mv:
     preset: minimax-tts
@@ -469,7 +466,10 @@ slots:
 
   it("lets the workspace's choice anywhere up the tree beat a server default on the slot", () => {
     // Whatever the user changes wins; what follows a parent follows the user's parent.
-    const defaults = layer('deployment', `${providers}slots:\n  course.outline: mm:MiniMax-M2.7\n`);
+    const defaults = layer(
+      'deployment',
+      `${providers}slots:\n  course.outline: mm:deepseek/deepseek-v4-flash\n`,
+    );
     expect(resolveSlot('course.outline', [defaults, own])).toMatchObject({
       resolvedAt: 'llm',
       source: 'workspace',
@@ -486,11 +486,11 @@ slots:
   it('prefers a workspace llm over a yml default on course.content', () => {
     const defaults = layer(
       'deployment',
-      `${providers}slots:\n  llm: mm:MiniMax-M3\n  course.content: mm:MiniMax-M2.7\n`,
+      `${providers}slots:\n  llm: mm:deepseek/deepseek-v4-pro\n  course.content: mm:deepseek/deepseek-v4-flash\n`,
     );
     const workspaceLlm = layer(
       'workspace',
-      'providers:\n  ds:\n    preset: deepseek\n    apiKey: k\nslots:\n  llm: ds:deepseek-v4-pro\n',
+      'providers:\n  ds:\n    preset: openrouter\n    apiKey: k\nslots:\n  llm: ds:deepseek-v4-pro\n',
     );
     expect(resolveSlot('course.content.slide', [defaults, workspaceLlm])).toMatchObject({
       resolvedAt: 'llm',
@@ -500,7 +500,10 @@ slots:
   });
 
   it('stops at a workspace null before any default', () => {
-    const defaults = layer('deployment', `${providers}slots:\n  course.outline: mm:MiniMax-M2.7\n`);
+    const defaults = layer(
+      'deployment',
+      `${providers}slots:\n  course.outline: mm:deepseek/deepseek-v4-flash\n`,
+    );
     const off = layer('workspace', 'slots:\n  llm: null\n');
     expect(resolveSlot('course.outline', [defaults, off])).toMatchObject({
       status: 'disabled',
@@ -510,7 +513,10 @@ slots:
   });
 
   it('ignores the workspace anywhere inside a locked subtree', () => {
-    const locked = layer('deployment', `${providers}slots:\n  llm: mm:MiniMax-M3\nlock: [llm]\n`);
+    const locked = layer(
+      'deployment',
+      `${providers}slots:\n  llm: mm:deepseek/deepseek-v4-pro\nlock: [llm]\n`,
+    );
     for (const slot of ['llm', 'course.content', 'course.content.slide', 'agent.title'] as const) {
       expect(resolveSlot(slot, [locked, own])).toMatchObject({
         status: 'assigned',
@@ -518,7 +524,7 @@ slots:
         source: 'locked',
         locked: true,
         providerId: 'mm',
-        modelId: 'MiniMax-M3',
+        modelId: 'deepseek/deepseek-v4-pro',
       });
     }
     // Other trees are not locked: the workspace's narration stands.
@@ -532,8 +538,8 @@ slots:
     const locked = layer(
       'deployment',
       `${providers}slots:
-  llm: mm:MiniMax-M3
-  course.content: mm:MiniMax-M2.7
+  llm: mm:deepseek/deepseek-v4-pro
+  course.content: mm:deepseek/deepseek-v4-flash
   course.content.quiz: null
 lock: [course.content]
 `,
@@ -541,7 +547,7 @@ lock: [course.content]
     expect(resolveSlot('course.content.slide', [locked, own])).toMatchObject({
       resolvedAt: 'course.content',
       source: 'locked',
-      modelId: 'MiniMax-M2.7',
+      modelId: 'deepseek/deepseek-v4-flash',
     });
     expect(resolveSlot('course.content.quiz', [locked, own])).toMatchObject({
       status: 'disabled',
@@ -554,7 +560,10 @@ lock: [course.content]
   });
 
   it('locks every slot with lock: all, leaving unwritten roots unconfigured', () => {
-    const all = layer('deployment', `${providers}slots:\n  llm: mm:MiniMax-M3\nlock: all\n`);
+    const all = layer(
+      'deployment',
+      `${providers}slots:\n  llm: mm:deepseek/deepseek-v4-pro\nlock: all\n`,
+    );
     expect(resolveSlot('course.content.slide', [all, own])).toMatchObject({
       resolvedAt: 'llm',
       source: 'locked',
@@ -617,7 +626,7 @@ describe('declared context windows', () => {
       config: {
         providers: {
           mm: {
-            preset: 'minimax',
+            preset: 'minimax-tts',
             apiKey: 'k',
             modelContextWindows: { 'speech-2.8-turbo': 1000000 },
           },
@@ -675,7 +684,7 @@ describe('declared vision', () => {
       config: {
         providers: {
           mm: {
-            preset: 'minimax',
+            preset: 'minimax-tts',
             apiKey: 'k',
             modelVision: { 'speech-2.8-turbo': true },
           },
@@ -700,51 +709,5 @@ describe('declared vision', () => {
       },
     };
     expect(resolveSlot('agent', [protoKey])).not.toHaveProperty('declaredVision');
-  });
-});
-
-describe('international token plans', () => {
-  it.each([
-    [
-      'minimax-intl',
-      'llm: p:MiniMax-M3\n  tts: p:speech-2.8-turbo\n  webSearch: p',
-      {
-        llm: 'https://api.minimax.io/anthropic/v1',
-        tts: 'https://api.minimax.io',
-        webSearch: 'https://api.minimax.io',
-      },
-    ],
-    [
-      'kimi-intl',
-      'llm: p:kimi-for-coding\n  webSearch: p\n  webFetch: p',
-      {
-        llm: 'https://api.kimi.ai/coding/v1',
-        webSearch: 'https://api.kimi.ai/coding/v1',
-        webFetch: 'https://api.kimi.ai/coding/v1',
-      },
-    ],
-    [
-      'xiaomi-intl',
-      'llm: p:mimo-v2.6-pro\n  tts: p:mimo-v2.5-tts\n  asr: p:mimo-v2.5-asr',
-      {
-        llm: 'https://token-plan-sgp.xiaomimimo.com/v1',
-        tts: 'https://token-plan-sgp.xiaomimimo.com/v1',
-        asr: 'https://token-plan-sgp.xiaomimimo.com/v1',
-      },
-    ],
-  ] as const)('resolves every %s slot to the international endpoint', (preset, slots, expected) => {
-    const workspace = layer(
-      'workspace',
-      `providers:\n  p:\n    preset: ${preset}\n    apiKey: \${KEY}\nslots:\n  ${slots}\n`,
-    );
-    for (const [slot, baseUrl] of Object.entries(expected)) {
-      expect(
-        resolveSlot(slot as Parameters<typeof resolveSlot>[0], [workspace]),
-        slot,
-      ).toMatchObject({
-        status: 'assigned',
-        baseUrl,
-      });
-    }
   });
 });

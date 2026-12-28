@@ -571,20 +571,6 @@ const SHIPPED: readonly (readonly [
     true,
     '088ed3673a7581899bebb31b86c9cee4edd90e5dae9d21f3ccc4a3f25c7a3b0d',
   ],
-  [
-    'chatgpt-plan',
-    1,
-    'baseline',
-    true,
-    '2da226996b0653223215f6f35d3195797709cada0bae94bec1a51a4a07b10c5b',
-  ],
-  [
-    'chatgpt-plan',
-    2,
-    'sign-in-outcomes',
-    true,
-    'd47e3610f9b09b887fbf0d11ed6cb39f9254df599fb8a51d9a1ec5cd4d90988e',
-  ],
 ];
 
 /**

@@ -1,8 +1,4 @@
-import {
-  LEGACY_BEARER_TOKEN_ENV,
-  PROVIDER_MIGRATION_NOTICE,
-  PROVIDER_MIGRATION_URL,
-} from '@/lib/config/provider-migration';
+import { PROVIDER_MIGRATION_NOTICE, PROVIDER_MIGRATION_URL } from '@/lib/config/provider-migration';
 import { deprecatedProviderSettings, legacyForceOffSettings } from '@/lib/server/provider-config';
 import type { ModelConfigFile } from './openmaic-yml';
 import {
@@ -11,12 +7,13 @@ import {
 } from '@/lib/sandbox/config-schema';
 import { ModelConfigError } from './openmaic-yml';
 import { loadModelConfigFile } from '@/lib/server/model-config/openmaic-yml';
-import { RETIRED_PRESETS, retiredPresetReason } from '@/lib/config/preset-ids';
+import { RETIRED_PRESETS, removedChatReason, retiredPresetReason } from '@/lib/config/preset-ids';
 import { retiredSlotReason } from '@/lib/config/model-slots';
 import { usesServerCredentials, selectsUpstreamModel } from './model-authorization';
 import { getProviderPreset } from '@/lib/config/provider-presets';
 import type { SlotCapability } from '@/lib/config/model-slots';
 import {
+  retiredChatProviderIds,
   retiredProviderIds,
   withoutAssignmentsNaming,
   type ModelConfigLayer,
@@ -83,12 +80,30 @@ function withoutRetiredAssignments(file: ModelConfigFile): {
         : {}),
     } as ModelConfigFile;
   }
-  const retired = retiredProviderIds([{ source: 'deployment', config: file }]);
-  if (!retired.size) return { config: file, notices: slotNotices };
+  const layers = [{ source: 'deployment' as const, config: file }];
+  const retired = retiredProviderIds(layers);
+  // Chat of a provider whose preset keeps other capabilities: only what
+  // named it for chat goes, and only when something did.
+  const chatOnly = [...retiredChatProviderIds(layers)].filter((id) => {
+    const kept = withoutAssignmentsNaming(file.slots, new Set([id]), 'chat');
+    return JSON.stringify(kept) !== JSON.stringify(file.slots ?? {});
+  });
+  if (chatOnly.length) {
+    file = {
+      ...file,
+      slots: withoutAssignmentsNaming(file.slots, new Set(chatOnly), 'chat'),
+    } as ModelConfigFile;
+  }
+  const chatNotices = chatOnly.map(
+    (id) =>
+      `providers.${id} no longer serves chat: ${removedChatReason(file.providers![id].preset)}. Chat slots that named it follow their parents again; assign another provider in openmaic.yml`,
+  );
+  if (!retired.size) return { config: file, notices: [...slotNotices, ...chatNotices] };
   return {
     config: { ...file, slots: withoutAssignmentsNaming(file.slots, retired) } as ModelConfigFile,
     notices: [
       ...slotNotices,
+      ...chatNotices,
       ...[...retired].map(
         (id) =>
           `providers.${id} is not used: ${retiredPresetReason(file.providers![id].preset)}. Slots that named it follow their parents again; remove it from openmaic.yml and assign another provider`,
@@ -106,11 +121,6 @@ export function loadDeploymentLayer(): DeploymentLayer {
     },
   });
   const loaded = loadModelConfigFile(env);
-  // A declared Bedrock provider can read its region and bearer token from the environment.
-  if (Object.values(loaded?.providers ?? {}).some((provider) => provider.preset === 'bedrock')) {
-    referencedEnv.add('BEDROCK_REGION');
-    referencedEnv.add(LEGACY_BEARER_TOKEN_ENV);
-  }
   const deprecated = deprecatedProviderSettings(process.env, referencedEnv);
   const notices = [
     ...retiredVariableNotices(),

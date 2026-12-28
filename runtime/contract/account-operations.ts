@@ -1,6 +1,6 @@
 /**
  * The operations on what belongs to an owner's account rather than to a
- * course: profile, preferences, model settings, plans, speech, skills, agents and usage.
+ * course: profile, preferences, model settings, speech, skills, agents and usage.
  */
 import { Type, type TSchema } from 'typebox';
 
@@ -20,7 +20,6 @@ import {
   ModelSettings,
   ModelSettingsChange,
   ModelSlot,
-  PlanQuota,
   ProviderCapability,
   ProviderCheck,
   ProviderId,
@@ -29,23 +28,6 @@ import {
   SlotAssignment,
   UpdateModelSettingsBody,
 } from './schema/model-settings';
-import {
-  CompletedPlanSignIn,
-  CompletePlanSignInBody,
-  OrderFromPlanBody,
-  PlanConnection,
-  PlanDisconnected,
-  PlanId,
-  PlanModels,
-  PlanModelsQuery,
-  PlanOrder,
-  PlanOrderId,
-  PlanShop,
-  PlanSignIn,
-  PlanSignInId,
-  PlanSignInOutcome,
-  StartPlanSignInBody,
-} from './schema/plans';
 import { Preferences, UpdatePreferencesBody } from './schema/preferences';
 import { Profile, UpdateProfileBody } from './schema/profile';
 import { SandboxSettings, UpdateSandboxSettingsBody } from './schema/sandbox-settings';
@@ -91,18 +73,6 @@ export const accountSchemas = {
   ProviderModels,
   CheckProviderBody,
   ProviderCheck,
-  PlanQuota,
-  PlanConnection,
-  PlanModels,
-  StartPlanSignInBody,
-  PlanSignIn,
-  PlanSignInOutcome,
-  CompletePlanSignInBody,
-  CompletedPlanSignIn,
-  PlanDisconnected,
-  PlanOrder,
-  PlanShop,
-  OrderFromPlanBody,
   SynthesizeSpeechBody,
   SynthesizedSpeech,
   TranscribeBody,
@@ -137,9 +107,6 @@ const receipt = (description = 'Accepted') =>
   ({ kind: 'json', status: 202, schema: CommandReceipt, description }) as const;
 
 const ProviderParams = Type.Object({ id: ProviderId });
-const OrderParams = Type.Object({ id: ProviderId, orderId: PlanOrderId });
-const PlanParams = Type.Object({ plan: PlanId });
-const SignInParams = Type.Object({ plan: PlanId, attemptId: PlanSignInId });
 const SkillParams = Type.Object({ id: SkillId });
 const AgentParams = Type.Object({ id: AgentId });
 
@@ -234,146 +201,6 @@ export const accountOperations = {
     maxBodyBytes: SMALL_BODY_BYTES,
     response: ok(ProviderCheck, 'It works'),
     errors: [400, 403, 404, 413, 429, 502, 503],
-  },
-  getProviderQuota: {
-    method: 'GET',
-    path: '/v1/providers/{id}/quota',
-    tag: 'model-settings',
-    summary: 'What is left of the plan behind a provider of the owner',
-    params: ProviderParams,
-    response: ok(PlanQuota, '`unavailable` when the vendor does not say'),
-    errors: [403, 503],
-  },
-  getPlanConnection: {
-    method: 'GET',
-    path: '/v1/plans/{plan}',
-    tag: 'plans',
-    summary: 'Whether an account is connected to a plan',
-    params: PlanParams,
-    response: ok(PlanConnection, 'The connection'),
-    errors: [403, 404, 503],
-  },
-  listPlanModels: {
-    method: 'GET',
-    path: '/v1/plans/{plan}/models',
-    tag: 'plans',
-    summary: 'The models the connected account offers',
-    params: PlanParams,
-    query: PlanModelsQuery,
-    response: ok(PlanModels, 'The models'),
-    errors: [400, 401, 403, 404, 409, 502, 503],
-  },
-  startPlanSignIn: {
-    method: 'POST',
-    path: '/v1/plans/{plan}/sign-in',
-    tag: 'plans',
-    summary: 'Start signing in to the account of a plan',
-    description: 'Repeated, it starts another sign-in.',
-    params: PlanParams,
-    body: StartPlanSignInBody,
-    maxBodyBytes: SMALL_BODY_BYTES,
-    response: ok(PlanSignIn, 'Where to go on'),
-    errors: [400, 403, 404, 409, 413, 502, 503],
-  },
-  checkPlanSignIn: {
-    method: 'POST',
-    path: '/v1/plans/{plan}/sign-ins/{attemptId}/check',
-    tag: 'plans',
-    summary: 'How a sign-in of the owner stands',
-    description: 'Asks the plan, for a `code` sign-in, and saves the connection once it is there.',
-    params: SignInParams,
-    response: ok(PlanSignInOutcome, 'How it stands'),
-    errors: [400, 403, 404, 502, 503],
-  },
-  cancelPlanSignIn: {
-    method: 'POST',
-    path: '/v1/plans/{plan}/sign-ins/{attemptId}/cancel',
-    tag: 'plans',
-    summary: 'Give a sign-in of the owner up',
-    description: '`pending` when it was approved already and is being saved.',
-    params: SignInParams,
-    response: ok(PlanSignInOutcome, 'How it stands now'),
-    errors: [400, 403, 404, 503],
-  },
-  completePlanSignIn: {
-    method: 'POST',
-    path: '/v1/plans/{plan}/complete-sign-in',
-    tag: 'plans',
-    summary: 'Finish a sign-in with the address the browser ended at',
-    description:
-      'With `attemptId`, the user pasted the address, and the sign-in has to be one of the owner. Without it, the browser came back by itself, perhaps without the cookies of the page it left: the single-use `state` in the address says which sign-in it is, whoever the caller is.',
-    params: PlanParams,
-    body: CompletePlanSignInBody,
-    maxBodyBytes: SMALL_BODY_BYTES,
-    response: ok(CompletedPlanSignIn, 'How the sign-in ended'),
-    errors: [400, 403, 404, 413, 502, 503],
-  },
-  acknowledgePlanNotice: {
-    method: 'POST',
-    path: '/v1/plans/{plan}/acknowledge-notice',
-    tag: 'plans',
-    summary: 'The owner read the notice about how the plan is used',
-    params: PlanParams,
-    response: ok(PlanConnection, 'The connection'),
-    errors: [403, 404, 503],
-  },
-  forgetPlanRegistration: {
-    method: 'POST',
-    path: '/v1/plans/{plan}/forget-registration',
-    tag: 'plans',
-    summary: 'Forget the registration a disconnected plan left',
-    params: PlanParams,
-    response: ok(PlanConnection, 'The connection'),
-    errors: [403, 404, 409, 503],
-  },
-  disconnectPlan: {
-    method: 'POST',
-    path: '/v1/plans/{plan}/disconnect',
-    tag: 'plans',
-    summary: 'Revoke the connection and forget the account',
-    params: PlanParams,
-    response: ok(PlanDisconnected, 'It is disconnected here'),
-    errors: [403, 404, 502, 503],
-  },
-  getPlanShop: {
-    method: 'GET',
-    path: '/v1/providers/{id}/shop',
-    tag: 'plans',
-    summary: 'What can be bought for the plan behind a provider, and the open orders',
-    params: ProviderParams,
-    response: ok(PlanShop, 'The shop'),
-    errors: [400, 403, 404, 409, 502, 503],
-  },
-  orderFromPlan: {
-    method: 'POST',
-    path: '/v1/providers/{id}/orders',
-    tag: 'plans',
-    summary: 'Create an order for a purchasable item',
-    description:
-      'Creates an order for an item offered through the provider and returns 409 when the item cannot be ordered.',
-    params: ProviderParams,
-    body: OrderFromPlanBody,
-    maxBodyBytes: SMALL_BODY_BYTES,
-    response: ok(PlanOrder, 'The order, to be paid'),
-    errors: [400, 403, 404, 409, 413, 502, 503],
-  },
-  checkPlanOrder: {
-    method: 'POST',
-    path: '/v1/providers/{id}/orders/{orderId}/check',
-    tag: 'plans',
-    summary: 'Ask the vendor whether an order was paid',
-    params: OrderParams,
-    response: ok(PlanOrder, 'The order'),
-    errors: [400, 403, 404, 409, 502, 503],
-  },
-  cancelPlanOrder: {
-    method: 'POST',
-    path: '/v1/providers/{id}/orders/{orderId}/cancel',
-    tag: 'plans',
-    summary: 'Give an order up that was not paid',
-    params: OrderParams,
-    response: ok(PlanOrder, 'The order; it may have been paid meanwhile'),
-    errors: [400, 403, 404, 409, 502, 503],
   },
   synthesizeSpeech: {
     method: 'POST',

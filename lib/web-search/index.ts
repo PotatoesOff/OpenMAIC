@@ -13,7 +13,7 @@ export async function searchWeb(params: {
   apiKey?: string;
   maxResults?: number;
   baseUrl?: string;
-  claudeModelId?: string;
+  searchModelId?: string;
   signal?: AbortSignal;
 }): Promise<WebSearchResult> {
   const adapter = getWebSearchAdapter(params.providerId);
@@ -27,7 +27,7 @@ export async function searchWeb(params: {
       apiKey: params.apiKey ?? '',
       maxResults: params.maxResults,
       baseUrl: params.baseUrl,
-      modelId: params.claudeModelId,
+      modelId: params.searchModelId,
       ...(params.signal ? { signal: params.signal } : {}),
     }),
   );

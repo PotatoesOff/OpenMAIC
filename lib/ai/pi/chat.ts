@@ -122,6 +122,25 @@ function withOwnBody(send: typeof fetch): typeof fetch {
 
 const KEYLESS = 'keyless';
 
+/** The context with each unsigned thinking block marked for replay as `reasoning_content`. */
+function withReasoningField(context: Context): Context {
+  return {
+    ...context,
+    messages: context.messages.map((message) =>
+      message.role !== 'assistant'
+        ? message
+        : {
+            ...message,
+            content: message.content.map((part) =>
+              part.type === 'thinking' && !part.thinkingSignature
+                ? { ...part, thinkingSignature: 'reasoning_content' }
+                : part,
+            ),
+          },
+    ),
+  };
+}
+
 function withoutAuthorization(send: typeof fetch): typeof fetch {
   return (input, init) => {
     const headers = new Headers(init?.headers);
@@ -201,7 +220,11 @@ export function streamPiChat(
     ...(own || (!off && !reasoning) ? { reasoning: false } : {}),
   } as PiChatTarget['model'];
   const fields = own || body ? { ...(body ?? {}), ...(own?.params ?? {}) } : undefined;
-  return streamSimple(model, normalizeContext(context), {
+  // A server that wants its reasoning back (compat) gets every earlier
+  // thinking block as `reasoning_content`, an empty one as an empty field,
+  // while thinking is on; pi-ai replays only the blocks it streamed itself.
+  const replay = target.model.compat?.requiresReasoningContentOnAssistantMessages === true && !off;
+  return streamSimple(model, normalizeContext(replay ? withReasoningField(context) : context), {
     onPayload: (payload: unknown) => {
       const sent = payload as Record<string, unknown>;
       // pi-ai fills in the model's output limit, clamped to its context
@@ -211,6 +234,13 @@ export function streamPiChat(
         if (!(key in sent)) continue;
         if (maxTokens === undefined) delete sent[key];
         else sent[key] = maxTokens;
+      }
+      if (replay && Array.isArray(sent.messages)) {
+        for (const message of sent.messages as Record<string, unknown>[]) {
+          if (message.role === 'assistant' && message.reasoning_content === undefined) {
+            message.reasoning_content = '';
+          }
+        }
       }
       if (fields) {
         for (const [key, value] of Object.entries(fields)) {

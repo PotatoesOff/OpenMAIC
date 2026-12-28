@@ -3,7 +3,7 @@
  * TypeBox schemas in runtime/contract; do not edit.
  */
 
-export const CONTRACT_VERSION = '0.36.0';
+export const CONTRACT_VERSION = '0.37.0';
 
 export const IDEMPOTENCY_KEY_HEADER = 'idempotency-key';
 export const PRINCIPAL_HEADER = 'x-openmaic-principal';
@@ -1809,7 +1809,7 @@ export type ConfiguredVoice = {
 export type ProviderPresetView = {
   id: string;
   name: string;
-  kind: 'single' | 'token-plan';
+  kind: 'single';
   /** What it offers, by capability, with the models to pick from. */
   capabilities: Record<
     string,
@@ -1844,11 +1844,9 @@ export type ConfiguredProvider = {
   id: string;
   preset: string;
   presetName: string;
-  presetKind: 'single' | 'token-plan';
+  presetKind: 'single';
   /** Who declares it. A provider of the deployment is read-only. */
   source: 'deployment' | 'workspace';
-  /** The plan whose models `listPlanModels` answers. */
-  accountPlan?: string;
   baseUrl?: string;
   models?: string[];
   modelContextWindows?: Record<string, number>;
@@ -2026,171 +2024,6 @@ export type ProviderCheck = {
   message: string;
   /** What a language model answered. */
   reply?: string;
-};
-
-/** What is left of the plan behind a provider, as its vendor reports it. */
-export type PlanQuota =
-  | {
-      status: 'available';
-      windows: Array<{
-        category?: string;
-        period: 'hours' | 'week' | 'month';
-        hours?: number;
-        remainingPercent?: number;
-        used?: number;
-        total?: number;
-        unlimited?: boolean;
-        /** ISO 8601. */
-        resetsAt?: string;
-      }>;
-      balances: Array<{
-        currency: string;
-        /** A decimal number, as the vendor writes it. */
-        amount: string;
-      }>;
-    }
-  | {
-      status: 'credits';
-      week: {
-        remaining: string;
-        limit: string;
-        /** ISO 8601. */
-        resetsAt?: string;
-      };
-      extra?: string;
-    }
-  | {
-      status: 'no-subscription' | 'expired' | 'unavailable';
-    };
-
-export type PlanConnection = {
-  /** Whether this owner can connect the plan here. */
-  available: boolean;
-  /** Why it is not available. */
-  reason?: string;
-  state: 'disconnected' | 'connected' | 'sharing-disabled' | 'reauth-required';
-  email?: string;
-  noticeAcknowledged: boolean;
-  canForgetRegistration?: true;
-};
-
-export type PlanModels = {
-  models: Array<{
-    id: string;
-    name: string;
-    contextWindow?: number;
-    vision?: boolean;
-    /** Which thinking controls the model has. */
-    thinking?: unknown;
-  }>;
-};
-
-export type StartPlanSignInBody = {
-  /** The origin of the page that asks. It decides whether the browser can come back to it. */
-  origin?: string;
-  /** The language of the page shown at the end. */
-  locale?: string;
-  /** Whether the plan takes over slots that have an assignment already. */
-  slots?: 'keep' | 'overwrite';
-};
-
-export type PlanSignIn = {
-  attemptId: string;
-  /** The page to open. */
-  url: string;
-  /** Milliseconds since 1970. */
-  expiresAt: number;
-  /** `browser`: the browser comes back by itself. `paste`: the user copies the address it ends at into complete-sign-in. `code`: the user enters `userCode` on the page. */
-  flow: 'browser' | 'paste' | 'code';
-  userCode?: string;
-  /** Seconds between two checks of a `code` sign-in. */
-  interval?: number;
-};
-
-export type PlanSignInOutcome = {
-  outcome:
-    | 'pending'
-    | 'connected'
-    | 'sharing-disabled'
-    | 'cancelled'
-    | 'denied'
-    | 'expired'
-    | 'account-mismatch'
-    | 'invalid-callback'
-    | 'failed';
-};
-
-export type CompletePlanSignInBody = {
-  /** The whole address the browser ended at, with its query. */
-  address: string;
-  attemptId?: string;
-};
-
-export type CompletedPlanSignIn = {
-  outcome:
-    | 'pending'
-    | 'connected'
-    | 'sharing-disabled'
-    | 'cancelled'
-    | 'denied'
-    | 'expired'
-    | 'account-mismatch'
-    | 'invalid-callback'
-    | 'failed';
-  /** As the sign-in was started with. */
-  locale?: string;
-  /** The origin of the page the sign-in was started from. */
-  returnTo?: string;
-};
-
-export type PlanDisconnected = {
-  /** False: the plan did not confirm that it revoked the connection. */
-  revoked: boolean;
-};
-
-export type PlanOrder = {
-  id: string;
-  product: 'subscription' | 'credits';
-  offerId: string;
-  method: 'wechat' | 'alipay';
-  /** In fen (1/100 CNY). */
-  amount: number;
-  /** `paid`: the money arrived and what was bought is about to. `closed`: it can no longer be paid. */
-  state: 'pending' | 'paid' | 'credited' | 'closed';
-  /** While pending: what the payment code encodes. */
-  paymentUrl?: string;
-};
-
-export type PlanShop = {
-  offers: Array<{
-    product: 'subscription' | 'credits';
-    id: string;
-    credits: number;
-    /** In fen (1/100 CNY). */
-    price: number;
-    /** `price` is for the first month; the later ones cost this. */
-    laterPrice?: number;
-  }>;
-  methods: Array<'wechat' | 'alipay'>;
-  agreements: Array<{
-    type: string;
-    version: string;
-    title: string;
-    url: string;
-  }>;
-  /** The ones not finished yet. */
-  orders: PlanOrder[];
-};
-
-export type OrderFromPlanBody = {
-  product: 'subscription' | 'credits';
-  offerId: string;
-  method: 'wechat' | 'alipay';
-  /** The agreements the user accepted, in the version the shop answered. */
-  agreements: Array<{
-    type: string;
-    version: string;
-  }>;
 };
 
 export type SynthesizeSpeechBody = {
@@ -3313,104 +3146,6 @@ export const OPERATIONS = {
     command: false,
     answer: 'json',
   },
-  getProviderQuota: {
-    method: 'GET',
-    path: '/v1/providers/{id}/quota',
-    query: [],
-    command: false,
-    answer: 'json',
-  },
-  getPlanConnection: {
-    method: 'GET',
-    path: '/v1/plans/{plan}',
-    query: [],
-    command: false,
-    answer: 'json',
-  },
-  listPlanModels: {
-    method: 'GET',
-    path: '/v1/plans/{plan}/models',
-    query: ['refresh'],
-    command: false,
-    answer: 'json',
-  },
-  startPlanSignIn: {
-    method: 'POST',
-    path: '/v1/plans/{plan}/sign-in',
-    query: [],
-    command: false,
-    answer: 'json',
-  },
-  checkPlanSignIn: {
-    method: 'POST',
-    path: '/v1/plans/{plan}/sign-ins/{attemptId}/check',
-    query: [],
-    command: false,
-    answer: 'json',
-  },
-  cancelPlanSignIn: {
-    method: 'POST',
-    path: '/v1/plans/{plan}/sign-ins/{attemptId}/cancel',
-    query: [],
-    command: false,
-    answer: 'json',
-  },
-  completePlanSignIn: {
-    method: 'POST',
-    path: '/v1/plans/{plan}/complete-sign-in',
-    query: [],
-    command: false,
-    answer: 'json',
-  },
-  acknowledgePlanNotice: {
-    method: 'POST',
-    path: '/v1/plans/{plan}/acknowledge-notice',
-    query: [],
-    command: false,
-    answer: 'json',
-  },
-  forgetPlanRegistration: {
-    method: 'POST',
-    path: '/v1/plans/{plan}/forget-registration',
-    query: [],
-    command: false,
-    answer: 'json',
-  },
-  disconnectPlan: {
-    method: 'POST',
-    path: '/v1/plans/{plan}/disconnect',
-    query: [],
-    command: false,
-    answer: 'json',
-  },
-  getPlanShop: {
-    method: 'GET',
-    path: '/v1/providers/{id}/shop',
-    query: [],
-    command: false,
-    answer: 'json',
-  },
-  orderFromPlan: {
-    method: 'POST',
-    path: '/v1/providers/{id}/orders',
-    query: [],
-    command: false,
-    answer: 'json',
-  },
-  checkPlanOrder: {
-    method: 'POST',
-    path: '/v1/providers/{id}/orders/{orderId}/check',
-    query: [],
-    command: false,
-    answer: 'json',
-  },
-  cancelPlanOrder: {
-    method: 'POST',
-    path: '/v1/providers/{id}/orders/{orderId}/cancel',
-    query: [],
-    command: false,
-    answer: 'json',
-  },
   synthesizeSpeech: {
     method: 'POST',
     path: '/v1/speech',
@@ -4367,71 +4102,6 @@ export type CheckProviderInput = {
   body: CheckProviderBody;
 };
 
-export type GetProviderQuotaInput = {
-  id: string;
-};
-
-export type GetPlanConnectionInput = {
-  plan: string;
-};
-
-export type ListPlanModelsInput = {
-  plan: string;
-  /** true: ask the plan again. */
-  refresh?: boolean;
-};
-
-export type StartPlanSignInInput = {
-  plan: string;
-  body: StartPlanSignInBody;
-};
-
-export type CheckPlanSignInInput = {
-  plan: string;
-  attemptId: string;
-};
-
-export type CancelPlanSignInInput = {
-  plan: string;
-  attemptId: string;
-};
-
-export type CompletePlanSignInInput = {
-  plan: string;
-  body: CompletePlanSignInBody;
-};
-
-export type AcknowledgePlanNoticeInput = {
-  plan: string;
-};
-
-export type ForgetPlanRegistrationInput = {
-  plan: string;
-};
-
-export type DisconnectPlanInput = {
-  plan: string;
-};
-
-export type GetPlanShopInput = {
-  id: string;
-};
-
-export type OrderFromPlanInput = {
-  id: string;
-  body: OrderFromPlanBody;
-};
-
-export type CheckPlanOrderInput = {
-  id: string;
-  orderId: string;
-};
-
-export type CancelPlanOrderInput = {
-  id: string;
-  orderId: string;
-};
-
 export type SynthesizeSpeechInput = {
   body: SynthesizeSpeechBody;
 };
@@ -5067,52 +4737,6 @@ export interface RuntimeClient {
   ): Promise<ProviderModels>;
   /** POST /v1/providers/{id}/check: Try a configured provider with its stored key. */
   checkProvider(input: CheckProviderInput, options?: RequestOptions): Promise<ProviderCheck>;
-  /** GET /v1/providers/{id}/quota: What is left of the plan behind a provider of the owner. */
-  getProviderQuota(input: GetProviderQuotaInput, options?: RequestOptions): Promise<PlanQuota>;
-  /** GET /v1/plans/{plan}: Whether an account is connected to a plan. */
-  getPlanConnection(
-    input: GetPlanConnectionInput,
-    options?: RequestOptions,
-  ): Promise<PlanConnection>;
-  /** GET /v1/plans/{plan}/models: The models the connected account offers. */
-  listPlanModels(input: ListPlanModelsInput, options?: RequestOptions): Promise<PlanModels>;
-  /** POST /v1/plans/{plan}/sign-in: Start signing in to the account of a plan. */
-  startPlanSignIn(input: StartPlanSignInInput, options?: RequestOptions): Promise<PlanSignIn>;
-  /** POST /v1/plans/{plan}/sign-ins/{attemptId}/check: How a sign-in of the owner stands. */
-  checkPlanSignIn(
-    input: CheckPlanSignInInput,
-    options?: RequestOptions,
-  ): Promise<PlanSignInOutcome>;
-  /** POST /v1/plans/{plan}/sign-ins/{attemptId}/cancel: Give a sign-in of the owner up. */
-  cancelPlanSignIn(
-    input: CancelPlanSignInInput,
-    options?: RequestOptions,
-  ): Promise<PlanSignInOutcome>;
-  /** POST /v1/plans/{plan}/complete-sign-in: Finish a sign-in with the address the browser ended at. */
-  completePlanSignIn(
-    input: CompletePlanSignInInput,
-    options?: RequestOptions,
-  ): Promise<CompletedPlanSignIn>;
-  /** POST /v1/plans/{plan}/acknowledge-notice: The owner read the notice about how the plan is used. */
-  acknowledgePlanNotice(
-    input: AcknowledgePlanNoticeInput,
-    options?: RequestOptions,
-  ): Promise<PlanConnection>;
-  /** POST /v1/plans/{plan}/forget-registration: Forget the registration a disconnected plan left. */
-  forgetPlanRegistration(
-    input: ForgetPlanRegistrationInput,
-    options?: RequestOptions,
-  ): Promise<PlanConnection>;
-  /** POST /v1/plans/{plan}/disconnect: Revoke the connection and forget the account. */
-  disconnectPlan(input: DisconnectPlanInput, options?: RequestOptions): Promise<PlanDisconnected>;
-  /** GET /v1/providers/{id}/shop: What can be bought for the plan behind a provider, and the open orders. */
-  getPlanShop(input: GetPlanShopInput, options?: RequestOptions): Promise<PlanShop>;
-  /** POST /v1/providers/{id}/orders: Create an order for a purchasable item. */
-  orderFromPlan(input: OrderFromPlanInput, options?: RequestOptions): Promise<PlanOrder>;
-  /** POST /v1/providers/{id}/orders/{orderId}/check: Ask the vendor whether an order was paid. */
-  checkPlanOrder(input: CheckPlanOrderInput, options?: RequestOptions): Promise<PlanOrder>;
-  /** POST /v1/providers/{id}/orders/{orderId}/cancel: Give an order up that was not paid. */
-  cancelPlanOrder(input: CancelPlanOrderInput, options?: RequestOptions): Promise<PlanOrder>;
   /** POST /v1/speech: Speak a text. */
   synthesizeSpeech(
     input: SynthesizeSpeechInput,

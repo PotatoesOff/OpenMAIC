@@ -13,13 +13,9 @@ export type WebSearchProviderId =
   | 'bocha'
   | 'brave'
   | 'baidu'
-  | 'claude'
   | 'deepseek'
   | 'kimi'
-  | 'minimax'
-  | 'doubao'
-  | 'searxng'
-  | 'olive';
+  | 'searxng';
 
 /**
  * Baidu sub-source toggles
@@ -37,8 +33,6 @@ export interface WebSearchProviderConfig {
   id: WebSearchProviderId;
   name: string;
   requiresApiKey: boolean;
-  /** Chat account whose server credentials also serve this search provider. */
-  sharedChatProviderId?: string;
   /** Prefix for retired credential variables and the operator force-off switch. */
   legacyEnvPrefix?: string;
   /** Explicit legacy opt-in before shared chat credentials activate search. */

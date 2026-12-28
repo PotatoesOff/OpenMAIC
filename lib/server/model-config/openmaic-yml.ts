@@ -29,7 +29,7 @@ import {
 } from '@/lib/config/model-slots';
 import { getProviderPreset } from '@/lib/config/provider-presets';
 import { deploymentAuthorizedModels } from './model-authorization';
-import { retiredPresetReason } from '@/lib/config/preset-ids';
+import { removedChatReason, retiredPresetReason } from '@/lib/config/preset-ids';
 import { VALID_LEVELS, VALID_MODES } from '@/lib/server/model-routes';
 import { THINKING_EFFORTS } from '@/lib/types/provider';
 
@@ -513,6 +513,9 @@ function crossCheck(
     const preset = getProviderPreset(provider.preset);
     const capability = getSlot(slot).capability;
     if (preset && !preset.capabilities[capability]) {
+      // Chat of a vendor this build no longer calls directly does not stop
+      // the server: the deployment layer drops it and says so.
+      if (capability === 'chat' && removedChatReason(preset.id)) return;
       issues.push(
         `${at}: provider ${shown(providerId, at)} (preset "${preset.id}") does not offer ${capability}`,
       );

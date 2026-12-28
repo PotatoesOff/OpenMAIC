@@ -88,11 +88,9 @@ const SENDERS: Record<string, string> = {
   'lib/pdf/pdf-providers.ts': 'downloads the images of a parsed document from their storage',
   'lib/persistence/asset-byte-store.ts': "the deployment's own object storage",
   'lib/persistence/bootstrap.ts': IN_BROWSER,
-  'lib/plan-accounts/api.ts': IN_BROWSER,
   'lib/playback/position.ts': IN_BROWSER,
   'lib/quiz/attempts.ts': IN_BROWSER,
   'lib/server/audio-provider-fetch.ts': 'the provider transport: sends inside `serviceFetch`',
-  'lib/server/chatgpt-plan/model.ts': 'the SDK sends through `inferenceFetch`',
   'lib/server/course-export/assets.ts': "streams signed reads from the deployment's object storage",
   'lib/server/course-export/files.ts': 'decodes a data URL',
   'lib/server/course-export/offline-page.ts': 'decodes a data URL',
@@ -115,7 +113,6 @@ const SENDERS: Record<string, string> = {
   'lib/web-fetch/providers/firecrawl.ts': 'timeouts for `proxyFetch`',
   'lib/web-fetch/providers/jina.ts': 'timeouts for `proxyFetch`',
   'lib/web-fetch/providers/kimi.ts': 'timeouts for `proxyFetch`',
-  'lib/web-search/claude.ts': 'the SDK sends through `proxyFetch`',
   'lib/workbench/agent-skills-client.ts': IN_BROWSER,
   'lib/workbench/guide-course.ts': IN_BROWSER,
   'lib/workbench/material-library-client.ts': IN_BROWSER,
@@ -130,7 +127,6 @@ const SENDERS: Record<string, string> = {
 /** The transports a request to a service is sent with. They pass the hook inside a service call. */
 const TRANSPORTS = [
   'lib/server/audio-provider-fetch',
-  'lib/server/chatgpt-plan/http',
   'lib/server/fetch-with-redirect-validation',
   'lib/server/llm-provider-fetch',
   'lib/server/media-provider-fetch',
@@ -155,14 +151,10 @@ const TRANSPORT_USERS: Record<string, { calledBy: string } | { reason: string }>
   'lib/pdf/deepseek-ocr.ts': { calledBy: 'lib/pdf/pdf-providers.ts' },
   'lib/pdf/mineru-cloud.ts': { calledBy: 'lib/document/extractors/pdf.ts' },
   'lib/pdf/minicpm-ocr.ts': { calledBy: 'lib/pdf/pdf-providers.ts' },
-  'lib/pdf/olive-document.ts': { calledBy: 'lib/pdf/pdf-providers.ts' },
   'lib/pdf/pdf-providers.ts': { calledBy: 'lib/pdf/pdf-providers.ts' },
   'lib/server/agent-runtime/interactive-runtime.ts': RENDERER,
   'lib/server/agent-runtime/scene-preview.ts': RENDERER,
   'lib/server/audio-provider-fetch.ts': TRANSPORT,
-  'lib/server/chatgpt-plan/http.ts': TRANSPORT,
-  'lib/server/chatgpt-plan/model.ts': { calledBy: 'lib/ai/llm.ts' },
-  'lib/server/chatgpt-plan/oauth.ts': { reason: 'signs in to a plan' },
   'lib/server/course-export/public-files.ts': {
     reason: 'loads what a course names by its address',
   },
@@ -177,9 +169,6 @@ const TRANSPORT_USERS: Record<string, { calledBy: string } | { reason: string }>
   },
   'lib/server/model-config/llm.ts': { calledBy: 'lib/ai/llm.ts' },
   'lib/server/model-fetch.ts': { reason: 'lists the models of a provider' },
-  'lib/server/plan-accounts/oauth.ts': { reason: 'signs in to a plan' },
-  'lib/server/plan-accounts/olive-checkout.ts': { reason: 'buys a plan' },
-  'lib/server/plan-status/index.ts': { reason: 'reads the balance of a plan' },
   'lib/server/provider-fetch.ts': TRANSPORT,
   'lib/server/provider-result-fetch.ts': TRANSPORT,
   'lib/server/render-queue/runner.ts': RENDERER,
@@ -190,8 +179,8 @@ const TRANSPORT_USERS: Record<string, { calledBy: string } | { reason: string }>
   'lib/web-fetch/providers/kimi.ts': { calledBy: 'lib/server/agent-runtime/fetch-url.ts' },
   ...Object.fromEntries(
     [
-      ...['baidu', 'bocha', 'brave', 'claude', 'deepseek', 'doubao', 'exa', 'firecrawl', 'jina'],
-      ...['kimi', 'minimax', 'olive', 'searxng', 'tavily'],
+      ...['baidu', 'bocha', 'brave', 'deepseek', 'exa', 'firecrawl', 'jina'],
+      ...['kimi', 'searxng', 'tavily'],
     ].map((name) => [`lib/web-search/${name}.ts`, { calledBy: 'lib/web-search/index.ts' }]),
   ),
 };
@@ -292,7 +281,9 @@ describe('the service call hook', () => {
       'lib/ai/pi/chat.ts',
     ]);
     const providers = fs.readFileSync('lib/ai/providers.ts', 'utf8');
-    expect(providers).toMatch(/const target: PiChatTarget = \{[\s\S]*?fetch: transportFetch/);
+    expect(providers).toMatch(
+      /const target: PiChatTarget = \{[\s\S]*?fetch: config\.proxy \? proxiedFetch\(config\.proxy, wrapFetch, effectiveApiKey\) : transportFetch/,
+    );
   });
 
   it('is told the owner by every route that calls a service', () => {
