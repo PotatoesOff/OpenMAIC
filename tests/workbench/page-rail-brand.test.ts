@@ -34,14 +34,15 @@ describe('PageRail brand', () => {
     return host;
   };
 
-  it('keeps the logo where the page list is the only brand on screen', async () => {
+  it('keeps the brand mark where the page list is the only brand on screen', async () => {
     const page = await render(false);
-    expect(page.querySelector('img')).not.toBeNull();
+    expect(page.querySelector('[data-testid="brand-mark"]')).not.toBeNull();
     expect(page.querySelector('[data-testid="page-rail-collapse"]')).not.toBeNull();
   });
 
   it('leaves only the collapse button inside the workbench', async () => {
     const page = await render(true);
+    expect(page.querySelector('[data-testid="brand-mark"]')).toBeNull();
     expect(page.querySelector('img')).toBeNull();
     const collapse = page.querySelector('[data-testid="page-rail-collapse"]');
     expect(collapse).not.toBeNull();
