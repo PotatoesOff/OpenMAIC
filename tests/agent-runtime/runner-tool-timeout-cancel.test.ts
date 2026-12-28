@@ -16,7 +16,7 @@
  *   cancellation, shutdown, and lease-loss retain their meaning.
  */
 import type { AgentMessage, AgentTool } from '@earendil-works/pi-agent-core';
-import { InMemorySessionRepo, Session } from '@earendil-works/pi-agent-core';
+import { InMemorySessionRepo, Session } from '@/lib/pi-harness';
 import type { ClaimedAgentSession } from '@openmaic/storage';
 import { Type } from 'typebox';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

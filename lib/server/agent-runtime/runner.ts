@@ -13,12 +13,9 @@ import { backgroundWorkspaceId } from '@/lib/server/model-config/runtime';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { createThinkingTimingTracker } from '@/lib/server/pbl-v3/thinking-timing';
-import {
-  convertToLlm,
-  Session,
-  type AgentEvent,
-  type AgentMessage,
-} from '@earendil-works/pi-agent-core';
+import { type AgentEvent, type AgentMessage } from '@earendil-works/pi-agent-core';
+import { convertToLlm, Session } from '@/lib/pi-harness';
+import { withSystemPrompt } from '@/lib/agent/runtime/pi-context';
 import {
   AgentSessionLeaseLostError,
   type AgentSessionClaimReason,
@@ -1164,9 +1161,6 @@ export function handOffRunningSessions(
   return count;
 }
 
-/** Set once the missing step-boundary hook has been reported, so it warns once per process. */
-let stepBoundaryHookUnavailableWarned = false;
-
 /** Retire this worker, never turn a release incompatibility into a learner failure. */
 function retireIncompatibleRunner(ctx: RunContext, error: unknown): boolean {
   if (!isSchemaRefusal(error)) return false;
@@ -1913,6 +1907,7 @@ async function executeSession(
       onProgress: teaching ? progress : undefined,
       onError: onModelFailure,
       source: 'agent-runtime',
+      traceLabel: `session ${meta.id}`,
       abortSignal: abort.signal,
     });
     const streamFn: typeof requestStream = (...request) => {
@@ -2430,7 +2425,7 @@ async function executeSession(
       streamFn:
         teachingStream ??
         ((model, context, options) =>
-          streamFn(model, { ...context, systemPrompt: execution.systemPromptForTurn() }, options)),
+          streamFn(model, withSystemPrompt(context, execution.systemPromptForTurn()), options)),
       systemPrompt: execution.systemPromptForTurn(),
       model: requestDriver.piModel,
       tools: execution.tools,
@@ -2542,62 +2537,47 @@ async function executeSession(
     // its eventual message_end has reached the durable tree.
     const acceptedMessageSeqs = new Set<number>();
     const awaitingLearner = () => questionEmitted || askUserLatch.isCommitted();
-    // Inject a step-boundary shutdown hook. pi calls `shouldStopAfterTurn` after
-    // each complete step (one model call + its tool batch). When the runner is
-    // shutting down we return true so the loop exits cleanly at a step boundary
-    // instead of being force-aborted mid-answer. The Agent class does not expose
-    // `shouldStopAfterTurn` through its public constructor, so we patch it onto
-    // the config returned by the private `createLoopConfig` method. The cast is
-    // intentional; there is no other injection point for this hook. Declared
-    // after `awaitingLearner`, which the hook reads.
+    // Step-boundary shutdown hook. Pi calls `finishTurn` after each complete step
+    // (one model call + its tool batch). When the runner is shutting down it
+    // returns `{ action: 'end' }` so the loop exits cleanly at a step boundary
+    // instead of being force-aborted mid-answer. (Pi 0.80 had no public hook, so
+    // this used to patch `shouldStopAfterTurn` onto the private loop config; pi
+    // 0.87 replaced that hook with the public `finishTurn`.) Declared after
+    // `awaitingLearner`, which the hook reads.
     {
-      const agentAny = agent as unknown as {
-        createLoopConfig?: (opts?: object) => Record<string, unknown>;
+      const previousFinishTurn = agent.finishTurn;
+      agent.finishTurn = async (turn, signal) => {
+        const previous = await previousFinishTurn?.(turn, signal);
+        // `finishTurn` also runs for error and aborted responses, which end the
+        // run regardless; the old hook only saw normal responses.
+        if (turn.message.stopReason === 'error' || turn.message.stopReason === 'aborted') {
+          return previous ?? undefined;
+        }
+        if (!ctx.shuttingDown) return previous ?? undefined;
+        // A draining runner never steers, but a steer accepted just before
+        // shutdown can still wait in pi's queue, and pi drains it AFTER
+        // this hook: it would start another model call the drain must then
+        // cut off. Drop it. Its delivery cursor never advanced, so the
+        // message stays pending and the next claim answers it.
+        agent.clearSteeringQueue();
+        // pi calls this after EVERY step, including one that ended the
+        // answer. Parking such a run would leave a finished answer in a
+        // `running` row with no worker: the loop was about to exit anyway.
+        // Only a step that still has tool results for the model to act on
+        // would have continued, and only that one needs the handoff. A
+        // terminal learner interaction ends the run the same way. Either
+        // settles normally; the settlement path marks it `settling`.
+        const continues = turn.message.content.some((part) => part.type === 'toolCall');
+        // An all-successful cue batch already ends a teaching turn. Other tool
+        // results must remain available to the worker resuming the model loop.
+        const cueEndedTurn =
+          teaching &&
+          turn.toolResults.some((result) => result.toolName === 'cue_user') &&
+          turn.toolResults.every((result) => !result.isError);
+        if (!continues || awaitingLearner() || cueEndedTurn) return previous ?? undefined;
+        cleanHandoffPending = true;
+        return { action: 'end' };
       };
-      if (typeof agentAny.createLoopConfig === 'function') {
-        const origCreateLoopConfig = agentAny.createLoopConfig.bind(agentAny);
-        agentAny.createLoopConfig = (opts?: object) => {
-          const loopConfig = origCreateLoopConfig(opts);
-          loopConfig.shouldStopAfterTurn = (turn?: {
-            message?: { content?: Array<{ type?: string }> };
-            toolResults?: Array<{ toolName: string; isError: boolean }>;
-          }) => {
-            if (!ctx.shuttingDown) return false;
-            // A draining runner never steers, but a steer accepted just before
-            // shutdown can still wait in pi's queue, and pi drains it AFTER
-            // this hook: it would start another model call the drain must then
-            // cut off. Drop it. Its delivery cursor never advanced, so the
-            // message stays pending and the next claim answers it.
-            agent.clearSteeringQueue();
-            // pi calls this after EVERY step, including one that ended the
-            // answer. Parking such a run would leave a finished answer in a
-            // `running` row with no worker: the loop was about to exit anyway.
-            // Only a step that still has tool results for the model to act on
-            // would have continued, and only that one needs the handoff. A
-            // terminal learner interaction ends the run the same way. Either
-            // settles normally; the settlement path marks it `settling`.
-            const content = turn?.message?.content;
-            const continues =
-              Array.isArray(content) && content.some((part) => part?.type === 'toolCall');
-            // An all-successful cue batch already ends a teaching turn. Other tool
-            // results must remain available to the worker resuming the model loop.
-            const cueEndedTurn =
-              teaching &&
-              turn?.toolResults?.some((result) => result.toolName === 'cue_user') &&
-              turn.toolResults.every((result) => !result.isError);
-            if (!continues || awaitingLearner() || cueEndedTurn) return false;
-            cleanHandoffPending = true;
-            return true;
-          };
-          return loopConfig;
-        };
-      } else if (!stepBoundaryHookUnavailableWarned) {
-        stepBoundaryHookUnavailableWarned = true;
-        log.warn(
-          'pi Agent no longer exposes createLoopConfig: the step-boundary shutdown handoff is ' +
-            'disabled, and a shutdown hands running sessions off when the drain window closes',
-        );
-      }
     }
     const drainMessages = async (): Promise<number> => {
       // A draining runner never steers: a message injected now would start

@@ -26,6 +26,7 @@ import { startOrchestration } from '@/lib/pbl/v3/domain/orchestration/transition
 import { withRequestStateTail, requestStateTail } from '@/lib/agent/runtime/request-state-tail';
 import { HOST_STATE_TAIL_RULES } from '@/lib/ai/request-state-tail';
 import { preloadInitialPlan, PLAN_TOOL_REFERENCE } from '@/lib/server/pbl-v3/plan-tool-context';
+import { resolveStreamContext } from '@/lib/agent/runtime/pi-context';
 
 const usage = {
   input: 0,
@@ -412,12 +413,12 @@ describe('model-aware teaching context projection', () => {
     const target = { ...model, contextWindow: 8192 };
     const saved = vi.fn();
     const stream = vi.fn<StreamFn>((selected, request, options) => {
-      expect(estimatedRequestTokens(request)).toBeLessThanOrEqual(
+      expect(estimatedRequestTokens(resolveStreamContext(request))).toBeLessThanOrEqual(
         teachingModelBudget(selected).inputTokens,
       );
       expect(options?.maxTokens).toBe(selected.maxTokens);
       expect(options?.reasoning).toBeUndefined();
-      const payload = JSON.parse(request.messages[0]!.content as string);
+      const payload = JSON.parse(resolveStreamContext(request).messages[0]!.content as string);
       expect(payload.history.isWellFormed()).toBe(true);
       if (stream.mock.calls.length > 1)
         expect(payload.previousSummary).toBe('Known learner choice. '.repeat(45));

@@ -45,7 +45,7 @@ vi.mock('@/lib/server/agent-runtime/material-resolver', async (importActual) => 
 vi.mock('@/lib/server/agent-runtime/entry-tree-storage', async (importActual) => {
   const actual =
     await importActual<typeof import('@/lib/server/agent-runtime/entry-tree-storage')>();
-  const { InMemorySessionRepo } = await import('@earendil-works/pi-agent-core');
+  const { InMemorySessionRepo } = await import('@/lib/pi-harness');
   return {
     ...actual,
     AgentSessionEntryStorage: {

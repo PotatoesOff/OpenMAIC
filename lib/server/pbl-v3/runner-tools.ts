@@ -10,6 +10,7 @@ import { editObservedFile, type ObservedFile, writeBase } from './file-edit';
 import { fileReferenceHref } from '@/lib/pbl/v3/file-reference';
 import 'server-only';
 import { withRequestStateTail } from '@/lib/agent/runtime/request-state-tail';
+import { resolveStreamContext, toTranscriptContext } from '@/lib/agent/runtime/pi-context';
 import { isFourStageMilestone } from '@/lib/pbl/v3/domain/project/project-schema';
 import { responseLanguage, type ResponseLanguage } from './communication';
 import { supportedLocales } from '@/lib/i18n/locales';
@@ -1268,7 +1269,10 @@ export function withTeachingRequest(
     signal?: AbortSignal,
   ) => Promise<import('@earendil-works/pi-ai').Context>,
 ): StreamFn {
-  return async (model, context, options) => {
+  return async (model, transcript, options) => {
+    // Pi 1.x passes the prompt and tools as transcript system messages; the teaching
+    // projection works on the `{ systemPrompt, messages, tools }` form.
+    const context = resolveStreamContext(transcript);
     // A reply that carried no words, only thinking or whitespace, is kept in durable history
     // for recovery. Strict providers reject an empty assistant frame, so it is left out of the
     // request view only.
@@ -1348,7 +1352,7 @@ export function withTeachingRequest(
       }
     }
     options?.signal?.throwIfAborted();
-    return streamFn(model, projected, options);
+    return streamFn(model, toTranscriptContext(projected), options);
   };
 }
 

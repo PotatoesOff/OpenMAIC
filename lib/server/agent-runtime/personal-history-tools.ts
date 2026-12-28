@@ -1,4 +1,5 @@
-import { Session, type AgentTool } from '@earendil-works/pi-agent-core';
+import { type AgentTool } from '@earendil-works/pi-agent-core';
+import { Session } from '@/lib/pi-harness';
 import { isPBLRoleSession } from '@/lib/pbl/v3/session-kind';
 import type { AgentSessionMeta, AgentSessionStore } from '@openmaic/storage';
 import { Type, type Static } from 'typebox';

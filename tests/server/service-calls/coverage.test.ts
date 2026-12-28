@@ -100,7 +100,6 @@ const SENDERS: Record<string, string> = {
   'lib/server/course-export/offline-page.ts': 'decodes a data URL',
   'lib/server/fetch-with-redirect-validation.ts':
     'follows redirects for the transports, which pass the hook before it',
-  'lib/server/fetch-with-timeout.ts': 'used by no service',
   'lib/server/github-stars.ts': 'reads a public count from GitHub',
   'lib/server/llm-provider-fetch.ts': 'names of status codes only',
   'lib/server/pinned-dispatcher.ts': 'the address checks of the transports; sends nothing',
@@ -135,7 +134,6 @@ const TRANSPORTS = [
   'lib/server/audio-provider-fetch',
   'lib/server/chatgpt-plan/http',
   'lib/server/fetch-with-redirect-validation',
-  'lib/server/fetch-with-timeout',
   'lib/server/llm-provider-fetch',
   'lib/server/media-provider-fetch',
   'lib/server/provider-fetch',

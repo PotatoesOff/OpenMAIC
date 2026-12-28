@@ -11,6 +11,7 @@
  *    keeps the raw, uncompacted form.
  */
 import { describe, expect, it, vi } from 'vitest';
+import { type AgentMessage, type StreamFn } from '@earendil-works/pi-agent-core';
 import {
   convertToLlm,
   createCompactionSummaryMessage,
@@ -18,11 +19,9 @@ import {
   InMemorySessionRepo,
   Session,
   shouldCompact,
-  type AgentMessage,
   type SessionStorage,
   type SessionTreeEntry,
-  type StreamFn,
-} from '@earendil-works/pi-agent-core';
+} from '@/lib/pi-harness';
 import { createAssistantMessageEventStream, type AssistantMessage } from '@earendil-works/pi-ai';
 import { PROVIDERS } from '@/lib/ai/providers';
 import {
@@ -32,6 +31,7 @@ import {
   resolveCompactionTargetTokens,
 } from '@/lib/agent/runtime/compaction-runtime';
 import { createAgentCompactionRuntime } from '@/lib/server/agent-runtime/compaction';
+import { resolveStreamContext } from '@/lib/agent/runtime/pi-context';
 
 const EMPTY_USAGE = {
   input: 0,
@@ -733,7 +733,7 @@ describe('agent runtime compaction runtime', () => {
       streamFn: ((model, context, options) => {
         requests.push(
           estimateFullContextTokens({
-            systemPrompt: context.systemPrompt,
+            systemPrompt: resolveStreamContext(context).systemPrompt,
             messages: context.messages as AgentMessage[],
           }) + Number(options?.maxTokens ?? 0),
         );

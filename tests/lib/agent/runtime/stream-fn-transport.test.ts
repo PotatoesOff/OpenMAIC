@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ streamLLM: vi.fn() }));
 vi.mock('@/lib/ai/llm', () => ({ streamLLM: mocks.streamLLM }));
 import { createCallLlmStreamFn } from '@/lib/agent/runtime/stream-fn';
+import { toTranscriptContext } from '@/lib/agent/runtime/pi-context';
 
 afterEach(() => vi.clearAllMocks());
 
@@ -47,7 +48,7 @@ describe('failed model transport cleanup', () => {
         const stream = await createCallLlmStreamFn({
           languageModel: {} as never,
           abortSignal: caller.signal,
-        })({} as never, { messages: [], tools: [] });
+        })({} as never, toTranscriptContext({ messages: [], tools: [] }));
         expect((await stream.result()).stopReason).toBe('error');
         expect(caller.signal.aborted).toBe(false);
         expect(transportSignal?.aborted).toBe(true);

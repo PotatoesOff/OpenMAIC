@@ -1,6 +1,8 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
-import type { SessionTreeEntry, StreamFn } from '@earendil-works/pi-agent-core';
+import type { StreamFn } from '@earendil-works/pi-agent-core';
+import type { SessionTreeEntry } from '@/lib/pi-harness';
+import { toTranscriptContext } from '@/lib/agent/runtime/pi-context';
 import type { Context, Message, Model, Api, AssistantMessage } from '@earendil-works/pi-ai';
 import { currentTeachingContext, type TeachingHistoryWindow } from './teaching-context';
 import { withPlanToolContext } from './plan-tool-context';
@@ -270,7 +272,7 @@ export function createTeachingContextProjection(
           );
         let completion: AssistantMessage;
         try {
-          const stream = await summaryStream(summaryModel, request, {
+          const stream = await summaryStream(summaryModel, toTranscriptContext(request), {
             maxTokens: summaryModel.maxTokens,
             signal,
           });

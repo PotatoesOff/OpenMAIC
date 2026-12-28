@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ModelConfigLayer } from '@/lib/server/model-config/resolve-slot';
+import { toTranscriptContext } from '@/lib/agent/runtime/pi-context';
 
 const mocks = vi.hoisted(() => ({
   streamLLM: vi.fn(),
@@ -221,7 +222,7 @@ describe('agent driver model', () => {
 
     const stream = await streamFn(
       {} as never,
-      { systemPrompt: 'system', messages: [], tools: [] },
+      toTranscriptContext({ systemPrompt: 'system', messages: [], tools: [] }),
       { maxTokens: 8_192 },
     );
     await drain(stream);
@@ -241,7 +242,7 @@ describe('agent driver model', () => {
 
     const stream = await streamFn(
       {} as never,
-      { systemPrompt: 'system', messages: [], tools: [] },
+      toTranscriptContext({ systemPrompt: 'system', messages: [], tools: [] }),
       { maxTokens: 2_560 },
     );
     await drain(stream);
@@ -257,7 +258,10 @@ describe('agent driver model', () => {
       maxOutputTokens: 16_384,
     });
 
-    const stream = await streamFn({} as never, { systemPrompt: 'system', messages: [], tools: [] });
+    const stream = await streamFn(
+      {} as never,
+      toTranscriptContext({ systemPrompt: 'system', messages: [], tools: [] }),
+    );
     await drain(stream);
 
     expect(mocks.streamLLM.mock.calls[0]?.[0]?.maxOutputTokens).toBe(16_384);

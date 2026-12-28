@@ -26,15 +26,14 @@ import { createHash } from 'node:crypto';
 import { constants, readFileSync, existsSync } from 'node:fs';
 import { access, readFile, realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import type { AgentMessage, AgentTool } from '@earendil-works/pi-agent-core';
 import {
   loadSkills,
   formatSkillInvocation,
   formatSkillsForSystemPrompt,
-  type AgentMessage,
-  type AgentTool,
   type Skill,
-} from '@earendil-works/pi-agent-core';
-import { NodeExecutionEnv } from '@earendil-works/pi-agent-core/node';
+} from '@/lib/pi-harness';
+import { NodeExecutionEnv } from '@/lib/pi-harness/node';
 import { load as loadYaml } from 'js-yaml';
 import { Type, type Static } from 'typebox';
 

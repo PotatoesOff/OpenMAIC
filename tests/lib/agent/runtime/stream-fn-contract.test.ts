@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({ streamLLM: vi.fn() }));
 vi.mock('@/lib/ai/llm', () => ({ streamLLM: mocks.streamLLM }));
 
 import { createCallLlmStreamFn, hasLengthToolCallProvenance } from '@/lib/agent/runtime/stream-fn';
+import { toTranscriptContext } from '@/lib/agent/runtime/pi-context';
 
 const ZERO_USAGE = {
   inputTokens: 0,
@@ -46,7 +47,7 @@ async function collect(
   });
   const stream = await streamFn(
     {} as never,
-    { systemPrompt: 'system', messages: [], tools: [] },
+    toTranscriptContext({ systemPrompt: 'system', messages: [], tools: [] }),
     options.streamOptions,
   );
   const events: AssistantMessageEvent[] = [];
@@ -62,18 +63,21 @@ describe('createCallLlmStreamFn terminal contract', () => {
     async (supportsToolImages) => {
       mocks.streamLLM.mockReturnValue(resultFrom([finish('stop')]));
       const streamFn = createCallLlmStreamFn({ languageModel: {} as never, supportsToolImages });
-      const stream = await streamFn({} as never, {
-        messages: [
-          {
-            role: 'toolResult',
-            toolCallId: 'preview',
-            toolName: 'render_scene_preview',
-            content: [{ type: 'image', data: 'cG5n', mimeType: 'image/png' }],
-            isError: false,
-            timestamp: 0,
-          },
-        ],
-      });
+      const stream = await streamFn(
+        {} as never,
+        toTranscriptContext({
+          messages: [
+            {
+              role: 'toolResult',
+              toolCallId: 'preview',
+              toolName: 'render_scene_preview',
+              content: [{ type: 'image', data: 'cG5n', mimeType: 'image/png' }],
+              isError: false,
+              timestamp: 0,
+            },
+          ],
+        }),
+      );
       await stream.result();
       const messages = mocks.streamLLM.mock.calls[0][0].messages;
       if (supportsToolImages !== true) {
@@ -222,7 +226,11 @@ describe('createCallLlmStreamFn terminal contract', () => {
 
     let returned: ReturnType<typeof streamFn> | undefined;
     expect(() => {
-      returned = streamFn({} as never, { systemPrompt: 'system', messages: [], tools: [] }, {});
+      returned = streamFn(
+        {} as never,
+        toTranscriptContext({ systemPrompt: 'system', messages: [], tools: [] }),
+        {},
+      );
     }).not.toThrow();
     const stream = await returned!;
     const events: AssistantMessageEvent[] = [];
@@ -281,7 +289,7 @@ describe('createCallLlmStreamFn terminal contract', () => {
       });
       const stream = await streamFn(
         {} as never,
-        { systemPrompt: 'system', messages: [], tools: [] },
+        toTranscriptContext({ systemPrompt: 'system', messages: [], tools: [] }),
         { signal: run.signal },
       );
       const eventsPromise = (async () => {
@@ -352,7 +360,7 @@ it('reports real model feedback before presentation throttling, excluding transp
   );
   const stream = await createCallLlmStreamFn({ languageModel: {} as never, onProgress: progress })(
     {} as never,
-    { messages: [], tools: [] },
+    toTranscriptContext({ messages: [], tools: [] }),
   );
   await stream.result();
   expect(progress).toHaveBeenCalledTimes(5);
@@ -364,7 +372,7 @@ describe('per-request upstream silence guard', () => {
     createCallLlmStreamFn({
       languageModel: {} as never,
       responseIdleTimeoutMs: timeout,
-    })({} as never, { messages: [], tools: [] });
+    })({} as never, toTranscriptContext({ messages: [], tools: [] }));
 
   it.each(['headers', 'body'] as const)(
     'settles a silent %s request even when transport ignores abort',

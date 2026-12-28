@@ -62,6 +62,7 @@ import { ChatGPTPlanError } from '@/lib/server/chatgpt-plan/errors';
 import { chatGPTPlanLanguageModel, listChatGPTPlanModels } from '@/lib/server/chatgpt-plan/model';
 import { check, listModels } from '@/tests/helpers/model-settings-handlers';
 import { isUpstreamQuotaExhausted, providerActionRequired } from '@/lib/server/llm-error-response';
+import { toTranscriptContext } from '@/lib/agent/runtime/pi-context';
 
 const sse = (events: Record<string, unknown>[], headers: Record<string, string> = {}) =>
   new Response(
@@ -335,16 +336,19 @@ describe('ChatGPT plan requests', () => {
     const messages: PiMessage[] = [{ role: 'user', content: 'Make a slide', timestamp: 0 }];
     const run = async () =>
       (
-        await bridge({ id: 'plan-model' } as never, {
-          messages,
-          tools: [
-            {
-              name: 'make_slide',
-              description: 'make slide',
-              parameters: Type.Object({ title: Type.String() }),
-            },
-          ],
-        })
+        await bridge(
+          { id: 'plan-model' } as never,
+          toTranscriptContext({
+            messages,
+            tools: [
+              {
+                name: 'make_slide',
+                description: 'make slide',
+                parameters: Type.Object({ title: Type.String() }),
+              },
+            ],
+          }),
+        )
       ).result();
     const first = await run();
     expect(first.stopReason).toBe('toolUse');

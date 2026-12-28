@@ -1,4 +1,5 @@
-import { InMemorySessionRepo, type AgentMessage } from '@earendil-works/pi-agent-core';
+import { type AgentMessage } from '@earendil-works/pi-agent-core';
+import { InMemorySessionRepo } from '@/lib/pi-harness';
 import { AgentSessionLeaseLostError } from '@openmaic/storage';
 import { describe, expect, it, vi } from 'vitest';
 

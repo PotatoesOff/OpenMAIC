@@ -3,8 +3,10 @@ import {
   createAssistantMessageEventStream,
   type AssistantMessage,
   type Context,
+  type JsonObject,
 } from '@earendil-works/pi-ai';
-import { convertToLlm, type AgentMessage, type StreamFn } from '@earendil-works/pi-agent-core';
+import { type AgentMessage, type StreamFn } from '@earendil-works/pi-agent-core';
+import { convertToLlm } from '@/lib/pi-harness';
 import type { AgentConfig } from '@/lib/orchestration/registry/types';
 import type { AgentTurnSummary } from '@/lib/orchestration/types';
 import type { StatelessChatRequest, StatelessEvent } from '@/lib/types/chat';
@@ -65,11 +67,7 @@ function assistantText(text: string): AssistantMessage {
   };
 }
 
-function assistantToolCall(
-  id: string,
-  name: string,
-  args: Record<string, unknown>,
-): AssistantMessage {
+function assistantToolCall(id: string, name: string, args: JsonObject): AssistantMessage {
   return {
     ...assistantText(''),
     content: [{ type: 'toolCall', id, name, arguments: args }],
@@ -94,6 +92,7 @@ function messageText(message: Context['messages'][number]): string {
       )
       .join('\n');
   }
+  if (message.role !== 'toolResult') return '';
   return `${message.toolName}: ${message.content
     .map((part) => (part.type === 'text' ? part.text : '[image]'))
     .join('\n')}`;

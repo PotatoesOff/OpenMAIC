@@ -660,15 +660,10 @@ describe('buildAgent shared transport lifecycle', () => {
     expect(toolOutputType(1)).toBe('error-text');
   });
 
+  // Pi 1.x reads `result.isError === true` itself (a tool may return a failure instead of
+  // throwing), so a marker reachable on the result, even an inherited one, now counts.
+  // Values that are not exactly `true` still do not.
   it.each([
-    {
-      name: 'inherited marker',
-      makeResult: () =>
-        Object.assign(Object.create({ isError: true }), {
-          content: [{ type: 'text' as const, text: 'not an error' }],
-          details: {},
-        }),
-    },
     {
       name: 'nested marker',
       makeResult: () => ({

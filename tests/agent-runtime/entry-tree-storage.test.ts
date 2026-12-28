@@ -1,4 +1,4 @@
-import { SessionError, type SessionTreeEntry } from '@earendil-works/pi-agent-core';
+import { SessionError, type SessionTreeEntry } from '@/lib/pi-harness';
 import {
   PgAgentSessionStore,
   ensureAgentSessionSchema,

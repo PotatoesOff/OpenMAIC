@@ -3,7 +3,7 @@
  * what the shared operations decide, under the run's owner. With them, how an
  * upload from before the asset pool is read, extracted again and deleted.
  */
-import { validateToolArguments } from '@earendil-works/pi-ai';
+import { validateToolArguments, type JsonObject } from '@earendil-works/pi-ai';
 import { createHash, randomUUID } from 'node:crypto';
 
 import { PGlite } from '@electric-sql/pglite';
@@ -696,7 +696,7 @@ describe('material library tools (PGlite)', () => {
         type: 'toolCall',
         id: 'call',
         name,
-        arguments: args,
+        arguments: args as JsonObject,
       });
       return tool.execute('call', validated as never) as Promise<{
         details: Record<string, unknown>;

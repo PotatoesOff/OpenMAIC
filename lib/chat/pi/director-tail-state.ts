@@ -2,7 +2,8 @@ import type { FoldedWhiteboardRuntimeState } from '@/lib/whiteboard/runtime/type
 import { requestStartVisibility } from '@/lib/chat/store-state';
 import { tableBounds } from './whiteboard-table-bounds';
 import type { WhiteboardPreview } from './whiteboard-preview';
-import { estimateTokens, type AgentMessage } from '@earendil-works/pi-agent-core';
+import { type AgentMessage } from '@earendil-works/pi-agent-core';
+import { estimateTokens } from '@/lib/pi-harness';
 import type { AgentStepKey } from '@/lib/agent/runtime/tool-observer';
 import type { PPTElement } from '@openmaic/dsl';
 import { Parser } from 'htmlparser2';

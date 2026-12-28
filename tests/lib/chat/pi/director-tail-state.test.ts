@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { estimateTokens, type AgentMessage } from '@earendil-works/pi-agent-core';
+import { type AgentMessage } from '@earendil-works/pi-agent-core';
+import { estimateTokens } from '@/lib/pi-harness';
 import {
   createDirectorTailStateTransform,
   DIRECTOR_STATE_PREFIX,

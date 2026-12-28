@@ -6,6 +6,7 @@ import { createCallLlmStreamFn } from '@/lib/agent/runtime/stream-fn';
 import { requestStateTail, withRequestStateTail } from '@/lib/agent/runtime/request-state-tail';
 import { hostStateTailText, HOST_STATE_TAIL_RULES } from '@/lib/ai/request-state-tail';
 import { estimatedRequestTokens } from '@/lib/server/pbl-v3/context-budget';
+import { toTranscriptContext } from '@/lib/agent/runtime/pi-context';
 
 afterEach(() => vi.clearAllMocks());
 
@@ -70,7 +71,7 @@ describe('host-only request state tail', () => {
     const tail = 'INITIAL: original review question\nLIVE: section B';
     const stream = await createCallLlmStreamFn({ languageModel: {} as never })(
       {} as never,
-      withRequestStateTail(context, tail),
+      toTranscriptContext(withRequestStateTail(context, tail)),
     );
     expect((await stream.result()).stopReason).toBe('stop');
     const request = mocks.streamLLM.mock.calls[0]![0];
@@ -107,7 +108,7 @@ describe('host-only request state tail', () => {
     const context = withRequestStateTail(raw, 'revision=7; approved=false');
     const stream = await createCallLlmStreamFn({ languageModel: {} as never })(
       {} as never,
-      context,
+      toTranscriptContext(context),
     );
     await stream.result();
     const request = mocks.streamLLM.mock.calls[0]![0];

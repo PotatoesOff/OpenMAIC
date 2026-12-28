@@ -18,7 +18,7 @@
  * roster prompt block is always present.
  */
 import type { AgentEvent, AgentMessage } from '@earendil-works/pi-agent-core';
-import { InMemorySessionRepo, Session } from '@earendil-works/pi-agent-core';
+import { InMemorySessionRepo, Session } from '@/lib/pi-harness';
 import type { AgentSessionMaterial, ClaimedAgentSession } from '@openmaic/storage';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 

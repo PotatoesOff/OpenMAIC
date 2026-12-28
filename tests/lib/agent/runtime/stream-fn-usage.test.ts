@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({ streamLLM: vi.fn() }));
 vi.mock('@/lib/ai/llm', () => ({ streamLLM: mocks.streamLLM }));
 
 import { createCallLlmStreamFn } from '@/lib/agent/runtime/stream-fn';
+import { toTranscriptContext } from '@/lib/agent/runtime/pi-context';
 
 describe('createCallLlmStreamFn usage', () => {
   beforeEach(() => mocks.streamLLM.mockReset());
@@ -31,7 +32,7 @@ describe('createCallLlmStreamFn usage', () => {
 
     const stream = await streamFn(
       {} as never,
-      { systemPrompt: 'test', messages: [], tools: [] },
+      toTranscriptContext({ systemPrompt: 'test', messages: [], tools: [] }),
       {},
     );
     const message = await stream.result();

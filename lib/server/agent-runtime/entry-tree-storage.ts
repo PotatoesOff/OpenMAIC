@@ -1,11 +1,11 @@
+import { type AgentMessage } from '@earendil-works/pi-agent-core';
 import {
   Session,
   SessionError,
-  type AgentMessage,
   type SessionMetadata,
   type SessionStorage,
   type SessionTreeEntry,
-} from '@earendil-works/pi-agent-core';
+} from '@/lib/pi-harness';
 import {
   AGENT_SESSION_LIFECYCLE,
   AgentSessionEntryTreeError,

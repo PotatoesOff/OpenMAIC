@@ -17,6 +17,7 @@ import { resolveAgentDriverModel } from '@/lib/server/agent-runtime/agent-driver
 import { createCallLlmStreamFn } from '@/lib/agent/runtime/stream-fn';
 import { teachingModelBudget } from '@/lib/server/pbl-v3/context-budget';
 import { createTeachingContextProjection } from '@/lib/server/pbl-v3/context-projection';
+import { toTranscriptContext } from '@/lib/agent/runtime/pi-context';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -92,9 +93,12 @@ it.each([8192, undefined])(
       thinkingConfig: { mode: 'disabled' },
     });
     const result = await (
-      await stream(target.piModel, {
-        messages: [{ role: 'user', content: 'Continue.', timestamp: 0 }],
-      })
+      await stream(
+        target.piModel,
+        toTranscriptContext({
+          messages: [{ role: 'user', content: 'Continue.', timestamp: 0 }],
+        }),
+      )
     ).result();
     expect(result.stopReason).toBe('stop');
     expect(result.content).toContainEqual({ type: 'text', text: 'Recovered on backup.' });
