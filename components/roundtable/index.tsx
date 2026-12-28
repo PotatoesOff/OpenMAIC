@@ -921,7 +921,7 @@ export function Roundtable({
                 ease: 'easeOut',
               }}
               className={cn(
-               'bottom-20 -translate-x-1/2 z-[50] bg-gray-100/80 dark:bg-gray-800/80 text-gray-700 dark:text-white px-3.5 py-1.5 rounded-full text-xs font-medium pointer-events-none',
+                'bottom-20 -translate-x-1/2 z-[50] bg-gray-100/80 dark:bg-gray-800/80 text-gray-700 dark:text-white px-3.5 py-1.5 rounded-full text-xs font-medium pointer-events-none',
                 overStage ? 'absolute left-1/2' : 'fixed',
               )}
               style={
@@ -1215,9 +1215,9 @@ export function Roundtable({
                         className={cn(
                           'absolute inset-0 rounded-full border-2 transition-all duration-300',
                           isCueUser
-                            ?'border-amber-500 animate-pulse'
+                            ? 'border-amber-500 animate-pulse'
                             : activeRole === 'user' || isInputOpen
-                              ?'border-purple-500'
+                              ? 'border-purple-500'
                               : 'border-gray-300/40 dark:border-white/20 group-hover:border-purple-400/50',
                         )}
                       />
@@ -1356,8 +1356,8 @@ export function Roundtable({
           // Its height moves with the fold, not with the drag that sizes it.
           'w-full flex flex-col relative z-10 transition-[height,background-color,border-color] duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)] data-[dragging=true]:transition-none motion-reduce:transition-none',
           isPresenting && !controlsVisible
-            ?'border-t border-transparent bg-transparent'
-            :'border-t border-n-line bg-background',
+            ? 'border-t border-transparent bg-transparent'
+            : 'border-t border-n-line bg-background',
         )}
       >
         {/* One edge in both states, so a fold mid-drag keeps the same handle under the pointer. */}
@@ -1411,7 +1411,7 @@ export function Roundtable({
                           className={cn(
                             'absolute inset-0 rounded-full border-2 transition-all duration-500',
                             activeRole === 'teacher'
-                              ?'border-purple-500 dark:border-purple-400'
+                              ? 'border-purple-500 dark:border-purple-400'
                               : 'border-gray-200 dark:border-gray-700 group-hover:border-purple-300 dark:group-hover:border-purple-600',
                           )}
                         />
@@ -1433,7 +1433,7 @@ export function Roundtable({
 
                       <span
                         className={cn(
-                         'max-w-[80px] truncate px-1.5 py-0.5 rounded text-xs font-medium border transition-all duration-300 bg-white/90 dark:bg-gray-800/90',
+                          'max-w-[80px] truncate px-1.5 py-0.5 rounded text-xs font-medium border transition-all duration-300 bg-white/90 dark:bg-gray-800/90',
                           activeRole === 'teacher' && !speakingStudent
                             ? 'text-purple-600 dark:text-purple-400 border-purple-200 dark:border-purple-700'
                             : 'text-gray-400 dark:text-gray-500 border-gray-100 dark:border-gray-700 group-hover:text-purple-500 dark:group-hover:text-purple-400 group-hover:border-purple-200 dark:group-hover:border-purple-600',
@@ -1591,10 +1591,10 @@ export function Roundtable({
                         onClick={handleSendMessage}
                         disabled={isSendCooldown}
                         className={cn(
-                         'p-2.5 text-white rounded-xl transition mb-0.5 shrink-0',
+                          'p-2.5 text-white rounded-xl transition mb-0.5 shrink-0',
                           isSendCooldown
-                            ?'bg-gray-400 dark:bg-gray-600 cursor-not-allowed'
-                            :'bg-purple-600 hover:bg-purple-700 dark:bg-purple-500 dark:hover:bg-purple-600',
+                            ? 'bg-gray-400 dark:bg-gray-600 cursor-not-allowed'
+                            : 'bg-purple-600 hover:bg-purple-700 dark:bg-purple-500 dark:hover:bg-purple-600',
                         )}
                       >
                         {isSendCooldown ? (
@@ -1773,10 +1773,10 @@ export function Roundtable({
                             ease: 'easeInOut',
                           }}
                           className={cn(
-                           'relative w-11 h-11 rounded-full flex items-center justify-center cursor-pointer active:scale-95 z-10 bg-gradient-to-br',
+                            'relative w-11 h-11 rounded-full flex items-center justify-center cursor-pointer active:scale-95 z-10 bg-gradient-to-br',
                             asrEnabled
-                              ?'from-amber-400 to-orange-500 dark:from-amber-500 dark:to-orange-600'
-                              :'from-purple-400 to-indigo-500 dark:from-purple-500 dark:to-indigo-600',
+                              ? 'from-amber-400 to-orange-500 dark:from-amber-500 dark:to-orange-600'
+                              : 'from-purple-400 to-indigo-500 dark:from-purple-500 dark:to-indigo-600',
                           )}
                         >
                           {asrEnabled ? (
@@ -1868,7 +1868,7 @@ export function Roundtable({
                   >
                     {/* On wide stages the width stops short of the centered mic cue */}
                     {suggestedReplies(
-                     'w-full @[36rem]:w-[min(420px,calc(50%-3.5rem))] max-h-[var(--dock-bubble-max,110px)] @max-[36rem]:pl-2 @max-[36rem]:pr-3',
+                      'w-full @[36rem]:w-[min(420px,calc(50%-3.5rem))] max-h-[var(--dock-bubble-max,110px)] @max-[36rem]:pl-2 @max-[36rem]:pr-3',
                     )}
                   </motion.div>
                 ) : bubbleRole ? (
@@ -1913,17 +1913,16 @@ export function Roundtable({
                           onPlayPause?.();
                         }}
                         className={cn(
-                         'relative px-4 pt-2 pb-3 rounded-lg text-[15px] leading-relaxed transition-all [[data-dragging=true]_&]:transition-none border w-[min(var(--dock-bubble-width,420px),calc(100%-3rem))] group/bubble flex flex-col min-h-[var(--dock-bubble-min,0px)] max-h-[var(--dock-bubble-max,110px)]',
+                          'relative px-4 pt-2 pb-3 rounded-lg text-[15px] leading-relaxed transition-all [[data-dragging=true]_&]:transition-none border w-[min(var(--dock-bubble-width,420px),calc(100%-3rem))] group/bubble flex flex-col min-h-[var(--dock-bubble-min,0px)] max-h-[var(--dock-bubble-max,110px)]',
                           bubbleRole === 'teacher' ? 'pl-4 pr-10' : 'pl-4 pr-10',
                           bubbleRole === 'user'
-                            ?'bg-purple-600/95 dark:bg-purple-500/95 border-purple-400/40 dark:border-purple-300/40 text-white rounded-br-sm'
+                            ? 'bg-purple-600/95 dark:bg-purple-500/95 border-purple-400/40 dark:border-purple-300/40 text-white rounded-br-sm'
                             : bubbleRole === 'agent'
                               ? cn(
-                                 'bg-blue-50/95 dark:bg-blue-950/60 border-blue-200/60 dark:border-blue-800/60 text-gray-700 dark:text-gray-200 rounded-br-sm',
-                                  (isInLiveFlow || isTopicPending) &&
-                                   'cursor-pointer',
+                                  'bg-blue-50/95 dark:bg-blue-950/60 border-blue-200/60 dark:border-blue-800/60 text-gray-700 dark:text-gray-200 rounded-br-sm',
+                                  (isInLiveFlow || isTopicPending) && 'cursor-pointer',
                                 )
-                              :'bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700 text-gray-700 dark:text-gray-200 rounded-bl-sm cursor-pointer',
+                              : 'bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700 text-gray-700 dark:text-gray-200 rounded-bl-sm cursor-pointer',
                         )}
                       >
                         {bubbleRole &&
@@ -1944,7 +1943,7 @@ export function Roundtable({
                               >
                                 <div
                                   className={cn(
-                                   'w-6 h-6 rounded-full overflow-hidden border-2',
+                                    'w-6 h-6 rounded-full overflow-hidden border-2',
                                     bubbleRole === 'user'
                                       ? 'border-purple-400 dark:border-purple-500'
                                       : bubbleRole === 'agent'
@@ -2208,7 +2207,7 @@ export function Roundtable({
                                 className={cn(
                                   'absolute inset-0 rounded-full border-2 transition-all duration-300',
                                   isSpeaking
-                                    ?'border-purple-500 dark:border-purple-400'
+                                    ? 'border-purple-500 dark:border-purple-400'
                                     : 'border-white dark:border-gray-700',
                                 )}
                               />
@@ -2350,11 +2349,11 @@ export function Roundtable({
                       }}
                       disabled={!asrEnabled}
                       className={cn(
-                       'w-8 h-8 rounded-full border flex items-center justify-center transition-all active:scale-95',
+                        'w-8 h-8 rounded-full border flex items-center justify-center transition-all active:scale-95',
                         !asrEnabled
                           ? 'bg-gray-100 dark:bg-gray-800/50 text-gray-300 dark:text-gray-600 border-gray-200 dark:border-gray-700 cursor-not-allowed'
                           : isVoiceOpen
-                            ?'bg-purple-600 dark:bg-purple-500 border-purple-600 dark:border-purple-500 text-white'
+                            ? 'bg-purple-600 dark:bg-purple-500 border-purple-600 dark:border-purple-500 text-white'
                             : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-400 dark:text-gray-500 hover:bg-purple-50 dark:hover:bg-purple-900/20 hover:text-purple-600 dark:hover:text-purple-400 hover:border-purple-200 dark:hover:border-purple-700',
                       )}
                     >
@@ -2370,9 +2369,9 @@ export function Roundtable({
                         handleToggleInput();
                       }}
                       className={cn(
-                       'w-8 h-8 rounded-full border flex items-center justify-center transition-all active:scale-95',
+                        'w-8 h-8 rounded-full border flex items-center justify-center transition-all active:scale-95',
                         isInputOpen
-                          ?'bg-purple-600 dark:bg-purple-500 border-purple-600 dark:border-purple-500 text-white'
+                          ? 'bg-purple-600 dark:bg-purple-500 border-purple-600 dark:border-purple-500 text-white'
                           : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-400 dark:text-gray-500 hover:bg-purple-50 dark:hover:bg-purple-900/20 hover:text-purple-600 dark:hover:text-purple-400 hover:border-purple-200 dark:hover:border-purple-700',
                       )}
                     >
@@ -2402,9 +2401,9 @@ export function Roundtable({
                     className={cn(
                       'absolute inset-0 rounded-full border-2 transition-all duration-300',
                       isCueUser
-                        ?'border-amber-500 dark:border-amber-400 animate-pulse'
+                        ? 'border-amber-500 dark:border-amber-400 animate-pulse'
                         : activeRole === 'user' || isInputOpen
-                          ?'border-purple-600 dark:border-purple-400'
+                          ? 'border-purple-600 dark:border-purple-400'
                           : 'border-white dark:border-gray-700 group-hover:border-purple-200 dark:group-hover:border-purple-600',
                     )}
                   />

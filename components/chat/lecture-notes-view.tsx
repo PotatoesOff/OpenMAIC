@@ -99,12 +99,8 @@ export function LectureNotesView({
   if (notes.length === 0) {
     return (
       <div className="h-full flex flex-col items-center justify-center text-center p-6">
-        <p className="text-sm font-medium text-n-ink">
-          {t('chat.lectureNotes.empty')}
-        </p>
-        <p className="text-xs text-n-ink-2 mt-1">
-          {t('chat.lectureNotes.emptyHint')}
-        </p>
+        <p className="text-sm font-medium text-n-ink">{t('chat.lectureNotes.empty')}</p>
+        <p className="text-xs text-n-ink-2 mt-1">{t('chat.lectureNotes.emptyHint')}</p>
       </div>
     );
   }
@@ -132,10 +128,7 @@ export function LectureNotesView({
             {/* Page label row */}
             <div className="flex items-center gap-2 mb-1.5">
               <span
-                className={cn(
-                  'text-xs font-medium',
-                  isCurrent ? 'text-n-blue' : 'text-n-ink-2',
-                )}
+                className={cn('text-xs font-medium', isCurrent ? 'text-n-blue' : 'text-n-ink-2')}
               >
                 {pageLabel}
               </span>
@@ -147,9 +140,7 @@ export function LectureNotesView({
             </div>
 
             {/* Scene title */}
-            <h4 className="text-lg font-semibold text-n-ink mb-2 leading-7">
-              {note.sceneTitle}
-            </h4>
+            <h4 className="text-lg font-semibold text-n-ink mb-2 leading-7">{note.sceneTitle}</h4>
 
             {/* Ordered items: spotlight/laser inline at sentence start, discussion as card */}
             <div className="space-y-1">
@@ -207,10 +198,11 @@ export function LectureNotesView({
                         key={i}
                         className="my-2 flex items-start gap-2 rounded-md bg-n-pink-bg px-3 py-2"
                       >
-                        <MessageSquare className="size-4 text-n-ink-2 shrink-0 mt-0.5" strokeWidth={1.75} />
-                        <span className="text-sm leading-6 text-n-ink">
-                          {row.label}
-                        </span>
+                        <MessageSquare
+                          className="size-4 text-n-ink-2 shrink-0 mt-0.5"
+                          strokeWidth={1.75}
+                        />
+                        <span className="text-sm leading-6 text-n-ink">{row.label}</span>
                       </div>
                     );
                   }
@@ -263,10 +255,7 @@ export function LectureNotesView({
                     );
                   }
                   return (
-                    <p
-                      key={i}
-                      className="text-[15px] leading-6 text-n-ink"
-                    >
+                    <p key={i} className="text-[15px] leading-6 text-n-ink">
                       {content}
                     </p>
                   );

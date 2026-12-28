@@ -280,10 +280,7 @@ export const StationNode = forwardRef<
         'absolute rounded-[10px] border bg-card text-card-foreground transition-[border-color,background-color,opacity] duration-500',
         root ? 'px-2.5 pb-2.5 pt-3' : 'px-2 pb-2 pt-2.5',
         lit
-          ? cn(
-              'border-border shadow-[0_1px_2px_rgb(0_0_0/0.05),0_4px_12px_-2px_rgb(0_0_0/0.06)]',
-              root && 'border-primary/40',
-            )
+          ? cn('border-border', root && 'border-primary/40')
           : 'border-dashed border-border bg-card/60',
       )}
       style={{ left: x, top: y, width }}

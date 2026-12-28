@@ -769,8 +769,7 @@ export function ClassicHomePage({ maxDocumentBytes }: { maxDocumentBytes: number
                 }}
                 className={cn(
                   'w-full px-2 h-8 rounded-md text-left text-sm hover:bg-n-hover transition-colors flex items-center gap-2',
-                  theme === 'light' &&
-                    'bg-n-hover font-medium',
+                  theme === 'light' && 'bg-n-hover font-medium',
                 )}
               >
                 <Sun className="w-4 h-4" />
@@ -783,8 +782,7 @@ export function ClassicHomePage({ maxDocumentBytes }: { maxDocumentBytes: number
                 }}
                 className={cn(
                   'w-full px-2 h-8 rounded-md text-left text-sm hover:bg-n-hover transition-colors flex items-center gap-2',
-                  theme === 'dark' &&
-                    'bg-n-hover font-medium',
+                  theme === 'dark' && 'bg-n-hover font-medium',
                 )}
               >
                 <Moon className="w-4 h-4" />
@@ -797,8 +795,7 @@ export function ClassicHomePage({ maxDocumentBytes }: { maxDocumentBytes: number
                 }}
                 className={cn(
                   'w-full px-2 h-8 rounded-md text-left text-sm hover:bg-n-hover transition-colors flex items-center gap-2',
-                  theme === 'system' &&
-                    'bg-n-hover font-medium',
+                  theme === 'system' && 'bg-n-hover font-medium',
                 )}
               >
                 <Monitor className="w-4 h-4" />
@@ -983,7 +980,7 @@ export function ClassicHomePage({ maxDocumentBytes }: { maxDocumentBytes: number
                 className={cn(
                   'home-send shrink-0 h-8 rounded-lg flex items-center justify-center gap-1.5 transition-all px-3',
                   canGenerate && !preparingGenerate
-                    ?'bg-primary text-primary-foreground hover:opacity-90 cursor-pointer'
+                    ? 'bg-primary text-primary-foreground hover:opacity-90 cursor-pointer'
                     : 'bg-muted text-muted-foreground/40 cursor-not-allowed',
                 )}
               >
@@ -1032,7 +1029,7 @@ export function ClassicHomePage({ maxDocumentBytes }: { maxDocumentBytes: number
                   className={cn(
                     'inline-flex h-7 items-center gap-2 rounded-full border px-2.5 text-[11px] font-medium transition-colors',
                     form.vocationalTestMode
-                      ?'border-cyan-400/70 bg-cyan-50 text-cyan-700 dark:bg-cyan-950/40 dark:text-cyan-300'
+                      ? 'border-cyan-400/70 bg-cyan-50 text-cyan-700 dark:bg-cyan-950/40 dark:text-cyan-300'
                       : 'border-border/70 bg-background/70 text-muted-foreground hover:border-cyan-300/60 hover:text-cyan-700 dark:hover:text-cyan-300',
                   )}
                 >
@@ -1212,7 +1209,7 @@ export function ClassicHomePage({ maxDocumentBytes }: { maxDocumentBytes: number
                 >
                   <InputGroup
                     className={cn(
-                     'h-7 text-[12px] rounded-full bg-muted/40 border-transparent shadow-none',
+                      'h-7 text-[12px] rounded-full bg-muted/40 border-transparent shadow-none',
                       'transition-colors',
                       'hover:bg-muted/60',
                       'has-[[data-slot=input-group-control]:focus-visible]:bg-muted/60',
@@ -2107,7 +2104,7 @@ function ClassroomCard({
                 aria-label={modeBadgeLabel}
                 onClick={(e) => e.stopPropagation()}
                 className={cn(
-                 'absolute bottom-2 left-2 inline-flex items-center justify-center size-5 rounded-full bg-white/70 dark:bg-slate-900/60 z-10',
+                  'absolute bottom-2 left-2 inline-flex items-center justify-center size-5 rounded-full bg-white/70 dark:bg-slate-900/60 z-10',
                   isTaskEngineMode
                     ? 'text-amber-600 dark:text-amber-300 ring-1 ring-amber-500/35'
                     : 'text-cyan-600 dark:text-cyan-300 ring-1 ring-cyan-500/30',

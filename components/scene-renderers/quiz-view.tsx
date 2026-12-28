@@ -4,14 +4,7 @@ import { emitQuizReviewed } from '@/lib/classroom/quiz-reviewed';
 import { memo, useState, useMemo, useEffect, useRef, useSyncExternalStore } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { answerIncludesOption } from '@/lib/quiz/grading';
-import {
-  CheckCircle2,
-  XCircle,
-  RotateCcw,
-  ChevronRight,
-  Check,
-  Loader2,
-} from 'lucide-react';
+import { CheckCircle2, XCircle, RotateCcw, ChevronRight, Check, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/hooks/use-i18n';
 import type { QuizQuestion } from '@/lib/types/stage';
@@ -212,11 +205,7 @@ function MultipleChoiceQuestion({
 
   return (
     <QuestionCard question={question} index={index} result={result}>
-      {!isReview && (
-        <p className="text-xs text-n-ink-2">
-          {t('quiz.multipleChoiceHint')}
-        </p>
-      )}
+      {!isReview && <p className="text-xs text-n-ink-2">{t('quiz.multipleChoiceHint')}</p>}
       <div className="grid gap-1.5">
         {question.options?.map((opt) => {
           const isSelected = selected.includes(opt.value);
@@ -313,9 +302,7 @@ function ShortAnswerQuestion({
             {value ? (
               <QuizMathText text={value} />
             ) : (
-              <span className="text-n-ink-2">
-                {t('quiz.notAnswered')}
-              </span>
+              <span className="text-n-ink-2">{t('quiz.notAnswered')}</span>
             )}
           </div>
           {result.comment && (
@@ -368,7 +355,9 @@ function QuestionCard({
         </p>
         {isReview && (
           <span className="shrink-0 text-xs font-medium">
-            {result.status === 'correct' && <span className="text-n-green">{t('quiz.correct')}</span>}
+            {result.status === 'correct' && (
+              <span className="text-n-green">{t('quiz.correct')}</span>
+            )}
             {result.status === 'incorrect' && (
               <span className="text-n-red">{t('quiz.incorrect')}</span>
             )}
@@ -412,7 +401,8 @@ function ScoreBanner({
   const correctCount = results.filter((r) => r.status === 'correct').length;
   const incorrectCount = results.filter((r) => r.status === 'incorrect').length;
 
-  const label = pct >= 80 ? t('quiz.excellent') : pct >= 60 ? t('quiz.keepGoing') : t('quiz.needsReview');
+  const label =
+    pct >= 80 ? t('quiz.excellent') : pct >= 60 ? t('quiz.keepGoing') : t('quiz.needsReview');
 
   return (
     <div className="flex flex-col gap-2 border-b border-n-line pb-5">
@@ -631,10 +621,31 @@ function QuizPage(props: QuizViewProps) {
             {/* Questions */}
             <div className="flex-1 overflow-y-auto px-6 py-8">
               <div className="mx-auto flex max-w-2xl flex-col gap-9">
-              {questions.map((q, i) => {
-                if (q.type === 'single') {
+                {questions.map((q, i) => {
+                  if (q.type === 'single') {
+                    return (
+                      <SingleChoiceQuestion
+                        key={q.id}
+                        question={q}
+                        index={i}
+                        value={answers[q.id] as string | undefined}
+                        onChange={(v) => session.setAnswer(q.id, v)}
+                      />
+                    );
+                  }
+                  if (q.type === 'multiple') {
+                    return (
+                      <MultipleChoiceQuestion
+                        key={q.id}
+                        question={q}
+                        index={i}
+                        value={answers[q.id] as string[] | undefined}
+                        onChange={(v) => session.setAnswer(q.id, v)}
+                      />
+                    );
+                  }
                   return (
-                    <SingleChoiceQuestion
+                    <ShortAnswerQuestion
                       key={q.id}
                       question={q}
                       index={i}
@@ -642,28 +653,7 @@ function QuizPage(props: QuizViewProps) {
                       onChange={(v) => session.setAnswer(q.id, v)}
                     />
                   );
-                }
-                if (q.type === 'multiple') {
-                  return (
-                    <MultipleChoiceQuestion
-                      key={q.id}
-                      question={q}
-                      index={i}
-                      value={answers[q.id] as string[] | undefined}
-                      onChange={(v) => session.setAnswer(q.id, v)}
-                    />
-                  );
-                }
-                return (
-                  <ShortAnswerQuestion
-                    key={q.id}
-                    question={q}
-                    index={i}
-                    value={answers[q.id] as string | undefined}
-                    onChange={(v) => session.setAnswer(q.id, v)}
-                  />
-                );
-              })}
+                })}
               </div>
             </div>
           </motion.div>
@@ -715,18 +705,43 @@ function QuizPage(props: QuizViewProps) {
             {/* Results */}
             <div className="flex-1 overflow-y-auto px-6 py-8">
               <div className="mx-auto flex max-w-2xl flex-col gap-9">
-              <ScoreBanner score={score.earned} total={score.total} results={results} />
-              <UngradedNotice
-                results={results}
-                failure={failure}
-                onGradeAgain={() => void session.gradeAgain()}
-              />
+                <ScoreBanner score={score.earned} total={score.total} results={results} />
+                <UngradedNotice
+                  results={results}
+                  failure={failure}
+                  onGradeAgain={() => void session.gradeAgain()}
+                />
 
-              {questions.map((q, i) => {
-                const r = resultMap[q.id];
-                if (q.type === 'single') {
+                {questions.map((q, i) => {
+                  const r = resultMap[q.id];
+                  if (q.type === 'single') {
+                    return (
+                      <SingleChoiceQuestion
+                        key={q.id}
+                        question={q}
+                        index={i}
+                        value={answers[q.id] as string | undefined}
+                        onChange={() => {}}
+                        disabled
+                        result={r}
+                      />
+                    );
+                  }
+                  if (q.type === 'multiple') {
+                    return (
+                      <MultipleChoiceQuestion
+                        key={q.id}
+                        question={q}
+                        index={i}
+                        value={answers[q.id] as string[] | undefined}
+                        onChange={() => {}}
+                        disabled
+                        result={r}
+                      />
+                    );
+                  }
                   return (
-                    <SingleChoiceQuestion
+                    <ShortAnswerQuestion
                       key={q.id}
                       question={q}
                       index={i}
@@ -736,32 +751,7 @@ function QuizPage(props: QuizViewProps) {
                       result={r}
                     />
                   );
-                }
-                if (q.type === 'multiple') {
-                  return (
-                    <MultipleChoiceQuestion
-                      key={q.id}
-                      question={q}
-                      index={i}
-                      value={answers[q.id] as string[] | undefined}
-                      onChange={() => {}}
-                      disabled
-                      result={r}
-                    />
-                  );
-                }
-                return (
-                  <ShortAnswerQuestion
-                    key={q.id}
-                    question={q}
-                    index={i}
-                    value={answers[q.id] as string | undefined}
-                    onChange={() => {}}
-                    disabled
-                    result={r}
-                  />
-                );
-              })}
+                })}
               </div>
             </div>
           </motion.div>

@@ -449,10 +449,7 @@ export function GenerationToolbar({
             <TooltipTrigger asChild>
               <button
                 onClick={() => onSettingsOpen(setupSection)}
-                className={cn(
-                  pillCls,
-                  'bg-n-yellow-bg text-n-ink hover:bg-n-yellow-bg/80',
-                )}
+                className={cn(pillCls, 'bg-n-yellow-bg text-n-ink hover:bg-n-yellow-bg/80')}
               >
                 <Bot className="size-4" strokeWidth={1.75} />
                 <span>{t('toolbar.configureProvider')}</span>

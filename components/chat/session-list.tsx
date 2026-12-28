@@ -96,7 +96,7 @@ export function SessionList({
             className={cn(
               'rounded-xl border transition-all duration-500 overflow-hidden',
               isActive
-                ?'border-purple-200 dark:border-purple-700 bg-purple-50/30 dark:bg-purple-900/20'
+                ? 'border-purple-200 dark:border-purple-700 bg-purple-50/30 dark:bg-purple-900/20'
                 : 'border-gray-100 dark:border-gray-800 bg-white/50 dark:bg-gray-800/50',
             )}
           >

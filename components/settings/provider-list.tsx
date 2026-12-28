@@ -52,16 +52,14 @@ export function ProviderList({
                 onClick={() => onSelect(provider.id)}
                 aria-pressed={active}
                 className={cn(
-                  'group flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors',
-                  active
-                    ? 'bg-background shadow-sm ring-1 ring-primary/60'
-                    : 'hover:bg-background/60',
+                  'group flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors',
+                  active ? 'bg-n-sel' : 'hover:bg-n-hover',
                 )}
               >
                 <span
                   className={cn(
-                    'flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full transition-colors',
-                    active ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground',
+                    'flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md transition-colors',
+                    'bg-background text-n-ink-2 border border-n-line',
                   )}
                 >
                   {provider.icon ? (

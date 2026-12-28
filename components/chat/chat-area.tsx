@@ -381,7 +381,7 @@ export const ChatArea = forwardRef<ChatAreaRef, ChatAreaProps>(
           transition: isDragging ? 'none' : 'width 0.3s ease',
         }}
         className={cn(
-         'bg-background border-l border-n-line flex flex-col shrink-0 z-20 relative overflow-visible',
+          'bg-background border-l border-n-line flex flex-col shrink-0 z-20 relative overflow-visible',
           className,
         )}
       >
@@ -414,7 +414,7 @@ export const ChatArea = forwardRef<ChatAreaRef, ChatAreaProps>(
                   {/* Amber pulse dot when there's an active chat session and user is on Notes tab */}
                   {hasActiveChatSession && activeTab === 'lecture' && (
                     <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
-                                            <span className="relative inline-flex rounded-full h-2 w-2 bg-n-blue" />
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-n-blue" />
                     </span>
                   )}
                 </TabsTrigger>
@@ -468,12 +468,8 @@ export const ChatArea = forwardRef<ChatAreaRef, ChatAreaProps>(
               >
                 {chatSessions.length === 0 ? (
                   <div className="h-full flex flex-col items-center justify-center text-center p-6">
-                    <p className="text-sm font-medium text-n-ink">
-                      {t('chat.noConversations')}
-                    </p>
-                    <p className="text-xs text-n-ink-2 mt-1">
-                      {t('chat.startConversation')}
-                    </p>
+                    <p className="text-sm font-medium text-n-ink">{t('chat.noConversations')}</p>
+                    <p className="text-xs text-n-ink-2 mt-1">{t('chat.startConversation')}</p>
                   </div>
                 ) : (
                   <>

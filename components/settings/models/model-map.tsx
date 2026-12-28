@@ -617,7 +617,7 @@ export function ModelMap({
       <div
         role="group"
         aria-label={t(`${MS}.map.zoom`)}
-        className="absolute bottom-3 left-3 z-[1] flex items-center gap-0.5 rounded-[10px] border bg-card p-[3px] shadow-sm"
+        className="absolute bottom-3 left-3 z-[1] flex items-center gap-0.5 rounded-[10px] border bg-card p-[3px]"
       >
         <ZoomButton label={t(`${MS}.map.zoomOut`)} onClick={() => zoomBy(1 / 1.2)}>
           <Minus className="size-4" />

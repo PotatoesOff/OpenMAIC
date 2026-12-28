@@ -73,7 +73,9 @@ export function SceneSidebar({
           >
             <div
               className="h-full rounded-full bg-n-blue transition-[width]"
-              style={{ width: `${scenes.length ? ((currentIndex + 1) / scenes.length) * 100 : 0}%` }}
+              style={{
+                width: `${scenes.length ? ((currentIndex + 1) / scenes.length) * 100 : 0}%`,
+              }}
             />
           </div>
         </div>

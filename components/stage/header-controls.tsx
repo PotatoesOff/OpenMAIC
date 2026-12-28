@@ -584,11 +584,7 @@ export function HeaderControls({
   return (
     <div className={cn('flex items-center', compact ? 'gap-2 sm:gap-3' : 'gap-4')}>
       {showGlobalControls ? (
-        <div
-          className={cn(
-            'shrink-0 flex items-center gap-0.5',
-          )}
-        >
+        <div className={cn('shrink-0 flex items-center gap-0.5')}>
           {/* Language — Radix DropdownMenu so its menu portals to body
             and never gets clipped by an ancestor's overflow-hidden. */}
           <LanguageSwitcher />
@@ -611,8 +607,7 @@ export function HeaderControls({
                 onSelect={() => setTheme('light')}
                 className={cn(
                   'cursor-pointer gap-2',
-                  theme === 'light' &&
-                    'bg-n-hover text-n-ink font-medium',
+                  theme === 'light' && 'bg-n-hover text-n-ink font-medium',
                 )}
               >
                 <Sun className="w-4 h-4" />
@@ -622,8 +617,7 @@ export function HeaderControls({
                 onSelect={() => setTheme('dark')}
                 className={cn(
                   'cursor-pointer gap-2',
-                  theme === 'dark' &&
-                    'bg-n-hover text-n-ink font-medium',
+                  theme === 'dark' && 'bg-n-hover text-n-ink font-medium',
                 )}
               >
                 <Moon className="w-4 h-4" />
@@ -633,8 +627,7 @@ export function HeaderControls({
                 onSelect={() => setTheme('system')}
                 className={cn(
                   'cursor-pointer gap-2',
-                  theme === 'system' &&
-                    'bg-n-hover text-n-ink font-medium',
+                  theme === 'system' && 'bg-n-hover text-n-ink font-medium',
                 )}
               >
                 <Monitor className="w-4 h-4" />

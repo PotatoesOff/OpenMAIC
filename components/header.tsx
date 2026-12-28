@@ -105,10 +105,7 @@ export function Header({
               CommandBar title during the cross-fade. */}
           {mode !== 'edit' && (
             <div className="flex items-center gap-2 min-w-0">
-              <h1
-                className="text-sm font-medium text-n-ink truncate"
-                suppressHydrationWarning
-              >
+              <h1 className="text-sm font-medium text-n-ink truncate" suppressHydrationWarning>
                 {currentSceneTitle || t('common.loading')}
               </h1>
             </div>
