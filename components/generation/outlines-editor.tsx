@@ -238,9 +238,9 @@ export function OutlinesEditor({
       initial={{ rotate: 0 }}
       animate={{ rotate: 0 }}
       className={cn(
-        'relative overflow-hidden rounded-3xl border border-border/40',
-        'bg-white/85 shadow-[0_30px_80px_-30px_rgba(15,23,42,0.25)] backdrop-blur-xl',
-        'dark:border-white/5 dark:bg-slate-950/70 dark:shadow-[0_30px_80px_-30px_rgba(0,0,0,0.6)]',
+       'relative overflow-hidden rounded-xl border border-border/40',
+       'bg-white/85',
+       'dark:border-white/5 dark:bg-slate-950/70',
       )}
     >
       {/* Soft gradient wash */}
@@ -402,7 +402,7 @@ export function OutlinesEditor({
           <Button
             onClick={onConfirm}
             disabled={isLoading || isStreaming || outlines.length === 0 || blockingCount > 0}
-            className="rounded-full px-6 shadow-lg shadow-blue-500/20"
+            className="rounded-full px-6"
           >
             {isLoading ? (
               <>
@@ -527,7 +527,7 @@ function SceneRow({
         if (sourceId) onDrop(sourceId);
       }}
       className={cn(
-        'group/scene relative rounded-2xl px-3 py-3.5 transition-colors md:px-4',
+       'group/scene relative rounded-lg px-3 py-3.5 transition-colors md:px-4',
         'hover:bg-slate-50/60 dark:hover:bg-slate-800/30',
         'focus-within:bg-slate-50/80 dark:focus-within:bg-slate-800/40',
         isDragging && 'opacity-40',
@@ -958,8 +958,8 @@ function InsertDivider({
             'relative flex items-center justify-center rounded-full text-white transition-all',
             // Edge: smaller, neutral, no shadow until hover; between: full blue badge
             isEdge
-              ? 'size-4 bg-muted-foreground/60 group-hover/insert:size-5 group-hover/insert:bg-blue-500 group-hover/insert:shadow-md group-hover/insert:shadow-blue-500/30'
-              : 'size-5 bg-blue-500 shadow-md shadow-blue-500/30 group-hover/insert:scale-110',
+              ?'size-4 bg-muted-foreground/60 group-hover/insert:size-5 group-hover/insert:bg-blue-500 group-hover/insert:shadow-md group-hover/insert:shadow-blue-500/30'
+              :'size-5 bg-blue-500 group-hover/insert:scale-110',
           )}
         >
           <Plus className={cn('transition-all', isEdge ? 'size-2.5' : 'size-3')} />
@@ -1326,7 +1326,7 @@ function PblConfigDisclosure({
                   className={cn(
                     'rounded px-2 py-1 text-xs font-medium transition-colors',
                     active
-                      ? 'bg-background text-foreground shadow-sm'
+                      ?'bg-background text-foreground'
                       : 'text-muted-foreground hover:text-foreground',
                   )}
                 >

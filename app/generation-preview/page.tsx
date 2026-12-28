@@ -11,9 +11,9 @@
 import { useEffect, useMemo, useRef, useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'motion/react';
-import { Sparkles, AlertCircle, ArrowLeft, Bot, RefreshCw } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Bot, Check, Circle, Loader2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { Shimmer } from '@/components/ai-elements/shimmer';
 import { OutlinesEditor } from '@/components/generation/outlines-editor';
 import { TechnicalDetails } from '@/components/technical-details';
 import { cn } from '@/lib/utils';
@@ -40,6 +40,29 @@ import { ALL_STEPS } from './types';
 import { StepVisualizer } from '@/components/generation/step-visualizers';
 
 const log = createLogger('GenerationPreview');
+
+/** Where the run is: one thin segment per step, done in green, current in blue. */
+function StepBar({ steps, current }: { steps: { id: string }[]; current: number }) {
+  return (
+    <div
+      className="flex gap-1"
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={steps.length}
+      aria-valuenow={current + 1}
+    >
+      {steps.map((step, idx) => (
+        <div
+          key={step.id}
+          className={cn(
+            'h-1 flex-1 rounded-full',
+            idx < current ? 'bg-n-green' : idx === current ? 'bg-n-blue' : 'bg-n-line',
+          )}
+        />
+      ))}
+    </div>
+  );
+}
 
 /** The learner opened the outline review of this run (kept across a reload of the page). */
 function reviewIntentKey(runId: string): string {
@@ -290,11 +313,11 @@ function GenerationPreviewContent() {
   // The run cannot be read now; the page keeps trying, unless the sign-in has ended.
   if (runId && (status === 'error' || (signedOut && !view))) {
     return (
-      <div className="min-h-[100dvh] w-full bg-gradient-to-b from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 flex items-center justify-center p-4">
-        <Card className="p-8 max-w-md w-full">
+      <div className="min-h-[100dvh] w-full bg-background flex items-center justify-center p-4">
+        <div className="w-full max-w-md rounded-lg border border-n-line bg-card p-8">
           <div className="text-center space-y-4">
             {signedOut ? (
-              <AlertCircle className="size-12 text-muted-foreground mx-auto" />
+              <AlertCircle className="size-8 text-n-ink-3 mx-auto" />
             ) : (
               <div className="size-8 border-2 border-muted-foreground border-t-transparent rounded-full animate-spin mx-auto" />
             )}
@@ -307,7 +330,7 @@ function GenerationPreviewContent() {
               {t('generation.backToHome')}
             </Button>
           </div>
-        </Card>
+        </div>
       </div>
     );
   }
@@ -315,7 +338,7 @@ function GenerationPreviewContent() {
   // Still reading the run
   if (status === 'loading' && runId) {
     return (
-      <div className="min-h-[100dvh] w-full bg-gradient-to-b from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 flex items-center justify-center p-4">
+      <div className="min-h-[100dvh] w-full bg-background flex items-center justify-center p-4">
         <div className="text-center text-muted-foreground">
           <div className="size-8 border-2 border-current border-t-transparent rounded-full animate-spin mx-auto" />
         </div>
@@ -326,10 +349,10 @@ function GenerationPreviewContent() {
   // No run (or it was discarded)
   if (!view || status === 'missing' || view.state === 'ended') {
     return (
-      <div className="min-h-[100dvh] w-full bg-gradient-to-b from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 flex items-center justify-center p-4">
-        <Card className="p-8 max-w-md w-full">
+      <div className="min-h-[100dvh] w-full bg-background flex items-center justify-center p-4">
+        <div className="w-full max-w-md rounded-lg border border-n-line bg-card p-8">
           <div className="text-center space-y-4">
-            <AlertCircle className="size-12 text-muted-foreground mx-auto" />
+            <AlertCircle className="size-8 text-n-ink-3 mx-auto" />
             <h2 className="text-xl font-semibold">{t('generation.sessionNotFound')}</h2>
             <p className="text-sm text-muted-foreground">{t('generation.sessionNotFoundDesc')}</p>
             <Button onClick={() => router.push('/')} className="w-full">
@@ -337,7 +360,7 @@ function GenerationPreviewContent() {
               {t('generation.backToHome')}
             </Button>
           </div>
-        </Card>
+        </div>
       </div>
     );
   }
@@ -389,7 +412,7 @@ function GenerationPreviewContent() {
     const editorOutlines = editedOutlines ?? outlines;
 
     return (
-      <div className="min-h-[100dvh] w-full bg-gradient-to-b from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 flex flex-col items-center p-4 relative overflow-hidden">
+      <div className="min-h-[100dvh] w-full bg-background flex flex-col items-center p-4 relative overflow-hidden">
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -407,27 +430,13 @@ function GenerationPreviewContent() {
             animate={{ opacity: 1, y: 0 }}
             className="space-y-6"
           >
-            <div className="flex justify-center gap-2">
-              {steps.map((step, idx) => (
-                <div
-                  key={step.id}
-                  className={cn(
-                    'h-1.5 rounded-full transition-all duration-500',
-                    idx < outlineStepIndex
-                      ? 'w-1.5 bg-blue-500/30'
-                      : idx === outlineStepIndex
-                        ? 'w-8 bg-blue-500'
-                        : 'w-1.5 bg-muted/50',
-                  )}
-                />
-              ))}
-            </div>
+            <StepBar steps={steps} current={outlineStepIndex} />
 
-            <div className="max-w-2xl space-y-2 text-center mx-auto">
-              <h2 className="text-2xl font-bold tracking-tight">
+            <div className="max-w-2xl space-y-1 mx-auto">
+              <h2 className="text-2xl font-bold text-n-ink">
                 {t('generation.reviewOutlineTitle')}
               </h2>
-              <p className="text-muted-foreground text-sm md:text-base">
+              <p className="text-n-ink-2 text-sm">
                 {isOutlineStreaming
                   ? t('generation.reviewOutlineStreamingDesc')
                   : t('generation.reviewOutlineDesc')}
@@ -435,9 +444,9 @@ function GenerationPreviewContent() {
             </div>
 
             {error && (
-              <div className="mx-auto max-w-2xl rounded-md border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-300">
+              <div className="mx-auto max-w-2xl rounded-md bg-n-red-bg px-4 py-3 text-sm text-n-red">
                 {error}
-                <TechnicalDetails code={failure?.code} message={failure?.message} />
+                <TechnicalDetails code={failure?.code} message={failure?.message} align="start" />
               </div>
             )}
 
@@ -459,167 +468,129 @@ function GenerationPreviewContent() {
   }
 
   return (
-    <div className="min-h-[100dvh] w-full bg-gradient-to-b from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 flex flex-col items-center justify-center p-4 relative overflow-hidden text-center">
-      {/* Background Decor */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
-        <div
-          className="absolute top-0 left-1/4 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl animate-pulse"
-          style={{ animationDuration: '4s' }}
-        />
-        <div
-          className="absolute bottom-0 right-1/4 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl animate-pulse"
-          style={{ animationDuration: '6s' }}
-        />
-      </div>
-
-      {/* Back button */}
-      <motion.div
-        initial={{ opacity: 0, y: -20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="absolute top-4 left-4 z-20"
-      >
+    <div className="min-h-[100dvh] w-full bg-background flex flex-col items-center p-4">
+      <div className="absolute top-3 left-3 z-20">
         <Button variant="ghost" size="sm" onClick={goBackToHome}>
           <ArrowLeft className="size-4 mr-2" />
           {t('generation.backToHome')}
         </Button>
-      </motion.div>
+      </div>
 
-      <div className="z-10 w-full max-w-lg space-y-8 flex flex-col items-center">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="w-full"
-        >
-          <Card className="relative overflow-hidden border-muted/40 shadow-2xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl min-h-[400px] flex flex-col items-center justify-center p-8 md:p-12">
-            {/* Progress Dots */}
-            <div className="absolute top-6 left-0 right-0 flex justify-center gap-2">
-              {steps.map((step, idx) => (
-                <div
-                  key={step.id}
-                  className={cn(
-                    'h-1.5 rounded-full transition-all duration-500',
-                    idx < currentStepIndex
-                      ? 'w-1.5 bg-blue-500/30'
-                      : idx === currentStepIndex
-                        ? 'w-8 bg-blue-500'
-                        : 'w-1.5 bg-muted/50',
-                  )}
-                />
-              ))}
-            </div>
+      <div className="w-full max-w-[640px] pt-20 pb-10 space-y-8">
+        <div className="space-y-1">
+          {error ? (
+            <h2 className="text-2xl font-bold text-n-ink">{errorHeading}</h2>
+          ) : (
+            <Shimmer as="h2" className="text-2xl font-bold" duration={2.5}>
+              {t(activeStep.title)}
+            </Shimmer>
+          )}
+          <p className={cn('text-sm', error ? 'text-n-red' : 'text-n-ink-2')}>
+            {error ? error : statusMessage || t(activeStep.description)}
+          </p>
+          <TechnicalDetails
+            code={failure?.code}
+            message={failure?.message}
+            onRetry={paused ? handleRetry : undefined}
+            align="start"
+          />
+        </div>
 
-            {/* Central Content */}
-            <div className="flex-1 flex flex-col items-center justify-center w-full space-y-8 mt-4">
-              {/* Icon / Visualizer Container */}
-              <div className="relative size-48 flex items-center justify-center">
-                <AnimatePresence mode="popLayout">
-                  {error ? (
-                    <motion.div
-                      key="error"
-                      initial={{ scale: 0.5, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      className="size-32 rounded-full bg-red-500/10 flex items-center justify-center border-2 border-red-500/20"
-                    >
-                      <AlertCircle className="size-16 text-red-500" />
-                    </motion.div>
-                  ) : (
-                    <motion.div
-                      key={activeStep.id}
-                      initial={{ scale: 0.8, opacity: 0, filter: 'blur(10px)' }}
-                      animate={{ scale: 1, opacity: 1, filter: 'blur(0px)' }}
-                      exit={{ scale: 1.2, opacity: 0, filter: 'blur(10px)' }}
-                      transition={{ duration: 0.4 }}
-                      className="absolute inset-0 flex items-center justify-center"
-                    >
-                      <StepVisualizer
-                        stepId={activeStep.id}
-                        outlines={outlines}
-                        webSearchSources={webSearchSources}
-                        onExpandOutline={
-                          activeStep.id === 'outline' ? handleExpandStreamingOutline : undefined
-                        }
-                      />
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-
-              {/* Text Content */}
-              <div className="space-y-3 max-w-sm mx-auto">
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={error ? 'error' : activeStep.id}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -10 }}
-                    className="space-y-2"
-                  >
-                    <h2 className="text-2xl font-bold tracking-tight">
-                      {error ? errorHeading : t(activeStep.title)}
-                    </h2>
-                    <p className="text-muted-foreground text-base">
-                      {error ? error : statusMessage || t(activeStep.description)}
-                    </p>
-                    <TechnicalDetails
-                      code={failure?.code}
-                      message={failure?.message}
-                      onRetry={paused ? handleRetry : undefined}
-                    />
-                  </motion.div>
-                </AnimatePresence>
-              </div>
-            </div>
-          </Card>
-        </motion.div>
-
-        {/* Footer Action */}
-        <div className="h-16 flex items-center justify-center w-full">
-          <AnimatePresence>
-            {error ? (
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="flex w-full max-w-sm gap-3"
-              >
-                {paused && !signedOut && (
-                  <Button
-                    size="lg"
-                    className="h-12 flex-1"
-                    onClick={handleRetry}
-                    disabled={isRetrying}
-                    data-testid="generation-retry"
-                  >
-                    <RefreshCw className={cn('size-4 mr-2', isRetrying && 'animate-spin')} />
-                    {t('generation.retryScene')}
-                  </Button>
+        <ol className="space-y-0.5" data-testid="generation-steps">
+          {steps.map((step, idx) => {
+            const state =
+              idx < currentStepIndex
+                ? 'done'
+                : idx === currentStepIndex
+                  ? error
+                    ? 'failed'
+                    : 'current'
+                  : 'next';
+            return (
+              <li
+                key={step.id}
+                data-state={state}
+                className={cn(
+                  'flex items-center gap-3 rounded-md px-2 py-1.5 text-sm',
+                  state === 'current' && 'bg-n-sel text-n-ink font-medium',
+                  state === 'failed' && 'bg-n-red-bg text-n-red font-medium',
+                  state === 'done' && 'text-n-ink-2',
+                  state === 'next' && 'text-n-ink-3',
                 )}
-                <Button size="lg" variant="outline" className="h-12 flex-1" onClick={goBackToHome}>
-                  {paused || signedOut
-                    ? t('generation.backToHome')
-                    : t('generation.goBackAndRetry')}
-                </Button>
-              </motion.div>
-            ) : !isOutlineReady ? (
+              >
+                <span className="flex size-4 shrink-0 items-center justify-center">
+                  {state === 'done' ? (
+                    <Check className="size-4 text-n-green" />
+                  ) : state === 'failed' ? (
+                    <AlertCircle className="size-4" />
+                  ) : state === 'current' ? (
+                    <Loader2 className="size-4 animate-spin text-n-blue" />
+                  ) : (
+                    <Circle className="size-3" />
+                  )}
+                </span>
+                {t(step.title)}
+              </li>
+            );
+          })}
+        </ol>
+
+        {!error && (
+          <div className="relative flex h-56 items-center justify-center overflow-hidden rounded-lg border border-n-line bg-n-side">
+            <AnimatePresence mode="popLayout">
               <motion.div
+                key={activeStep.id}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                className="flex items-center gap-3 text-sm text-muted-foreground/50 font-medium uppercase tracking-widest"
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                className="absolute inset-0 flex items-center justify-center"
               >
-                <Sparkles className="size-3 animate-pulse" />
-                {t('generation.aiWorking')}
-                {generatedAgents.length > 0 && !showAgentReveal && (
-                  <button
-                    onClick={() => setShowAgentReveal(true)}
-                    className="ml-2 flex items-center gap-1.5 rounded-full border border-purple-300/30 bg-purple-500/10 px-3 py-1 text-xs font-medium normal-case tracking-normal text-purple-400 transition-colors hover:bg-purple-500/20 hover:text-purple-300"
-                  >
-                    <Bot className="size-3" />
-                    {t('generation.viewAgents')}
-                  </button>
-                )}
+                <StepVisualizer
+                  stepId={activeStep.id}
+                  outlines={outlines}
+                  webSearchSources={webSearchSources}
+                  onExpandOutline={
+                    activeStep.id === 'outline' ? handleExpandStreamingOutline : undefined
+                  }
+                />
               </motion.div>
-            ) : null}
-          </AnimatePresence>
+            </AnimatePresence>
+          </div>
+        )}
+
+        <div className="flex min-h-10 items-center">
+          {error ? (
+            <div className="flex w-full max-w-sm gap-2">
+              {paused && !signedOut && (
+                <Button
+                  className="flex-1"
+                  onClick={handleRetry}
+                  disabled={isRetrying}
+                  data-testid="generation-retry"
+                >
+                  <RefreshCw className={cn('size-4 mr-2', isRetrying && 'animate-spin')} />
+                  {t('generation.retryScene')}
+                </Button>
+              )}
+              <Button variant="outline" className="flex-1" onClick={goBackToHome}>
+                {paused || signedOut ? t('generation.backToHome') : t('generation.goBackAndRetry')}
+              </Button>
+            </div>
+          ) : !isOutlineReady ? (
+            <div className="flex items-center gap-3 text-sm text-n-ink-3">
+              {t('generation.aiWorking')}
+              {generatedAgents.length > 0 && !showAgentReveal && (
+                <button
+                  onClick={() => setShowAgentReveal(true)}
+                  className="flex items-center gap-1.5 rounded-md bg-n-purple-bg px-2 py-1 text-xs font-medium text-n-purple transition-colors hover:opacity-80"
+                >
+                  <Bot className="size-3" />
+                  {t('generation.viewAgents')}
+                </button>
+              )}
+            </div>
+          ) : null}
         </div>
       </div>
 
@@ -641,7 +612,7 @@ export default function GenerationPreviewPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-[100dvh] w-full bg-gradient-to-b from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 flex items-center justify-center">
+        <div className="min-h-[100dvh] w-full bg-background flex items-center justify-center">
           <div className="animate-pulse space-y-4 text-center">
             <div className="h-8 w-48 bg-muted rounded mx-auto" />
             <div className="h-4 w-64 bg-muted rounded mx-auto" />
