@@ -84,11 +84,10 @@ const slots: ClassicHomeExtensions = {
 };
 
 describe('the host slots of the classic home', () => {
-  it('shows the built-in logo and footer without a host', async () => {
+  it('shows the built-in brand mark and footer without a host', async () => {
     await render();
-    expect(document.querySelector('.home-brand img')?.getAttribute('src')).toBe(
-      DEFAULT_BRAND.logoSrc,
-    );
+    expect(document.querySelector('.home-brand [data-testid="brand-mark"]')).not.toBeNull();
+    expect(document.querySelector('.home-brand')?.textContent).toBe(DEFAULT_BRAND.productName);
     expect(document.querySelector('.home-footer')?.textContent).toBe(
       'OpenMAIC Open Source Project',
     );

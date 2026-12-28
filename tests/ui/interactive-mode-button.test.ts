@@ -22,8 +22,8 @@ describe('InteractiveModeButton markup contract', () => {
     const html = renderButton(true);
 
     expect(html).toContain('aria-pressed="true"');
-    expect(html).toContain('border-cyan-400 bg-cyan-100 text-cyan-900');
-    expect(html).toContain('dark:border-cyan-200 dark:bg-cyan-400');
+    // Interactive work is purple in the redesign's colors.
+    expect(html).toContain('bg-n-purple-bg text-n-ink');
     expect(html).toContain('lucide-check');
   });
 
@@ -31,11 +31,9 @@ describe('InteractiveModeButton markup contract', () => {
     const html = renderButton(false);
 
     expect(html).toContain('aria-pressed="false"');
-    expect(html).toContain('border-cyan-600 bg-transparent text-cyan-700');
-    expect(html).toContain('dark:border-cyan-700 dark:text-cyan-300');
-    expect(html).toContain('lucide-atom');
-    expect(html).not.toContain('bg-cyan-100');
-    expect(html).not.toContain('dark:bg-cyan-400');
+    expect(html).toContain('bg-transparent text-n-ink-2');
+    expect(html).toContain('lucide-flask-conical');
+    expect(html).not.toContain('bg-n-purple-bg');
   });
 
   it('forwards wrapper-injected attributes and classes to the DOM button', () => {
@@ -52,17 +50,10 @@ describe('InteractiveModeButton markup contract', () => {
     expect(html).toContain('title="Interactive mode hint"');
   });
 
-  it('limits the dark breathing animation to motion-safe environments', () => {
-    const selectedHtml = renderButton(true);
-    const unselectedHtml = renderButton(false);
-
-    expect(selectedHtml).toContain(
-      'motion-safe:dark:animate-[interactive-mode-breathe_2s_ease-in-out_infinite]',
-    );
-    expect(selectedHtml).not.toContain(' dark:animate-[interactive-mode-breathe');
-    expect(unselectedHtml).toContain('active:scale-95');
-    expect(unselectedHtml).toContain('motion-reduce:active:scale-100');
-    expect(unselectedHtml).toContain('motion-reduce:transition-none');
-    expect(unselectedHtml).not.toContain('spin_3s_linear_infinite');
+  it('has no breathing or spinning animation in either state', () => {
+    for (const html of [renderButton(true), renderButton(false)]) {
+      expect(html).not.toContain('animate-');
+      expect(html).not.toContain('spin_3s_linear_infinite');
+    }
   });
 });

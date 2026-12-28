@@ -41,6 +41,14 @@ const AVATARS = {
 };
 
 /**
+ * An agent's reply is markdown, where a single line break would join two
+ * lines. Agents write line breaks meaning them, so each becomes a hard break.
+ */
+function keepLineBreaks(text: string): string {
+  return text.replace(/([^\n])\n(?!\n)/g, '$1  \n');
+}
+
+/**
  * MessageBubble — renders one message as a single chat bubble.
  *
  * Text is already paced by the StreamBuffer (30ms / 1 char) before it reaches
@@ -103,7 +111,14 @@ const MessageBubble = memo(function MessageBubble({
             const isLast = i === lastTextIdx;
             return (
               <div key={`${message.id}-${i}`} className="break-words">
-                <MessageResponse isAnimating={isLive && isLast}>{text}</MessageResponse>
+                {isUser ? (
+                  // What the learner typed is plain text: keep it as typed.
+                  <span className="whitespace-pre-wrap break-words">{text}</span>
+                ) : (
+                  <MessageResponse isAnimating={isLive && isLast}>
+                    {keepLineBreaks(text)}
+                  </MessageResponse>
+                )}
                 {message.metadata?.interrupted && isLast && !isLive && (
                   <span className="inline-block size-1.5 rounded-full bg-n-red ml-1 align-middle" />
                 )}
