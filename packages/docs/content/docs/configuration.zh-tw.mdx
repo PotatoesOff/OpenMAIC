@@ -190,7 +190,7 @@ TTS_AZURE_ENABLED=false
 ASR_FUNASR_ENABLED=false
 ```
 
-此後無論由誰指派，該供應商都維持關閉：模型設定不再提供它，`openmaic.yml` 或工作區中指派給它的插槽會像已關閉的插槽一樣失敗（媒體相關介面回傳 `403`）。變數未設定或為空時，本身不會停用任何供應商；已退役的 `server-providers.yml` 中遺留的 `enabled: false` 項目仍然有效。從該檔案遷移時，請先將其中的全部項目改為對應變數，再刪除檔案。變數在啟動時讀取。對話和文件供應商沒有這種開關。
+此後無論由誰指派，該供應商都維持關閉：模型設定不再提供它，`openmaic.yml` 或工作區中指派給它的插槽會像已關閉的插槽一樣失敗（媒體相關介面回傳 `403`）。變數未設定或為空時，本身不會停用任何供應商。變數在啟動時讀取。對話和文件供應商沒有這種開關。
 
 | 能力 | 變數（`server-providers.yml` 中的 ID） |
 | --- | --- |
@@ -293,7 +293,7 @@ OPENMAIC_CONFIG=/etc/openmaic/openmaic.yml   # 選填：openmaic.yml 的其他�
 | 第一個設定的 TTS、ASR 和文件供應商，以及依舊優先順序選出的網路搜尋供應商 | 在 `slots` 中明確指派各供應商。圖像和影片供應商、`DEFAULT_IMAGE_PROVIDER` 以及 `IMAGE_*` 和 `VIDEO_*` 變數沒有對應項目：AI 圖像和影片生成已移除。 |
 | `MODEL_ROUTES` | 將各階段的模型指派給對應插槽。 |
 | `<CAP>_<VENDOR>_ENABLED=false` | 不變：這是受支援的開關，見[關閉某個供應商](#關閉某個供應商) |
-| `server-providers.yml` 的 `<section>.<id>.enabled: false` | 1.7.0 起退役。依[關閉某個供應商](#關閉某個供應商)為每個供應商設定對應變數，例如 `tts.azure-tts.enabled: false` → `TTS_AZURE_ENABLED=false`。先遷移檔案中的全部項目，再刪除檔案。遺留的項目仍然有效，並會在啟動時以 error 等級記錄。檔案仍在時，被它關閉的供應商只有明確設定 `…_ENABLED=true` 才會恢復 |
+| `server-providers.yml` 的 `<section>.<id>.enabled: false` | 不再讀取。請依[關閉某個供應商](#關閉某個供應商)為每個供應商設定對應變數，例如 `tts.azure-tts.enabled: false` → `TTS_AZURE_ENABLED=false` |
 
 從 1.6.0 起，請透過模型設定或 `openmaic.yml` 設定供應商和插槽。
 
@@ -730,45 +730,7 @@ Brave 和 SearXNG 不需要 API key。網路搜尋沒有逐次生成的開關：
 
 ### server-providers.yml
 
-已退役。供應商從 1.6.0 起遷移至 `openmaic.yml`；1.7.0 起其中的 `enabled: false` 項目也已退役：請將每一項都改為[關閉某個供應商](#關閉某個供應商)中的對應變數，再刪除檔案。在此之前這些項目仍然有效，啟動時會逐項以 error 等級記錄。以下舊格式範例供遷移時參考。
-
-```yaml title="server-providers.yml"
-providers:
-  openai:
-    apiKey: sk-...
-    baseUrl: https://api.openai.com/v1
-    models:
-      - gpt-5.5
-  anthropic:
-    apiKey: sk-ant-...
-
-tts:
-  doubao-tts:
-    apiKey: appId:accessKey
-
-asr:
-  openai-whisper:
-    apiKey: sk-...
-
-pdf:
-  mineru:
-    baseUrl: http://localhost:8888
-  alidocmind:
-    accessKeyId: your-access-key-id
-    accessKeySecret: your-access-key-secret
-
-web-search:
-  tavily:
-    apiKey: tvly-...
-  exa:
-    apiKey: ...
-  firecrawl:
-    apiKey: fc-...
-  jina:
-    apiKey: jina_...
-  searxng:
-    baseUrl: http://localhost:8080
-```
+本版本不讀取此檔案。請把其中的供應商寫進 `openmaic.yml`（見[從舊設定遷移](#從舊設定遷移)），把 `enabled: false` 條目改為[關閉某個供應商](#關閉某個供應商)中的變數，然後刪除此檔案。
 
 ## 伺服器端託管供應商的模型授權
 

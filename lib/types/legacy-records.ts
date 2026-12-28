@@ -32,7 +32,7 @@ import type {
   Whiteboard,
 } from '@/lib/types/stage';
 import type { VoiceDesign } from '@/lib/audio/voice-design';
-import type { UIMessage } from 'ai';
+import type { UIMessage } from '@/lib/ai/core';
 
 export type {
   AudioFileRecord,

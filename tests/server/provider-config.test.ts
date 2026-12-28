@@ -171,73 +171,10 @@ describe('provider-config', () => {
       expect(getServerTTSProviders()['browser-native-tts']).toEqual({ disabled: true });
     });
 
-    it('force-disables a provider via YAML tts.<id>.enabled: false', async () => {
+    it('reads nothing from a server-providers.yml left over', async () => {
       yamlOverride = 'tts:\n  voxcpm-tts:\n    enabled: false\n';
-      const { getServerTTSProviders } = await import('@/lib/server/provider-config');
-      expect(getServerTTSProviders()['voxcpm-tts']).toEqual({ disabled: true });
-    });
-
-    it('env ENABLED=true overrides a YAML disable', async () => {
-      yamlOverride = 'tts:\n  openai-tts:\n    enabled: false\n    apiKey: sk-yaml\n';
-      vi.stubEnv('TTS_OPENAI_ENABLED', 'true');
-      const { getServerTTSProviders } = await import('@/lib/server/provider-config');
-      // The env switch clears the YAML force-off policy.
-      expect(getServerTTSProviders()['openai-tts']).toBeUndefined();
-    });
-
-    it('an empty TTS_<P>_ENABLED does NOT override a YAML disable', async () => {
-      yamlOverride = 'tts:\n  openai-tts:\n    enabled: false\n    apiKey: sk-yaml\n';
-      vi.stubEnv('TTS_OPENAI_ENABLED', '');
-      const { getServerTTSProviders } = await import('@/lib/server/provider-config');
-      expect(getServerTTSProviders()['openai-tts']).toEqual({ disabled: true });
-    });
-
-    it('a TTS_<P>_ENABLED=false switch and a YAML disable of another provider both apply', async () => {
-      yamlOverride = 'tts:\n  qwen-tts:\n    enabled: false\n';
-      vi.stubEnv('TTS_OPENAI_ENABLED', 'false');
       const { isServerProviderDisabled } = await import('@/lib/server/provider-config');
-      expect(isServerProviderDisabled('tts', 'qwen-tts')).toBe(true);
-      expect(isServerProviderDisabled('tts', 'openai-tts')).toBe(true);
-    });
-
-    it('a YAML disable of an id with no switch still applies (fails closed)', async () => {
-      yamlOverride = 'tts:\n  not-a-provider:\n    enabled: false\n';
-      const { isServerProviderDisabled, legacyForceOffSettings } =
-        await import('@/lib/server/provider-config');
-      expect(isServerProviderDisabled('tts', 'not-a-provider')).toBe(true);
-      expect(legacyForceOffSettings()).toEqual([
-        {
-          section: 'tts',
-          id: 'not-a-provider',
-          setting: 'tts.not-a-provider.enabled: false',
-        },
-      ]);
-    });
-
-    it('maps each YAML disable to the switch that replaces it, ignoring retired sections', async () => {
-      yamlOverride =
-        'tts:\n  azure-tts: { enabled: false }\n' +
-        'asr:\n  browser-native: { enabled: false }\n' +
-        'image:\n  comfyui-image: { enabled: false }\n' +
-        'web-search:\n  kimi: { enabled: false }\n  minimax: { enabled: false }\n' +
-        'pdf:\n  mineru: { enabled: false }\n';
-      const { legacyForceOffSettings } = await import('@/lib/server/provider-config');
-      expect(
-        legacyForceOffSettings().map(({ setting, replacement }) => [setting, replacement]),
-      ).toEqual([
-        ['tts.azure-tts.enabled: false', 'TTS_AZURE_ENABLED'],
-        ['asr.browser-native.enabled: false', 'ASR_BROWSER_NATIVE_ENABLED'],
-        ['web-search.kimi.enabled: false', 'WEB_SEARCH_KIMI_ENABLED'],
-        ['web-search.minimax.enabled: false', undefined],
-      ]);
-    });
-
-    it('reports no YAML disables when the file has none', async () => {
-      yamlOverride = 'tts:\n  openai-tts:\n    apiKey: sk-yaml\n';
-      const { legacyForceOffSettings, getServerTTSProviders } =
-        await import('@/lib/server/provider-config');
-      expect(legacyForceOffSettings()).toEqual([]);
-      expect(getServerTTSProviders()).toEqual({});
+      expect(isServerProviderDisabled('tts', 'voxcpm-tts')).toBe(false);
     });
 
     it('isServerTTSProviderDisabled reflects the force-disable set', async () => {
@@ -282,21 +219,6 @@ describe('provider-config', () => {
       vi.stubEnv('FIRECRAWL_ENABLED', 'false');
       const { getServerWebSearchProviders } = await import('@/lib/server/provider-config');
       expect(getServerWebSearchProviders().firecrawl).toEqual({ disabled: true });
-    });
-
-    it('reports unused legacy Jina search settings without flagging referenced credentials', async () => {
-      const { deprecatedProviderSettings } = await import('@/lib/server/provider-config');
-      const env = {
-        JINA_API_KEY: 'jina-key',
-        JINA_BASE_URL: 'https://s.jina.ai',
-      };
-
-      expect(deprecatedProviderSettings(env, new Set())).toEqual(
-        expect.arrayContaining(['JINA_API_KEY', 'JINA_BASE_URL']),
-      );
-      expect(deprecatedProviderSettings(env, new Set(['JINA_API_KEY']))).not.toContain(
-        'JINA_API_KEY',
-      );
     });
 
     it('web-search: force-disables Jina AI through JINA_ENABLED=false', async () => {

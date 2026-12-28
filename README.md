@@ -10,6 +10,8 @@
   Get an immersive, multi-agent learning experience in just one click
 </p>
 
+> This fork is trimmed for self-hosting: chat through OpenAI-compatible endpoints only, no AI image or video generation, no support for old settings. See [FORK.md](FORK.md) for what changed.
+
 <p align="center">
   <a href="https://open.maic.chat/tagi?ref=github"><img src="https://img.shields.io/badge/%F0%9F%8E%93%20TAGI%20Learning%20Season-Dec%201%E2%80%9331-1a4ce0?style=for-the-badge&labelColor=0b1a4a" alt="TAGI Learning Season"/></a>
   <br/>

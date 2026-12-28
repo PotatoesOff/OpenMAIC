@@ -59,18 +59,11 @@ async function load() {
 describe('provider force-off in slot resolution and the model settings', () => {
   it.each([
     { name: 'TTS_OPENAI_ENABLED=false', yaml: null, env: 'false', off: true },
-    { name: 'an un-migrated YAML entry', yaml: YAML_DISABLE, env: '', off: true },
     {
-      name: 'a YAML entry with TTS_OPENAI_ENABLED=true',
+      name: 'a server-providers.yml left over, which nothing reads',
       yaml: YAML_DISABLE,
-      env: 'true',
+      env: '',
       off: false,
-    },
-    {
-      name: 'a YAML entry with an empty TTS_OPENAI_ENABLED',
-      yaml: YAML_DISABLE,
-      env: '  ',
-      off: true,
     },
     { name: 'TTS_OPENAI_ENABLED=true alone', yaml: null, env: 'true', off: false },
   ])('$name', async ({ yaml, env, off }) => {

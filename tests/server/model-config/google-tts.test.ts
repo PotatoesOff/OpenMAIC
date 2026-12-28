@@ -193,14 +193,13 @@ describe('tts slot resolution', () => {
   });
 });
 
-describe('legacy TTS_GOOGLE_* configuration', () => {
-  it('warns about old Google TTS settings without assigning a slot', async () => {
+describe('old TTS_GOOGLE_* variables', () => {
+  it('are not read, and nothing is said about them', async () => {
     vi.stubEnv('TTS_GOOGLE_API_KEY', 'env-gemini-key');
     vi.stubEnv('TTS_GOOGLE_BASE_URL', 'https://gemini-proxy.example/v1beta');
     const { loadDeploymentLayer } = await import('@/lib/server/model-config/deployment-layer');
     const { layer, notices } = loadDeploymentLayer();
     expect(layer?.config.slots?.tts).toBeUndefined();
-    expect(notices.join(' ')).toContain('TTS_GOOGLE_API_KEY, TTS_GOOGLE_BASE_URL');
-    expect(notices.join(' ')).not.toContain('env-gemini-key');
+    expect(notices).toEqual([]);
   });
 });

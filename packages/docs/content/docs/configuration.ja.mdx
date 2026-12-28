@@ -190,7 +190,7 @@ TTS_AZURE_ENABLED=false
 ASR_FUNASR_ENABLED=false
 ```
 
-そのプロバイダーは、誰が割り当てても無効のままです。モデル設定には表示されなくなり、`openmaic.yml` やワークスペースでそのプロバイダーを割り当てたスロットは、無効なスロットと同じく失敗します（メディア系の API は `403` を返します）。変数が未設定または空の場合、それだけでは何も無効になりません。廃止された `server-providers.yml` に残っている `enabled: false` のエントリは引き続き有効です。このファイルから移行するときは、まずすべてのエントリを対応する変数に移し、その後でファイルを削除してください。変数は起動時に読み込まれます。チャットとドキュメントのプロバイダーにはこのスイッチはありません。
+そのプロバイダーは、誰が割り当てても無効のままです。モデル設定には表示されなくなり、`openmaic.yml` やワークスペースでそのプロバイダーを割り当てたスロットは、無効なスロットと同じく失敗します（メディア系の API は `403` を返します）。変数が未設定または空の場合、それだけでは何も無効になりません。変数は起動時に読み込まれます。チャットとドキュメントのプロバイダーにはこのスイッチはありません。
 
 | 機能 | 変数（`server-providers.yml` の ID） |
 | --- | --- |
@@ -293,7 +293,7 @@ OPENMAIC_CONFIG=/etc/openmaic/openmaic.yml   # 任意：openmaic.yml の別の�
 | 最初に設定された TTS、ASR、ドキュメントのプロバイダーと、旧来の優先順で選ばれた Web 検索 | 各プロバイダーを `slots` に明示的に割り当てます。画像・動画のプロバイダー、`DEFAULT_IMAGE_PROVIDER`、`IMAGE_*` と `VIDEO_*` 変数には移行先がありません。AI による画像・動画生成は削除されました。 |
 | `MODEL_ROUTES` | 各ステージのモデルを対応するスロットに割り当てます。 |
 | `<CAP>_<VENDOR>_ENABLED=false` | 変更なし。サポートされているスイッチです。[プロバイダーを無効にする](#プロバイダーを無効にする)を参照 |
-| `server-providers.yml` の `<section>.<id>.enabled: false` | 1.7.0 で廃止。[プロバイダーを無効にする](#プロバイダーを無効にする)の表から各プロバイダーの変数を設定します（例：`tts.azure-tts.enabled: false` → `TTS_AZURE_ENABLED=false`）。まずファイル内のすべてのエントリを移行し、その後でファイルを削除します。残っているエントリは引き続き有効で、起動時に error レベルで記録されます。ファイルが残っている間は、それによって無効になったプロバイダーは `…_ENABLED=true` を明示しない限り有効に戻りません |
+| `server-providers.yml` の `<section>.<id>.enabled: false` | 読み込まれません。代わりに[プロバイダーを無効にする](#プロバイダーを無効にする)の表から各プロバイダーの変数を設定します（例：`tts.azure-tts.enabled: false` → `TTS_AZURE_ENABLED=false`） |
 
 1.6.0 以降はモデル設定または `openmaic.yml` でプロバイダーとスロットを設定してください。
 
@@ -728,45 +728,7 @@ Brave と SearXNG は API key 不要です。Web 検索には生成ごとのス�
 
 ### server-providers.yml
 
-廃止されました。プロバイダーは 1.6.0 で `openmaic.yml` に移り、1.7.0 では `enabled: false` のエントリも廃止されました。すべてのエントリを[プロバイダーを無効にする](#プロバイダーを無効にする)の変数に置き換えてから、ファイルを削除してください。それまではエントリは引き続き有効で、起動時に 1 件ずつ error レベルで記録されます。以下は移行用の旧形式の例です。
-
-```yaml title="server-providers.yml"
-providers:
-  openai:
-    apiKey: sk-...
-    baseUrl: https://api.openai.com/v1
-    models:
-      - gpt-5.5
-  anthropic:
-    apiKey: sk-ant-...
-
-tts:
-  doubao-tts:
-    apiKey: appId:accessKey
-
-asr:
-  openai-whisper:
-    apiKey: sk-...
-
-pdf:
-  mineru:
-    baseUrl: http://localhost:8888
-  alidocmind:
-    accessKeyId: your-access-key-id
-    accessKeySecret: your-access-key-secret
-
-web-search:
-  tavily:
-    apiKey: tvly-...
-  exa:
-    apiKey: ...
-  firecrawl:
-    apiKey: fc-...
-  jina:
-    apiKey: jina_...
-  searxng:
-    baseUrl: http://localhost:8080
-```
+このビルドはこのファイルを読みません。プロバイダーは `openmaic.yml` に移し（[旧設定からの移行](#旧設定からの移行)を参照）、`enabled: false` のエントリは[プロバイダーを無効にする](#プロバイダーを無効にする)の変数に置き換えてから、ファイルを削除してください。
 
 ## サーバー管理プロバイダーのモデル認可
 
