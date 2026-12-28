@@ -168,29 +168,29 @@ export function SettingsDialog({ open, onOpenChange, initialSection }: SettingsD
       case 'model-services':
         return (
           <div>
-            <h2 className="text-lg font-semibold">{t('settings.modelServices.nav')}</h2>
+            <h2 className="text-base font-semibold">{t('settings.modelServices.nav')}</h2>
             <p className="text-xs text-muted-foreground">
               {t(SERVICE_TAB_DESCRIPTIONS[serviceTab])}
             </p>
           </div>
         );
       case 'course-models':
-        return <h2 className="text-lg font-semibold">{t('settings.courseModels.nav')}</h2>;
+        return <h2 className="text-base font-semibold">{t('settings.courseModels.nav')}</h2>;
       case 'sandbox':
-        return <h2 className="text-lg font-semibold">{t('sandbox.settings.title')}</h2>;
+        return <h2 className="text-base font-semibold">{t('sandbox.settings.title')}</h2>;
       case 'general':
-        return <h2 className="text-lg font-semibold">{t('settings.systemSettings')}</h2>;
+        return <h2 className="text-base font-semibold">{t('settings.systemSettings')}</h2>;
       case 'skills':
         return (
           <>
-            <Sparkles className="h-6 w-6 text-muted-foreground" />
-            <h2 className="text-lg font-semibold">{t('settings.skills.title')}</h2>
+            <Sparkles className="h-4 w-4 text-n-ink-2" />
+            <h2 className="text-base font-semibold">{t('settings.skills.title')}</h2>
           </>
         );
       case 'token-plan':
         return (
           <div className="flex min-w-0 items-baseline gap-3">
-            <h2 className="shrink-0 text-lg font-semibold">{t('settings.tokenPlan.nav')}</h2>
+            <h2 className="shrink-0 text-base font-semibold">{t('settings.tokenPlan.nav')}</h2>
             {/* Beside the region switch on a narrow dialog there is no room for it. */}
             <p className="hidden min-w-0 truncate text-xs text-muted-foreground lg:block">
               {t('settings.tokenPlan.subtitle')}
@@ -207,7 +207,7 @@ export function SettingsDialog({ open, onOpenChange, initialSection }: SettingsD
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="home-settings-dialog h-[85vh] p-0 gap-0 block max-sm:h-[100dvh] max-sm:max-w-none max-sm:rounded-none"
+        className="home-settings-dialog h-[85vh] p-0 gap-0 block overflow-hidden max-sm:h-[100dvh] max-sm:max-w-none max-sm:rounded-none"
         showCloseButton={false}
       >
         <DialogTitle className="sr-only">{t('settings.title')}</DialogTitle>
@@ -216,7 +216,7 @@ export function SettingsDialog({ open, onOpenChange, initialSection }: SettingsD
         <div className="flex h-full flex-col overflow-hidden sm:flex-row">
           {/* Left Sidebar - Navigation */}
           <div
-            className="flex flex-shrink-0 gap-1 overflow-x-auto border-b bg-muted/30 p-2 sm:block sm:w-[var(--settings-nav-width)] sm:space-y-1 sm:overflow-visible sm:border-b-0 sm:p-3"
+            className="flex flex-shrink-0 gap-1 overflow-x-auto border-b border-n-line bg-n-side p-2 sm:block sm:w-[var(--settings-nav-width)] sm:space-y-0.5 sm:overflow-visible sm:border-b-0 sm:p-2"
             style={{ '--settings-nav-width': `${sidebarWidth}px` } as React.CSSProperties}
           >
             {nav.map(({ id, icon: Icon, label }) => (
@@ -225,10 +225,10 @@ export function SettingsDialog({ open, onOpenChange, initialSection }: SettingsD
                 data-testid={`settings-nav-${id}`}
                 onClick={() => setActiveSection(id)}
                 className={cn(
-                  'flex shrink-0 items-center gap-3 whitespace-nowrap px-3 py-2 text-sm rounded-lg transition-colors text-left min-w-0 sm:w-full sm:whitespace-normal',
+                  'flex shrink-0 items-center gap-2.5 whitespace-nowrap px-2 py-1.5 text-sm rounded-md transition-colors text-left min-w-0 sm:w-full sm:whitespace-normal',
                   activeSection === id
-                    ? 'bg-primary/10 text-primary font-medium'
-                    : 'hover:bg-muted',
+                    ? 'bg-n-hover text-n-ink font-medium'
+                    : 'text-n-ink-2 hover:bg-n-hover hover:text-n-ink',
                 )}
               >
                 <Icon className="h-4 w-4 shrink-0" />
@@ -242,7 +242,7 @@ export function SettingsDialog({ open, onOpenChange, initialSection }: SettingsD
             onMouseDown={(e) => handleResizeStart(e)}
             className="hidden flex-shrink-0 w-[5px] cursor-col-resize group sm:flex justify-center"
           >
-            <div className="w-px h-full bg-border group-hover:bg-primary/50 transition-colors" />
+            <div className="w-px h-full bg-n-line group-hover:bg-n-blue transition-colors" />
           </div>
 
           {/* Right - Configuration Panel */}
@@ -250,7 +250,7 @@ export function SettingsDialog({ open, onOpenChange, initialSection }: SettingsD
             {/* Header */}
             <div
               className={cn(
-                'flex items-center justify-between gap-3 border-b p-4 sm:p-5',
+                'flex items-center justify-between gap-3 border-b border-n-line px-4 py-3 sm:px-5',
                 activeSection === 'token-plan' && 'max-sm:flex-wrap',
               )}
             >
@@ -321,7 +321,7 @@ export function SettingsDialog({ open, onOpenChange, initialSection }: SettingsD
 
             {/* Footer: every change is saved as it is made; only close here. The
                 Token Plan section links this deployment's usage (in System). */}
-            <div className="flex items-center justify-end gap-3 px-5 py-3 border-t bg-muted/30">
+            <div className="flex items-center justify-end gap-3 px-5 py-3 border-t border-n-line bg-background">
               {activeSection === 'token-plan' && listed('general') && (
                 <p className="mr-auto flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                   <BarChart3 className="size-3.5 shrink-0" aria-hidden="true" />

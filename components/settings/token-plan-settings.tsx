@@ -694,7 +694,7 @@ export function TokenPlanSettings({
         }}
         className={cn(
           'flex w-full min-w-0 items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring',
-          active ? 'border-border bg-background shadow-sm' : 'border-transparent hover:bg-muted/60',
+          active ? 'border-border bg-background' : 'border-transparent hover:bg-muted/60',
         )}
       >
         <PresetLogo preset={preset} />
@@ -1088,7 +1088,7 @@ export function TokenPlanSettings({
             className={cn(
               'rounded-md px-3 py-1 text-xs font-medium outline-none transition-all focus-visible:ring-2 focus-visible:ring-ring',
               region === side
-                ? 'bg-background text-foreground shadow-sm'
+                ? 'bg-background text-foreground'
                 : 'text-muted-foreground hover:text-foreground/80',
             )}
           >

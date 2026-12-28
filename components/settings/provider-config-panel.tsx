@@ -392,15 +392,12 @@ export function ProviderConfigPanel({ view, apply, entry }: ServicePanelProps) {
           </div>
         )}
 
-        <div className="space-y-1.5">
+        <div className="divide-y divide-n-line rounded-lg border border-n-line">
           {models.map((model, index) => {
             return (
-              <div
-                key={model.id}
-                className="flex items-center justify-between p-3 rounded-lg border border-border/50 bg-card"
-              >
+              <div key={model.id} className="flex items-center justify-between px-3 py-2.5">
                 <div className="flex-1">
-                  <div className="font-mono text-sm font-medium mb-1.5">{model.name}</div>
+                  <div className="text-sm font-medium text-n-ink mb-1">{model.name}</div>
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     {/* Capabilities */}
                     <div className="flex items-center gap-1">

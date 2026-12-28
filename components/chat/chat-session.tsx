@@ -248,11 +248,7 @@ export function ChatSessionComponent({
 
               {/* Content */}
               <div className={cn('flex-1 min-w-0', isUser && 'text-right')}>
-                <span
-                  className={cn(
-                    'text-xs font-medium block mb-0.5 text-n-ink-2',
-                  )}
-                >
+                <span className={cn('text-xs font-medium block mb-0.5 text-n-ink-2')}>
                   {(() => {
                     const agentId = message.metadata?.agentId;
                     if (agentId) {

@@ -390,11 +390,11 @@ export function StreamingOutlineVisualizer({
       onKeyDown={handleKeyDown}
       style={{ transformOrigin: 'center center' }}
       className={cn(
-       'group/outline-card relative h-52 w-44 overflow-hidden rounded-lg border p-3 text-left',
-       'bg-white/90',
+        'group/outline-card relative h-52 w-44 overflow-hidden rounded-lg border p-3 text-left',
+        'bg-white/90',
         'dark:bg-slate-900/80',
         isInteractive
-          ?'cursor-pointer border-blue-400/40 transition-shadow hover:border-blue-500/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 dark:border-blue-400/30 dark:hover:border-blue-400/50'
+          ? 'cursor-pointer border-blue-400/40 transition-shadow hover:border-blue-500/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 dark:border-blue-400/30 dark:hover:border-blue-400/50'
           : 'border-slate-200/70 dark:border-white/10',
       )}
     >
@@ -632,7 +632,7 @@ export function ContentVisualizer() {
             exit="exit"
             transition={{ type: 'spring', stiffness: 80, damping: 16 }}
             className={cn(
-             'absolute inset-0 bg-white dark:bg-slate-800 rounded-xl border overflow-hidden flex flex-col p-3 origin-center',
+              'absolute inset-0 bg-white dark:bg-slate-800 rounded-xl border overflow-hidden flex flex-col p-3 origin-center',
               theme.color === 'blue' && 'border-blue-200 dark:border-blue-900/30',
               theme.color === 'purple' && 'border-purple-200 dark:border-purple-900/30',
               theme.color === 'amber' && 'border-amber-200 dark:border-amber-900/30',
@@ -645,7 +645,7 @@ export function ContentVisualizer() {
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.1 }}
               className={cn(
-               'absolute top-1.5 right-1.5 z-20 px-1.5 py-0.5 rounded text-[8px] font-bold uppercase tracking-wider border',
+                'absolute top-1.5 right-1.5 z-20 px-1.5 py-0.5 rounded text-[8px] font-bold uppercase tracking-wider border',
                 theme.badge,
               )}
             >
