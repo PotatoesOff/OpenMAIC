@@ -170,3 +170,58 @@ describe('searchWithFirecrawl', () => {
     expect(JSON.parse(proxyFetchMock.mock.calls[0][1].body as string).limit).toBe(5);
   });
 });
+
+describe('searchWithFirecrawl with fullContent', () => {
+  beforeEach(() => {
+    proxyFetchMock.mockReset();
+  });
+
+  it('asks Firecrawl to scrape each result and returns the page Markdown', async () => {
+    proxyFetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          success: true,
+          data: {
+            web: [
+              {
+                title: 'Limits',
+                url: 'https://example.com/limits',
+                description: 'Short snippet.',
+                markdown:
+                  '# Limits\r\n\r\n\r\n\r\nThe limit of f(x) as x → a …   \n\nExample: lim x→2 of x² = 4.',
+              },
+              { title: 'No page', url: 'https://example.com/none', description: 'Only a snippet.' },
+            ],
+          },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ),
+    );
+
+    const result = await searchWithFirecrawl({
+      query: 'limits',
+      apiKey: 'self-hosted',
+      baseUrl: 'http://localhost:3002',
+      fullContent: true,
+    });
+
+    const [url, init] = proxyFetchMock.mock.calls[0]!;
+    expect(url).toBe('http://localhost:3002/v2/search');
+    expect(JSON.parse(init.body)).toMatchObject({
+      query: 'limits',
+      scrapeOptions: { formats: ['markdown'], onlyMainContent: true },
+    });
+    expect(result.sources[0]!.content).toBe(
+      '# Limits\n\nThe limit of f(x) as x → a …\n\nExample: lim x→2 of x² = 4.',
+    );
+    expect(result.sources[1]!.content).toBe('Only a snippet.');
+  });
+
+  it('does not ask for pages unless told to', async () => {
+    proxyFetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ data: { web: [] } }), { status: 200 }),
+    );
+    await searchWithFirecrawl({ query: 'limits', apiKey: 'k' });
+    expect(JSON.parse(proxyFetchMock.mock.calls[0]![1].body)).not.toHaveProperty('scrapeOptions');
+  });
+});

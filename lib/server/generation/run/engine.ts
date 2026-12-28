@@ -69,6 +69,8 @@ import type {
   SceneActionsResult,
 } from '@/lib/server/generation/steps/scene-actions';
 import type { SceneContentResult } from '@/lib/server/generation/steps/scene-content';
+import type { ResearchTopic } from '@/lib/server/generation/research-format';
+import { sceneResearchContext } from '@/lib/server/generation/scene-research';
 import type { SpeechAction } from '@/lib/types/action';
 import type { ImageMapping, PdfImage, UserRequirements } from '@/lib/types/generation';
 import { AssetStorageFullError, storeGeneratedAsset } from '@/lib/server/store-generated-asset';
@@ -259,6 +261,8 @@ interface ResearchOutput {
   webSearch: boolean;
   context?: string;
   sources?: Array<{ title: string; url: string }>;
+  /** The research by sub-question, each scene taking its own part (absent in runs from before it). */
+  topics?: ResearchTopic[];
 }
 interface AgentsOutput {
   agents: GenerationRunAgentsResult;
@@ -532,6 +536,9 @@ async function executeClaimedRun(
             {
               outline: outlines[sceneIndex]!,
               ...materialImages(),
+              ...(research?.topics?.length
+                ? { researchContext: sceneResearchContext(research.topics, outlines[sceneIndex]!) }
+                : {}),
               agents: agents().agents.agents,
               languageDirective,
               // The first scene is generated with the session's requirements;
@@ -665,7 +672,9 @@ async function executeClaimedRun(
         return done(
           {
             webSearch: result !== null,
-            ...(result ? { context: result.context || '', sources } : {}),
+            ...(result
+              ? { context: result.context || '', sources, topics: result.topics ?? [] }
+              : {}),
           } satisfies ResearchOutput,
           result ? { events: [{ type: 'research_sources', data: { sources } }] } : {},
         );

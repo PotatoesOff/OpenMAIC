@@ -9,7 +9,9 @@ export type PromptId =
   | 'material-chapters'
   | 'interactive-outlines'
   | 'task-engine-outlines'
-  | 'web-search-query-rewrite';
+  | 'web-search-query-rewrite'
+  | 'web-research-plan'
+  | 'web-research-digest';
 
 /**
  * Snippet identifier

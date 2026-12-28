@@ -59,6 +59,7 @@ export const INTERACTIVE_LIBRARIES = [
 const hostedDirectories = new Set<string>([
   ...INTERACTIVE_LIBRARIES.map(({ package: name, version }) => `${name}@${version}`),
   'popbook@1.0.0',
+  'mathkit@0.1.0',
 ]);
 
 export function isHostedInteractiveLibraryDirectory(directory: string): boolean {

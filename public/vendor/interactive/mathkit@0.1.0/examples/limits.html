@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Limits: hole, jump and blow-up</title>
+    <style>
+      :root {
+        color-scheme: dark light;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        background: #262626;
+      }
+      @media (prefers-color-scheme: light) {
+        body {
+          background: #fafafa;
+        }
+        #app {
+          --mk-text: #222;
+          --mk-muted: #666;
+          --mk-axis: #888;
+          --mk-guide: #999;
+          --mk-card: rgba(0, 0, 0, 0.05);
+          --mk-border: #ccc;
+          --mk-active: #e3ecf7;
+          --mk-active-border: #8fb0d6;
+        }
+      }
+    </style>
+    <script type="application/json" id="widget-config">
+      {
+        "type": "simulation",
+        "concept": "limits_hole_jump_blowup",
+        "description": "Two points approach x = 1 from the left and right. Compare a removable hole, a jump and a vertical asymptote.",
+        "variables": [
+          { "name": "t", "label": "Closeness to x = 1", "min": 0, "max": 1, "default": 0.3 }
+        ],
+        "presets": [
+          { "name": "Hole, far", "variables": { "caseId": "hole", "t": 0.2 } },
+          { "name": "Hole, close", "variables": { "caseId": "hole", "t": 0.95 } },
+          { "name": "Jump, close", "variables": { "caseId": "jump", "t": 0.95 } },
+          { "name": "Blow-up, close", "variables": { "caseId": "blowup", "t": 0.9 } }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module">
+      import { limitExplorer, listenForWidgetActions } from '../mathkit.js';
+
+      const root = document.getElementById('app');
+      const widget = limitExplorer(root, {
+        a: 1,
+        xRange: [-1, 3],
+        yRange: [0, 4],
+        cases: [
+          {
+            id: 'hole',
+            label: 'Hole',
+            formula: 'f(x) = (x² − 1) / (x − 1), undefined at x = 1',
+            f: (x) => (x === 1 ? NaN : (x * x - 1) / (x - 1)),
+            dots: [{ x: 1, y: 2, open: true }],
+            conclusion:
+              'Both sides approach 2, so the limit is 2, even though f(1) does not exist.',
+          },
+          {
+            id: 'jump',
+            label: 'Jump',
+            formula: 'f(x) = 0.5x + 0.5 when x < 1, and 0.5x + 2.5 when x ≥ 1',
+            f: (x) => (x < 1 ? 0.5 * x + 0.5 : 0.5 * x + 2.5),
+            dots: [
+              { x: 1, y: 1, open: true },
+              { x: 1, y: 3, open: false },
+            ],
+            conclusion:
+              'Left approaches 1, right approaches 3. They disagree, so there is no limit.',
+          },
+          {
+            id: 'blowup',
+            label: 'Blow-up',
+            formula: 'f(x) = 0.25 / (x − 1)², undefined at x = 1',
+            f: (x) => 0.25 / ((x - 1) * (x - 1)),
+            conclusion:
+              'Both sides grow without bound, so the limit does not exist (it goes to infinity).',
+          },
+        ],
+      });
+      listenForWidgetActions(window, widget, root);
+    </script>
+  </body>
+</html>

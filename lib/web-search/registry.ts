@@ -31,6 +31,11 @@ export interface WebSearchRequest {
   maxResults?: number;
   baseUrl?: string;
   modelId?: string;
+  /**
+   * Ask for each result's page content, not just its snippet, where the
+   * provider can scrape it in the same call (Firecrawl). Others ignore it.
+   */
+  fullContent?: boolean;
   signal?: AbortSignal;
 }
 
@@ -79,7 +84,15 @@ export const WEB_SEARCH_REGISTRY: Readonly<Record<WebSearchProviderId, WebSearch
   deepseek: standardAdapter(searchWithDeepSeek),
   doubao: standardAdapter(searchWithDoubao),
   exa: standardAdapter(searchWithExa),
-  firecrawl: standardAdapter(searchWithFirecrawl),
+  firecrawl: ({ query, apiKey, maxResults, baseUrl, fullContent, signal }) =>
+    searchWithFirecrawl({
+      query,
+      apiKey,
+      maxResults,
+      baseUrl,
+      ...(fullContent ? { fullContent } : {}),
+      ...(signal ? { signal } : {}),
+    }),
   jina: standardAdapter(searchWithJina),
   kimi: standardAdapter(searchWithKimi),
   minimax: standardAdapter(searchWithMiniMax),

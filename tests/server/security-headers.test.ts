@@ -89,7 +89,7 @@ describe('Security response headers', () => {
     expect(cache).not.toContain('immutable');
   });
 
-  it('has browsers check the papercraft player for changes, not the pinned libraries', async () => {
+  it('has browsers check our own players and the math kit for changes, not the pinned libraries', async () => {
     const headerGroups = await (await loadConfig()).headers!();
     const cacheRules = headerGroups.flatMap(({ source, headers }) =>
       headers
@@ -100,6 +100,7 @@ describe('Security response headers', () => {
     expect(cacheRules).toEqual([
       ['/vendor/interactive/:path*', 'public, max-age=31536000, immutable'],
       ['/vendor/interactive/popbook@1.0.0/:path*', 'no-cache'],
+      ['/vendor/interactive/mathkit@0.1.0/:path*', 'no-cache'],
     ]);
   });
 });

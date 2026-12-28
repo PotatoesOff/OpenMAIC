@@ -45,10 +45,16 @@ providers:
   #   preset: anthropic
   #   apiKey: ${ANTHROPIC_API_KEY}
 
-  # Web search.
-  # tavily:
-  #   preset: tavily
-  #   apiKey: ${TAVILY_API_KEY}
+  # Web search, page reading and crawling: self-hosted Firecrawl (open
+  # source, AGPL-3.0). Its API listens on port 3002. With its authentication
+  # off (USE_DB_AUTHENTICATION=false) it accepts any key, so set
+  # FIRECRAWL_API_KEY to any non-empty value. Give Firecrawl a SearXNG
+  # instance (SEARXNG_ENDPOINT) for reliable search; without one it falls
+  # back to scraping DuckDuckGo. From Docker, use host.docker.internal.
+  # firecrawl:
+  #   preset: firecrawl
+  #   apiKey: ${FIRECRAWL_API_KEY}
+  #   baseUrl: http://localhost:3002
 
   # Most presets cover one capability: OpenAI images are a second provider
   # with the openai-image preset (the same key works).
@@ -121,6 +127,12 @@ slots:
   #   model: anthropic:claude-sonnet-4-6
   #   fallback: openai:gpt-5.4-mini
 
+  # Small jobs need no big model: planning the web research and writing its
+  # notes (course.research), and making the teacher and classmates
+  # (course.agents). A fast, cheap model keeps them quick.
+  # course.research: openai:gpt-5.4-mini
+  # course.agents: openai:gpt-5.4-mini
+
   # Chapter recognition for long documents follows llm unless assigned here.
   # This optional step makes one attempt; it does not use model fallbacks.
   # material.chapters: openai:gpt-5.5
@@ -134,7 +146,8 @@ slots:
 
   # A provider id alone means that provider's default model (search and
   # document services mostly have none to pick).
-  # webSearch: tavily
+  # webSearch: firecrawl
+  # webFetch: firecrawl
   # document: minicpm-ocr
   # image: openai-image:gpt-image-2
   # tts: minimax:speech-2.8-turbo

@@ -15,6 +15,7 @@ import type {
 import { createLogger } from '@/lib/logger';
 import { PROVIDERS } from './providers';
 import { thinkingContext } from './thinking-context';
+import { withPromptCache } from './prompt-cache';
 import { inModelCall } from '@/lib/server/service-calls/scope';
 import { isEmptyLlmOutput, shouldFallbackFor, logFallbackFired } from '@/lib/server/llm-fallback';
 import {
@@ -371,7 +372,11 @@ export async function callLLM<T extends GenerateTextParams>(
   > {
     try {
       const effectiveThinking = thinking ?? getGlobalThinkingConfig();
-      const injectedParams = injectProviderOptions(roundParams, effectiveThinking);
+      const injectedParams = withPromptCache(
+        injectProviderOptions(roundParams, effectiveThinking),
+        getModelProviderId(roundParams),
+        getModelId(roundParams),
+      );
 
       // Wrap in thinkingContext so the custom fetch wrapper in providers.ts
       // can read the config and inject vendor-specific body params for
@@ -882,7 +887,11 @@ export function streamLLM<T extends StreamTextParams>(
     } as T;
   }
 
-  const injectedParams = injectProviderOptions(wrappedParams, effectiveThinking);
+  const injectedParams = withPromptCache(
+    injectProviderOptions(wrappedParams, effectiveThinking),
+    getModelProviderId(wrappedParams),
+    getModelId(wrappedParams),
+  );
   const result = thinkingContext.run(effectiveThinking, () =>
     inModelCall(source, () => streamText(withRetryGate(injectedParams))),
   );

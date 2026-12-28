@@ -6,6 +6,7 @@
  * caller resolves the model for the scene type's stage.
  */
 import { prepareVisionImages } from '../vision-images';
+import { withSceneResearch } from '../scene-research';
 import { createGenerationAiCall } from '../ai-call';
 import { callLLM } from '@/lib/ai/llm';
 import {
@@ -21,6 +22,7 @@ import type {
   UserRequirements,
 } from '@/lib/types/generation';
 import { resolveVocationalActive } from '@/lib/config/feature-flags';
+import { isSlideLayoutsEnabled, slideLayoutTheme } from '@/lib/config/slide-layouts';
 import { MAX_VISION_IMAGES } from '@/lib/constants/generation';
 import { sortDocumentImagesForVision } from '@/lib/document/bundle';
 import { generatePBLV2Project } from '@/lib/pbl/v2/agents/planner';
@@ -61,6 +63,8 @@ export interface SceneContentInput {
   targetLanguage?: string;
   /** The model of the outline type's scene-content stage. */
   model: StepLanguageModel;
+  /** The course's web research for this scene's part, appended to its content prompt. */
+  researchContext?: string;
 }
 
 export type SceneContentRefusal = 'generation-failed';
@@ -90,10 +94,17 @@ export async function generateSceneContent(
   // resolution below is a DEFENSIVE NO-OP for those concrete data URLs
   // (RFC #1153 part 2 B); it is kept so a package consumer that generates
   // without pre-resolving never sends an allocated asset id as an image.
-  const aiCall = createGenerationAiCall(input.model, 'scene-content', {
+  const baseAiCall = createGenerationAiCall(input.model, 'scene-content', {
     abortSignal: ctx.signal,
     resolveVisionImages: (images) => ctx.resolveVisionImages(images),
   });
+  // Project-based scenes plan with prompts of their own; the others are
+  // written from the research of their part of the course.
+  const researchContext = outline.type === 'pbl' ? undefined : input.researchContext;
+  const aiCall: typeof baseAiCall = researchContext
+    ? (systemPrompt, userPrompt, images) =>
+        baseAiCall(systemPrompt, withSceneResearch(userPrompt, researchContext), images)
+    : baseAiCall;
 
   // ── Apply fallbacks ──
   const vocationalActive = resolveVocationalActive(requirements);
@@ -259,6 +270,8 @@ export async function generateSceneContent(
     targetLanguage: input.targetLanguage || undefined,
     userRequirements: requirements,
     allowProceduralSkill: vocationalActive,
+    slideLayouts: isSlideLayoutsEnabled(),
+    slideTheme: slideLayoutTheme(),
     ...(effectiveOutline.type === 'pbl'
       ? {
           pblLoopFallback: (plannerInput) =>
