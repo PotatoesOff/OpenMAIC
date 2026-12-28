@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { LanguageModel } from 'ai';
+import type { LanguageModel } from '@/lib/ai/core';
 import { resolveAgentConfigs } from '@/lib/chat/pi/config';
 import type { StatelessChatRequest, StatelessEvent } from '@/lib/types/chat';
 
@@ -85,8 +85,6 @@ describe('runPiClassroomRequest', () => {
       thinkingConfig: { mode: 'disabled', enabled: false },
       maxOutputTokens: 4096,
       contextWindow: 128000,
-      enableWhiteboardTools: true,
-      childRuntimeMode: 'legacy',
     });
     expect(opts.abortSignal).toBeInstanceOf(AbortSignal);
     expect(run.done).toEqual(done().data);

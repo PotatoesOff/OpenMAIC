@@ -10,7 +10,6 @@ import {
   collectUnresolvedMediaPlaceholders,
   filterKnownActions,
 } from '@/lib/server/agent-runtime/generation-tools';
-import { generateImagePromptBlock } from '@/lib/server/agent-runtime/generate-image';
 import {
   createInteractiveRuntimeClient,
   type InteractiveRuntimeClient,
@@ -833,16 +832,6 @@ describe('generation and deck tools', () => {
     expect(guidance.indexOf('read the `stage-design` skill')).toBeLessThan(
       guidance.indexOf('get its first page persisted'),
     );
-  });
-
-  it('tells the image guidance to make images per page, just in time', () => {
-    const guidance = generateImagePromptBlock();
-    expect(guidance).toContain("obtain that page's real srcs right before generating it");
-    expect(guidance).toContain('Generate images one page at a time');
-    expect(guidance).toContain(
-      'never as a batch for the whole course before its first page exists',
-    );
-    expect(guidance).not.toContain('obtain every real src first');
   });
 
   it('validates widget params through the tool schema', () => {

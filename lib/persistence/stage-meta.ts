@@ -4,7 +4,6 @@ import { applySchemaMigrations, type SchemaMigrationSet } from '@openmaic/storag
 
 import { ensureCourseHostAttributeSchema } from './course-host-attributes';
 import { ensureResourceRevisionSchema } from './resource-revisions';
-import { ensureLegacyImportBindingSchema } from './legacy-import-bindings';
 import { ensureOwnerMergeSchema } from './owner-merges';
 
 export interface StageMetaRow {
@@ -152,6 +151,12 @@ UPDATE stage_meta AS meta
    AND outline.data->>'generationComplete' = 'true';
 `;
 
+/**
+ * Version 4: the one-way import of pre-server browser data was removed, and
+ * with it the table that bound a browser's data to an owner.
+ */
+const DROP_LEGACY_IMPORT_BINDINGS = `DROP TABLE IF EXISTS legacy_import_bindings;`;
+
 export const STAGE_META_MIGRATIONS: SchemaMigrationSet = {
   store: 'stage-meta',
   migrations: [
@@ -162,12 +167,12 @@ export const STAGE_META_MIGRATIONS: SchemaMigrationSet = {
       name: 'backfill_generation_complete_from_outline',
       up: BACKFILL_GENERATION_COMPLETE_FROM_OUTLINE,
     },
+    { version: 4, name: 'drop_legacy_import_bindings', up: DROP_LEGACY_IMPORT_BINDINGS },
   ],
 };
 
 /**
- * Ensure the schema of course ownership, the claim records, the import
- * bindings, the hosts' course attributes and the folders' sequence numbers.
+ * Ensure the schema of course ownership, the claim records, the hosts' course attributes and the folders' sequence numbers.
  */
 export async function ensureStageMetaSchema(queryable: Queryable): Promise<void> {
   await applySchemaMigrations(queryable, STAGE_META_MIGRATIONS);
@@ -175,9 +180,6 @@ export async function ensureStageMetaSchema(queryable: Queryable): Promise<void>
   // the record of ownership itself: every write path that checks one reads
   // the other (see ./owner-merges.ts).
   await ensureOwnerMergeSchema(queryable);
-  // Which owner a browser's pre-server data belongs to: a claim moves these
-  // with the rest of the owner's rows (see ./legacy-import-bindings.ts).
-  await ensureLegacyImportBindingSchema(queryable);
   // What a host attached to a course it admitted: written by the transaction
   // that records the course's ownership (see ./course-host-attributes.ts).
   await ensureCourseHostAttributeSchema(queryable);

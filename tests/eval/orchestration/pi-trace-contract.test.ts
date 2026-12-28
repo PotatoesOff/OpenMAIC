@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { LanguageModel } from 'ai';
+import type { LanguageModel } from '@/lib/ai/core';
 import { createAssistantMessageEventStream } from '@earendil-works/pi-ai';
 
 // The scoring contract of the Pi orchestration evals rests on what the real
@@ -7,7 +7,7 @@ import { createAssistantMessageEventStream } from '@earendil-works/pi-ai';
 // and agent SDK; only the model StreamFn is scripted (no network, no model).
 // They pin the scoring contract of the director tool trace:
 //   - a call_agent attempt rejected by the tool schema is not recorded;
-//   - a Legacy child provider failure is marked failed even when partial text exists.
+//   - a child provider failure is marked failed even when partial text exists.
 
 type ScriptedMessage = { content: unknown[]; stopReason: 'toolUse' | 'stop' | 'error' };
 
@@ -20,7 +20,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock('@/lib/agent/runtime/stream-fn', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/agent/runtime/stream-fn')>()),
-  createCallLlmStreamFn: (opts: { source: string }) => () => {
+  createCallLlmStreamFn: (opts: { source: string }) => async () => {
     let scripted: ScriptedMessage;
     if (opts.source === 'pi-chat-director') {
       scripted = h.director.shift() ?? {
@@ -51,19 +51,13 @@ vi.mock('@/lib/agent/runtime/stream-fn', async (importOriginal) => ({
       stopReason: scripted.stopReason,
       timestamp: Date.now(),
     };
-    const stream = createAssistantMessageEventStream();
-    queueMicrotask(() =>
-      stream.push(
-        (scripted.stopReason === 'error'
-          ? {
-              type: 'error',
-              reason: 'error',
-              error: { ...message, errorMessage: 'scripted provider failure' },
-            }
-          : { type: 'done', reason: scripted.stopReason, message }) as never,
-      ),
+    // The full provider event protocol: children speak through text deltas.
+    const { streamMessage } = await import('@/lib/agent/debug/replay');
+    return streamMessage(
+      (scripted.stopReason === 'error'
+        ? { ...message, errorMessage: 'scripted provider failure' }
+        : message) as never,
     );
-    return stream;
   },
 }));
 vi.mock('@/eval/shared/resolve-model', () => ({ resolveEvalModel: vi.fn() }));
@@ -153,7 +147,7 @@ describe('Pi trace contract: schema-rejected call_agent attempts are not recorde
   });
 });
 
-describe('Pi trace contract: Legacy child provider failures are exposed', () => {
+describe('Pi trace contract: child provider failures are exposed', () => {
   it('does not score a failed teacher call as a successful reply even with partial text', async () => {
     h.child = { text: 'The answer is', fail: true };
     h.director = [validTeacher()];

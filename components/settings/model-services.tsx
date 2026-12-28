@@ -7,13 +7,10 @@ import { registryIdsFor } from '@/components/settings/service-display';
  * workspace's model configuration on the server; keys are written there and
  * never come back, and services the server configures are shown read-only.
  */
-import { isServerAccount } from '@/lib/model-settings/server-accounts';
 import { useMemo, useState } from 'react';
 import {
   Box,
   FileText,
-  Film,
-  Image as ImageIcon,
   Mic,
   MoreHorizontal,
   Search,
@@ -42,7 +39,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { MONO_LOGO_PROVIDERS } from '@/lib/ai/providers';
 import type { SlotCapability } from '@/lib/config/model-slots';
-import { OPENAI_COMPATIBLE_IMAGE_PRESET_ID } from '@/lib/config/preset-ids';
 import { useI18n } from '@/lib/hooks/use-i18n';
 import type { ApplyChange, ModelSettingsView } from '@/lib/model-settings/client';
 import { serviceEntries, type ServiceEntry } from '@/lib/model-settings/services';
@@ -52,29 +48,23 @@ import type { SettingsSection } from '@/lib/types/settings';
 
 import { AddProviderDialog } from './add-provider-dialog';
 import { ASRSettings } from './asr-settings';
-import { ImageSettings } from './image-settings';
 import { PDFSettings } from './pdf-settings';
 import { ProviderConfigPanel } from './provider-config-panel';
-import { PINNED_PROVIDER_ID } from './provider-links';
 import { ProviderList } from './provider-list';
 import { removeServiceProvider, rootUse } from './server-settings';
 import { entryIcon, entryName, isEntryConfigured } from './service-display';
 import { TTSSettings } from './tts-settings';
-import { UnimportedSettingsNotice } from './unimported-settings-notice';
-import { VideoSettings } from './video-settings';
 import { WebFetchSettings } from './web-fetch-settings';
 import { WebSearchSettings } from './web-search-settings';
 
 /** 「模型服务」分区内的服务 tab：沿用旧一级分区的值与面板组件。 */
 export type ServiceTab = Extract<
   SettingsSection,
-  'providers' | 'image' | 'video' | 'tts' | 'asr' | 'pdf' | 'web-search' | 'web-fetch'
+  'providers' | 'tts' | 'asr' | 'pdf' | 'web-search' | 'web-fetch'
 >;
 
 export const SERVICE_TABS = [
   'providers',
-  'image',
-  'video',
   'tts',
   'asr',
   'pdf',
@@ -84,8 +74,6 @@ export const SERVICE_TABS = [
 
 export const SERVICE_TAB_LABELS: Record<ServiceTab, string> = {
   providers: 'settings.providers',
-  image: 'settings.imageSettings',
-  video: 'settings.videoSettings',
   tts: 'settings.ttsSettings',
   asr: 'settings.asrSettings',
   pdf: 'settings.documentParsingSettings',
@@ -95,8 +83,6 @@ export const SERVICE_TAB_LABELS: Record<ServiceTab, string> = {
 
 const SERVICE_TAB_ICONS: Record<ServiceTab, LucideIcon> = {
   providers: Box,
-  image: ImageIcon,
-  video: Film,
   tts: Volume2,
   asr: Mic,
   pdf: FileText,
@@ -106,8 +92,6 @@ const SERVICE_TAB_ICONS: Record<ServiceTab, LucideIcon> = {
 
 export const SERVICE_TAB_DESCRIPTIONS: Record<ServiceTab, string> = {
   providers: 'settings.modelServices.desc.providers',
-  image: 'settings.modelServices.desc.image',
-  video: 'settings.modelServices.desc.video',
   tts: 'settings.modelServices.desc.tts',
   asr: 'settings.modelServices.desc.asr',
   pdf: 'settings.modelServices.desc.pdf',
@@ -118,8 +102,6 @@ export const SERVICE_TAB_DESCRIPTIONS: Record<ServiceTab, string> = {
 /** The capability (and root slot) each tab configures. */
 export const TAB_CAPABILITY: Record<ServiceTab, SlotCapability> = {
   providers: 'chat',
-  image: 'image',
-  video: 'video',
   tts: 'tts',
   asr: 'asr',
   pdf: 'document',
@@ -147,12 +129,9 @@ export function ModelServicesPanel({
   const capability = TAB_CAPABILITY[tab];
   const entries = useMemo(() => {
     const list = serviceEntries(view, capability, registryIdsFor(view, capability));
-    // Kimi 推广位：置顶于内置服务之首（其他账号/自定义服务在前，其余保持原顺序）。
-    const rank = (entry: ServiceEntry) =>
-      entry.provider && !entry.serviceId ? 0 : entry.id === PINNED_PROVIDER_ID ? 1 : 2;
-    return capability === 'chat'
-      ? list.filter((entry) => !isServerAccount(entry.registryId)).sort((a, b) => rank(a) - rank(b))
-      : list;
+    // The workspace's own providers first, then the built-in ones in order.
+    const rank = (entry: ServiceEntry) => (entry.provider && !entry.serviceId ? 0 : 1);
+    return capability === 'chat' ? [...list].sort((a, b) => rank(a) - rank(b)) : list;
   }, [view, capability]);
   const [selected, setSelected] = useState<Partial<Record<ServiceTab, string>>>({});
   const [showAddProvider, setShowAddProvider] = useState(false);
@@ -165,11 +144,7 @@ export function ModelServicesPanel({
     entries[0];
   const select = (id: string) => setSelected((prev) => ({ ...prev, [tab]: id }));
   const canAdd = canAddService(view, capability);
-  const canAddCustomProvider =
-    canAdd &&
-    (capability === 'chat' ||
-      (capability === 'image' &&
-        view.presets.some((preset) => preset.id === OPENAI_COMPATIBLE_IMAGE_PRESET_ID)));
+  const canAddCustomProvider = canAdd && capability === 'chat';
 
   const header = () => {
     if (!entry) return null;
@@ -260,8 +235,6 @@ export function ModelServicesPanel({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {/* Settings of an earlier build that could not be moved to the server. */}
-      <UnimportedSettingsNotice view={view} />
       {/* 七个服务的胶囊 tab（收拢后的一级列） */}
       <div className="flex gap-1 overflow-x-auto pb-3" role="tablist">
         {tabs.map((id) => {
@@ -309,8 +282,6 @@ export function ModelServicesPanel({
           {panelProps && (
             <div className="mt-4" key={`${tab}:${entry!.id}`}>
               {tab === 'providers' && <ProviderConfigPanel {...panelProps} />}
-              {tab === 'image' && <ImageSettings {...panelProps} />}
-              {tab === 'video' && <VideoSettings {...panelProps} />}
               {tab === 'tts' && <TTSSettings {...panelProps} />}
               {tab === 'asr' && <ASRSettings {...panelProps} />}
               {tab === 'pdf' && <PDFSettings {...panelProps} />}
@@ -326,7 +297,6 @@ export function ModelServicesPanel({
         onOpenChange={setShowAddProvider}
         view={view}
         apply={apply}
-        capability={capability === 'image' ? 'image' : 'chat'}
         onAdded={(id) => {
           setShowAddProvider(false);
           select(id);

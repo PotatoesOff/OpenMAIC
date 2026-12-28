@@ -48,9 +48,6 @@ export async function registerNode(
   const { warnIfDeprecatedWorkbenchFlagIsUsed } =
     await import('@/lib/server/workbench-flag-deprecation');
   warnIfDeprecatedWorkbenchFlagIsUsed();
-  const { warnAboutChatGPTPlanConfiguration } =
-    await import('@/lib/server/chatgpt-plan/availability');
-  warnAboutChatGPTPlanConfiguration();
 
   const { validateServerConfig } = await import('@/lib/server/config-validation');
   validateServerConfig();

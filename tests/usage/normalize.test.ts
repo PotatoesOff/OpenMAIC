@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LanguageModelUsage } from 'ai';
+import type { LanguageModelUsage } from '@/lib/ai/core';
 import { normalizeUsage, hasBillableTokens } from '@/lib/usage/normalize';
 
 /**

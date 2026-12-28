@@ -9,11 +9,7 @@ import { officialRegionalEndpoint } from '@/lib/config/official-endpoints';
 import { mediaConnectionFor, WorkspaceEndpointError } from '@/lib/server/model-config/media';
 import { resolveModelReference } from '@/lib/server/model-config/resolve-slot';
 import { setDeploymentConfigForTests } from '@/lib/server/model-config/runtime';
-import {
-  applyModelSettingsChange,
-  importModelSettings,
-  modelSettingsView,
-} from '@/lib/server/model-config/settings';
+import { applyModelSettingsChange, modelSettingsView } from '@/lib/server/model-config/settings';
 
 const TTS = 'https://westeurope.tts.speech.microsoft.com';
 const ASR = 'https://westeurope.api.cognitive.microsoft.com';
@@ -169,34 +165,5 @@ describe('workspace Azure Speech providers', () => {
     const target = resolveModelReference('a', 'tts', layers);
     expect(target.customBaseUrl).toBe(true);
     await expect(mediaConnectionFor('tts', target)).rejects.toBeInstanceOf(WorkspaceEndpointError);
-  });
-
-  it('imports a browser provider with its regional endpoint', async () => {
-    const result = await importModelSettings(null, {
-      providers: {
-        'azure-tts': { preset: 'azure-tts', apiKey: 'azure-key-0123456789', baseUrl: TTS },
-        evil: { preset: 'azure-tts', apiKey: 'k', baseUrl: 'https://evil.com' },
-      },
-      slots: { tts: 'azure-tts' },
-    });
-    expect(result.imported).toEqual([
-      { kind: 'provider', id: 'azure-tts' },
-      { kind: 'slot', id: 'tts' },
-    ]);
-    expect(result.skipped).toEqual([
-      expect.objectContaining({ kind: 'provider', id: 'evil', code: 'INVALID_PROVIDER' }),
-    ]);
-    expect(result.config.providers?.['azure-tts']?.baseUrl).toBe(TTS);
-
-    // Imported again, in the form the browser staged it (its endpoint not yet
-    // normalised): the workspace holds the same provider.
-    const again = await importModelSettings(result.config, {
-      providers: {
-        'azure-tts': { preset: 'azure-tts', apiKey: 'azure-key-0123456789', baseUrl: `${TTS}/` },
-      },
-    });
-    expect(again.skipped).toEqual([
-      expect.objectContaining({ kind: 'provider', id: 'azure-tts', code: 'EXISTS_SAME' }),
-    ]);
   });
 });

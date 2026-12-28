@@ -17,10 +17,6 @@ import type { WebFetchProviderInfo } from '@/lib/web-fetch/types';
 import { DEFAULT_WEB_FETCH_PROVIDER, webFetchProviderMetadata } from '@/lib/web-fetch/registry';
 import { getVoiceRegistrationAdapter } from '@/lib/audio/voice-registration';
 import { ModelAuthorizationError, providerModelAllowlist } from './model-authorization';
-import { createHash, timingSafeEqual } from 'node:crypto';
-
-import { z } from 'zod';
-
 import {
   MODEL_SLOTS,
   getSlot,
@@ -29,7 +25,6 @@ import {
   type SlotId,
 } from '@/lib/config/model-slots';
 import {
-  OPENAI_COMPATIBLE_IMAGE_PRESET_ID,
   PROVIDER_PRESETS,
   catalogueModel,
   getProviderPreset,
@@ -39,20 +34,13 @@ import {
   type CatalogueModel,
   type ProviderPreset,
 } from '@/lib/config/provider-presets';
-import { validateClientBaseUrl, validatePublicUrlForSSRF } from '@/lib/server/ssrf-guard';
+import { validateClientBaseUrl } from '@/lib/server/ssrf-guard';
 import {
   presetOfficialRegionalEndpoint,
   presetRegionalEndpointTemplate,
 } from '@/lib/config/official-endpoints';
 
-import {
-  acceptsWorkspaceToolBaseUrl,
-  isForceDisabled,
-  isLocalEndpoint,
-  isWorkspaceCustomImagePreset,
-} from './media';
-import { serverLanguageModelAdapter } from './server-adapters';
-import { isPersonalInstallationOwner, type OwnerPrincipal } from '@/lib/server/identity';
+import { acceptsWorkspaceToolBaseUrl, isForceDisabled, isLocalEndpoint } from './media';
 import {
   checkModelConfigShape,
   parseModelRef,
@@ -65,7 +53,6 @@ import {
   findAssignment,
   lockingNode,
   resolveSlot,
-  retiredProviderIds,
   withoutAssignmentsNaming,
   SlotResolutionError,
   type ModelConfigLayer,
@@ -122,12 +109,6 @@ export interface ProviderView {
   cloneTarget?: string;
   /** What it offers, with the models to pick from per capability. */
   capabilities: CapabilityModels;
-  /**
-   * Capabilities of its preset the vendor reported the key's account does not
-   * have: why `capabilities` leaves them out, as opposed to a capability the
-   * deployment switched off or a custom endpoint cannot serve.
-   */
-  unsupportedCapabilities?: SlotCapability[];
   /** Workspace providers only. */
   key?: { set: boolean; mask?: string; unreadable?: boolean };
 }
@@ -327,7 +308,6 @@ function capabilityModels(
     providerId,
     declared,
     declaredVision,
-    unsupported,
   }: {
     chatOnly?: boolean;
     baseUrl?: string;
@@ -338,18 +318,14 @@ function capabilityModels(
     declared?: Record<string, number>;
     /** Opt-in vision flags the provider declares per chat model (`modelVision`). */
     declaredVision?: Record<string, boolean>;
-    /** Capabilities the account behind the key does not have (`unsupportedCapabilities`). */
-    unsupported?: readonly SlotCapability[];
   } = {},
 ): CapabilityModels {
   const result: CapabilityModels = {};
   if (!preset) return result;
   for (const capability of Object.keys(preset.capabilities) as SlotCapability[]) {
-    if (unsupported?.includes(capability)) continue;
     if (
       chatOnly &&
       capability !== 'chat' &&
-      !isWorkspaceCustomImagePreset(capability, preset.id) &&
       !acceptsWorkspaceToolBaseUrl(capability, preset.capabilities[capability]!.registryId, baseUrl)
     )
       continue;
@@ -362,12 +338,7 @@ function capabilityModels(
       providerId && registryId
         ? providerModelAllowlist(deployment, providerId, registryId, capability)
         : undefined;
-    let ids =
-      (capability === 'chat' ||
-        (capability === 'image' && preset.trustsModelCatalogue === false)) &&
-      pinned?.length
-        ? pinned
-        : undefined;
+    let ids = capability === 'chat' && pinned?.length ? pinned : undefined;
     if (allowed) ids = workspace ? ids?.filter((id) => allowed.includes(id)) : allowed;
     const models = ids
       ? ids.map(
@@ -397,8 +368,6 @@ function capabilityModels(
                 : undefined;
             if (
               vision !== undefined &&
-              // An account model gets its input capabilities from the account's catalogue.
-              !serverLanguageModelAdapter(registryId ?? '') &&
               (next.capabilities?.vision === undefined || preset.trustsModelCatalogue === false)
             ) {
               next = { ...next, capabilities: { ...next.capabilities, vision } };
@@ -446,22 +415,11 @@ function officialEndpointOf(provider: Pick<Provider, 'preset' | 'baseUrl'>): str
 }
 
 function workspacePresetProblem(preset: ProviderPreset): string | undefined {
-  if (preset.capabilities.chat?.registryId === 'bedrock') {
-    return 'Amazon Bedrock can only be configured by the deployment (openmaic.yml)';
-  }
-  // A provider the server signs in to is offered where this installation can use it.
-  const adapter = serverLanguageModelAdapter(preset.capabilities.chat?.registryId ?? '');
-  const adapterProblem = adapter?.problem();
-  if (adapterProblem) return adapterProblem.message;
   // The settings take one key per provider; a key pair stays in openmaic.yml.
   if (preset.requiresCredentials) {
     return `${preset.name} authenticates with a key pair, which only the deployment (openmaic.yml) can configure`;
   }
-  if (
-    preset.requiresBaseUrl &&
-    !preset.capabilities.chat &&
-    preset.id !== OPENAI_COMPATIBLE_IMAGE_PRESET_ID
-  ) {
+  if (preset.requiresBaseUrl && !preset.capabilities.chat) {
     return `A custom endpoint for ${preset.name} can only be configured by the deployment (openmaic.yml)`;
   }
   for (const [capability, target] of Object.entries(preset.capabilities) as [
@@ -574,10 +532,7 @@ function withCloneTarget(view: ProviderView): ProviderView {
 }
 
 /** The view of the settings for a workspace's stored configuration (or none). */
-export function modelSettingsView(
-  stored: StoredWorkspaceConfig | null,
-  owner?: OwnerPrincipal,
-): ModelSettingsView {
+export function modelSettingsView(stored: StoredWorkspaceConfig | null): ModelSettingsView {
   const { layer: deployment } = deploymentConfig();
   const workspace: ModelConfigLayer | null = stored
     ? { source: 'workspace', config: stored.config }
@@ -607,15 +562,11 @@ export function modelSettingsView(
         ...(provider.modelVision ? { modelVision: { ...provider.modelVision } } : {}),
         ...(provider.options ? { options: { ...provider.options } } : {}),
         ...(provider.voices ? { voices: provider.voices.map((voice) => ({ ...voice })) } : {}),
-        ...(provider.unsupportedCapabilities
-          ? { unsupportedCapabilities: [...provider.unsupportedCapabilities] }
-          : {}),
         capabilities: capabilityModels(getProviderPreset(provider.preset), provider.models, {
           deployment: deployment?.config,
           providerId: id,
           declared: provider.modelContextWindows,
           declaredVision: provider.modelVision,
-          unsupported: provider.unsupportedCapabilities,
         }),
       }),
     ),
@@ -634,9 +585,6 @@ export function modelSettingsView(
         ...(provider.modelVision ? { modelVision: { ...provider.modelVision } } : {}),
         ...(provider.options ? { options: { ...provider.options } } : {}),
         ...(provider.voices ? { voices: provider.voices.map((voice) => ({ ...voice })) } : {}),
-        ...(provider.unsupportedCapabilities
-          ? { unsupportedCapabilities: [...provider.unsupportedCapabilities] }
-          : {}),
         capabilities: capabilityModels(getProviderPreset(provider.preset), provider.models, {
           workspace: true,
           deployment: deployment?.config,
@@ -646,7 +594,6 @@ export function modelSettingsView(
           baseUrl: provider.baseUrl,
           declared: provider.modelContextWindows,
           declaredVision: provider.modelVision,
-          unsupported: provider.unsupportedCapabilities,
         }),
         key: {
           set: Boolean(provider.apiKey) || unreadable.has(id),
@@ -663,14 +610,6 @@ export function modelSettingsView(
       capabilities: { webFetch: { models: [], registryId: DEFAULT_WEB_FETCH_PROVIDER.id } },
     },
   ];
-
-  if (owner && isPersonalInstallationOwner(owner)) {
-    for (const provider of providers) {
-      const registryId = provider.capabilities.chat?.registryId;
-      const adapter = registryId && serverLanguageModelAdapter(registryId);
-      if (adapter && !adapter.problem()) provider.accountPlan = registryId;
-    }
-  }
 
   const deploymentSlots = deployment?.config.slots ?? {};
   const workspaceSlots = counted?.config.slots ?? {};
@@ -708,10 +647,7 @@ export function modelSettingsView(
           kind: preset.kind,
           capabilities,
           requiresBaseUrl: needsOwnEndpoint(preset),
-          customEndpoint:
-            Boolean(preset.capabilities.chat) ||
-            preset.id === OPENAI_COMPATIBLE_IMAGE_PRESET_ID ||
-            regionalEndpoint !== undefined,
+          customEndpoint: Boolean(preset.capabilities.chat) || regionalEndpoint !== undefined,
           ...(regionalEndpoint ? { regionalEndpoint } : {}),
           // Only what can be assigned: a capability the operator switched off is out.
           recommended: Object.fromEntries(
@@ -750,8 +686,7 @@ async function checkProvider(id: string, provider: Provider): Promise<void> {
   // (lib/server/model-config/media.ts refuses anything else at run time). A
   // regional service's own endpoint names its region on the official host.
   const regional = presetRegionalEndpointTemplate(preset);
-  const customImagePreset = preset.id === OPENAI_COMPATIBLE_IMAGE_PRESET_ID;
-  if (provider.baseUrl && !preset.capabilities.chat && !customImagePreset) {
+  if (provider.baseUrl && !preset.capabilities.chat) {
     if (regional && presetOfficialRegionalEndpoint(preset, provider.baseUrl)) return;
     throw new ModelSettingsError(
       'INVALID_PROVIDER',
@@ -778,25 +713,8 @@ async function checkProvider(id: string, provider: Provider): Promise<void> {
         'Put credentials in the API key, not in the base URL',
       );
     }
-    if (customImagePreset) {
-      if (provider.baseUrl.includes('?') || provider.baseUrl.includes('#')) {
-        throw new ModelSettingsError(
-          'INVALID_PROVIDER',
-          'Base URL must not contain a query string or fragment',
-        );
-      }
-      if (isLocalEndpoint(provider.baseUrl)) {
-        throw new ModelSettingsError(
-          'INVALID_PROVIDER',
-          `The ${preset.name} preset cannot target a local network from workspace settings; configure local endpoints in openmaic.yml`,
-        );
-      }
-      const problem = await validatePublicUrlForSSRF(provider.baseUrl);
-      if (problem) throw new ModelSettingsError('INVALID_PROVIDER', problem);
-    } else {
-      const problem = await validateClientBaseUrl(provider.baseUrl);
-      if (problem) throw new ModelSettingsError('INVALID_PROVIDER', problem);
-    }
+    const problem = await validateClientBaseUrl(provider.baseUrl);
+    if (problem) throw new ModelSettingsError('INVALID_PROVIDER', problem);
   }
   void id;
 }
@@ -828,16 +746,6 @@ function dropAssignmentsNaming(
 export async function applyModelSettingsChange(
   current: ModelConfigFile | null,
   change: ModelSettingsChange,
-  {
-    unsupportedCapabilities: reported,
-  }: {
-    /**
-     * For a provider change that saves a key: the capabilities the plan's
-     * vendor reported the key's account does not have (see
-     * lib/server/plan-status). Absent, the preset's capabilities stand.
-     */
-    unsupportedCapabilities?: readonly SlotCapability[];
-  } = {},
 ): Promise<ModelConfigFile> {
   const { layer: deployment } = deploymentConfig();
   const deploymentProviders = deployment?.config.providers ?? {};
@@ -873,7 +781,9 @@ export async function applyModelSettingsChange(
       }
     }
     for (const slot of change.clear ?? []) {
-      if (!isSlotId(slot)) throw new ModelSettingsError('UNKNOWN_SLOT', `Unknown slot ${slot}`);
+      if (!isSlotId(slot)) {
+        throw new ModelSettingsError('UNKNOWN_SLOT', `Unknown slot ${slot}`);
+      }
     }
     // A locked slot fixes its whole subtree: no slot under it may be set
     // either. Clearing one is allowed: it only drops a stale assignment the
@@ -984,18 +894,6 @@ export async function applyModelSettingsChange(
             Object.entries(declaredVisionSource).filter(([modelId]) => models.includes(modelId)),
           )
         : undefined;
-    // What the account behind the key lacks belongs to that key: a new key
-    // takes what its vendor reported (or nothing), an edit that keeps the key
-    // and the endpoint keeps it, a custom endpoint is no longer the plan's.
-    const unsupportedCapabilities = baseUrl
-      ? undefined
-      : change.apiKey !== undefined
-        ? apiKey && reported?.length
-          ? [...reported]
-          : undefined
-        : existing?.preset === change.preset && !existing.baseUrl
-          ? existing.unsupportedCapabilities
-          : undefined;
     const name = change.name?.trim() || existing?.name;
     const provider: Provider = {
       ...(name ? { name } : {}),
@@ -1007,17 +905,9 @@ export async function applyModelSettingsChange(
         ? { modelContextWindows }
         : {}),
       ...(modelVision && Object.keys(modelVision).length ? { modelVision } : {}),
-      ...(unsupportedCapabilities?.length ? { unsupportedCapabilities } : {}),
     };
     await checkProvider(change.id, provider);
     providers[change.id] = provider;
-    // A capability the account does not have: the assignments that used the
-    // provider for it follow their parents again, as when it is removed.
-    if (unsupportedCapabilities?.length) {
-      dropAssignmentsNaming(slots, change.id, (slot) =>
-        unsupportedCapabilities.includes(getSlot(slot).capability),
-      );
-    }
     // Removing the key leaves the provider unable to serve what needs one:
     // the assignments that used it for that follow their parents again, as
     // when the provider itself is removed.
@@ -1044,12 +934,11 @@ export async function applyModelSettingsChange(
     ...(deployment ? [deployment] : []),
     { source: 'workspace', config: next },
   ];
-  const retired = retiredProviderIds(nextLayers);
   // Repair saved references against the edited providers. Newly submitted
   // assignments still go through normal validation below.
   for (const [slot, assignment] of Object.entries(slots)) {
     if (change.kind === 'slots' && Object.hasOwn(change.set ?? {}, slot)) continue;
-    const stale = new Set(retired);
+    const stale = new Set<string>();
     const refs =
       typeof assignment === 'string' ? [assignment] : [assignment?.model, assignment?.fallback];
     for (const ref of refs) {
@@ -1105,7 +994,6 @@ export async function applyModelSettingsChange(
           if (
             target?.providerSource === 'workspace' &&
             target.customBaseUrl &&
-            !isWorkspaceCustomImagePreset(capability, target.presetId) &&
             !acceptsWorkspaceToolBaseUrl(capability, target.registryId, target.baseUrl)
           ) {
             throw new ModelSettingsError(
@@ -1133,159 +1021,4 @@ export async function applyModelSettingsChange(
  */
 export function keysClearedBy(change: ModelSettingsChange): string[] {
   return change.kind === 'provider' && change.apiKey === '' ? [change.id] : [];
-}
-
-/** Providers and slot assignments proposed from elsewhere (settings a browser kept). */
-export interface ModelSettingsProposal {
-  /** Each checked on its own (see {@link importedProviderSchema}). */
-  providers?: Record<string, unknown>;
-  slots?: Record<string, SlotAssignment>;
-}
-
-/**
- * An item of a proposal: provider ids and slot ids are separate namespaces (a
- * provider may be called `tts`, like the slot), so every answer names the kind.
- */
-export interface ModelSettingsItem {
-  kind: 'provider' | 'slot';
-  id: string;
-}
-
-export interface ModelSettingsImport {
-  config: ModelConfigFile;
-  /** What was taken. */
-  imported: ModelSettingsItem[];
-  /**
-   * What was left out, and why. For a provider id the workspace already
-   * declares (an existing setting always wins, and is not replaced; a repeated
-   * import finds its own items there), `code` is `EXISTS_SAME` when the stored
-   * provider is the proposed one (same preset, key, endpoint and models: the
-   * browser may let go of its copy) and `EXISTS_DIFFERENT` otherwise (including
-   * a stored key this instance cannot open); nothing else is said about the
-   * stored provider. A slot the workspace already sets is `EXISTS`.
-   * `PROVIDER_RESERVED` is a provider id the deployment declares, `MALFORMED`
-   * an item of the wrong shape, else the code of the check that refused it.
-   */
-  skipped: (ModelSettingsItem & { code: string; reason: string })[];
-}
-
-/** One proposed provider: what an edit may set. */
-const importedProviderSchema = z
-  .object({
-    preset: z.string().min(1),
-    apiKey: z.string().min(1).optional(),
-    baseUrl: z.string().min(1).optional(),
-    models: z.array(z.string().min(1)).min(1).optional(),
-    modelContextWindows: z.record(z.string().min(1), z.number().int().positive()).optional(),
-    modelVision: z.record(z.string().min(1), z.boolean()).optional(),
-  })
-  .strict();
-
-/** Equal secrets, compared in constant time (digests, so lengths do not show). */
-function sameSecret(a: string | undefined, b: string | undefined): boolean {
-  if (a === undefined || b === undefined) return a === b;
-  const digest = (value: string) => createHash('sha256').update(value, 'utf8').digest();
-  return timingSafeEqual(digest(a), digest(b));
-}
-
-/**
- * Whether a stored workspace provider is the proposed one, as an import would
- * store it: same preset, key, endpoint (an official regional endpoint in its
- * normalised form) and models.
- */
-function storesProposedProvider(
-  stored: Provider,
-  proposed: z.infer<typeof importedProviderSchema>,
-): boolean {
-  const baseUrl =
-    (proposed.baseUrl &&
-      officialEndpointOf({ preset: proposed.preset, baseUrl: proposed.baseUrl })) ||
-    proposed.baseUrl;
-  const models = (list: string[] | undefined) => JSON.stringify(list?.length ? list : []);
-  const sortedRecord = (map: Record<string, unknown> | undefined) =>
-    JSON.stringify(
-      map && Object.keys(map).length
-        ? Object.fromEntries(Object.entries(map).sort(([a], [b]) => a.localeCompare(b)))
-        : {},
-    );
-  // Evaluated in full, so the answer takes as long whichever part differs.
-  const sameKey = sameSecret(stored.apiKey, proposed.apiKey);
-  return (
-    sameKey &&
-    stored.preset === proposed.preset &&
-    stored.baseUrl === baseUrl &&
-    models(stored.models) === models(proposed.models) &&
-    sortedRecord(stored.modelContextWindows) === sortedRecord(proposed.modelContextWindows) &&
-    sortedRecord(stored.modelVision) === sortedRecord(proposed.modelVision)
-  );
-}
-
-/**
- * Merge a proposal into a workspace's configuration, one item at a time and
- * under the same checks as an edit. Nothing already there is replaced: a
- * provider id the workspace or the deployment already declares, a slot the
- * workspace already set or one in a locked subtree, are left as they are. Items
- * that fail a check are skipped with the reason; the rest are kept.
- */
-export async function importModelSettings(
-  current: ModelConfigFile | null,
-  proposal: ModelSettingsProposal,
-): Promise<ModelSettingsImport> {
-  const { layer: deployment } = deploymentConfig();
-  let config: ModelConfigFile = current ?? {};
-  const imported: ModelSettingsImport['imported'] = [];
-  const skipped: ModelSettingsImport['skipped'] = [];
-  const attempt = async (item: ModelSettingsItem, change: ModelSettingsChange) => {
-    try {
-      config = await applyModelSettingsChange(config, change);
-      imported.push(item);
-    } catch (error) {
-      if (error instanceof ModelAuthorizationError) {
-        skipped.push({ ...item, code: 'INVALID_ASSIGNMENT', reason: error.message });
-        return;
-      }
-      if (!(error instanceof ModelSettingsError)) throw error;
-      skipped.push({ ...item, code: error.code, reason: error.message });
-    }
-  };
-
-  for (const [id, provider] of Object.entries(proposal.providers ?? {})) {
-    const item = { kind: 'provider', id } as const;
-    const parsed = importedProviderSchema.safeParse(provider);
-    if (Object.hasOwn(config.providers ?? {}, id)) {
-      const same = parsed.success && storesProposedProvider(config.providers![id], parsed.data);
-      skipped.push(
-        same
-          ? { ...item, code: 'EXISTS_SAME', reason: 'The workspace already holds this provider' }
-          : {
-              ...item,
-              code: 'EXISTS_DIFFERENT',
-              reason: 'A provider with this id already exists with other settings',
-            },
-      );
-      continue;
-    }
-    if (Object.hasOwn(deployment?.config.providers ?? {}, id)) {
-      skipped.push({
-        ...item,
-        code: 'PROVIDER_RESERVED',
-        reason: 'The deployment declares this provider id',
-      });
-      continue;
-    }
-    if (!parsed.success) {
-      skipped.push({ ...item, code: 'MALFORMED', reason: 'Malformed provider settings' });
-      continue;
-    }
-    await attempt(item, { kind: 'provider', id, ...parsed.data });
-  }
-  for (const [slot, assignment] of Object.entries(proposal.slots ?? {})) {
-    const item = { kind: 'slot', id: slot } as const;
-    if (Object.hasOwn(config.slots ?? {}, slot)) {
-      skipped.push({ ...item, code: 'EXISTS', reason: 'The workspace already sets this slot' });
-      continue;
-    }
-    await attempt(item, { kind: 'slots', set: { [slot]: assignment } });
-  }
-  return { config, imported, skipped };
 }

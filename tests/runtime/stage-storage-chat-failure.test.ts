@@ -61,8 +61,8 @@ afterEach(() => {
 });
 
 describe('loadStageData chat failure isolation', () => {
-  it('keeps the document and cursor fallback without retrying a history failure', async () => {
-    const { store, learnerKey } = setup();
+  it('keeps the document and cursor and retries a history failure once', async () => {
+    const { store } = setup();
     const list = vi
       .spyOn(store, 'listSessions')
       .mockRejectedValueOnce(new Error('runtime unavailable'));
@@ -71,10 +71,8 @@ describe('loadStageData chat failure isolation', () => {
       scenes: [{ id: 'scene-1', type: 'slide', title: 'Persisted scene' }],
       currentSceneId: 'scene-1',
       chats: [],
-      chatSnapshot: { learnerKey: 'alice', sessions: [], restoreMarker: undefined },
     });
-    expect(list).toHaveBeenCalledOnce();
-    expect(learnerKey).toHaveBeenCalledOnce();
+    expect(list).toHaveBeenCalledTimes(2);
   });
 
   it('recovers the original history and saves new questions after a transient identity failure', async () => {
@@ -119,21 +117,18 @@ describe('loadStageData chat failure isolation', () => {
     expect(useStageStore.getState().chatSnapshot.learnerKey).toBe('bob');
   });
 
-  it.each([false, true])(
-    'persists a new lecture only in Legacy (Native enabled = %s)',
-    async (native) => {
-      const { store } = setup();
-      await useStageStore.getState().loadFromStorage(stageId, undefined, native);
-      const list = vi.spyOn(store, 'listSessions');
-      const lecture = { ...qa, id: 'l', type: 'lecture' as const };
-      useStageStore.getState().setChats([lecture]);
-      await flushStageSave();
-      expect(useStageStore.getState().chats).toEqual([lecture]);
-      if (native) expect(list).not.toHaveBeenCalled();
-      const saved = await loadChatSessions(stageId, { store, learnerKey: 'alice' });
-      expect(saved.map((s) => s.id)).toEqual(native ? [] : ['l']);
-    },
-  );
+  it('keeps a new lecture in memory and does not save it as chat', async () => {
+    const { store } = setup();
+    await useStageStore.getState().loadFromStorage(stageId);
+    const list = vi.spyOn(store, 'listSessions');
+    const lecture = { ...qa, id: 'l', type: 'lecture' as const };
+    useStageStore.getState().setChats([lecture]);
+    await flushStageSave();
+    expect(useStageStore.getState().chats).toEqual([lecture]);
+    expect(list).not.toHaveBeenCalled();
+    const saved = await loadChatSessions(stageId, { store, learnerKey: 'alice' });
+    expect(saved.map((s) => s.id)).toEqual([]);
+  });
 
   it.each(['listSessions', 'listRecords'] as const)(
     'restores both the Native list and baseline after a failed %s',
@@ -144,7 +139,7 @@ describe('loadStageData chat failure isolation', () => {
       const old = { ...qa, id: 'old' };
       await saveChatSessions(stageId, [lecture, old], options);
       vi.spyOn(store, method).mockRejectedValueOnce(new Error('503'));
-      await useStageStore.getState().loadFromStorage(stageId, undefined, true);
+      await useStageStore.getState().loadFromStorage(stageId);
       const { chats, chatSnapshot, setChats } = useStageStore.getState();
       expect(chats).toHaveLength(2);
       expect(chatSnapshot).toMatchObject({
@@ -177,7 +172,7 @@ describe('loadStageData chat failure isolation', () => {
       .spyOn(store, 'listSessions')
       .mockRejectedValueOnce(new Error('503'))
       .mockRejectedValueOnce(new Error('503'));
-    await useStageStore.getState().loadFromStorage(stageId, undefined, true);
+    await useStageStore.getState().loadFromStorage(stageId);
     expect(list).toHaveBeenCalledTimes(2);
     const { chatSnapshot, setChats } = useStageStore.getState();
     expect(chatSnapshot).toMatchObject({
@@ -187,12 +182,12 @@ describe('loadStageData chat failure isolation', () => {
     });
     setChats([qa]);
     await flushStageSave();
-    await useStageStore.getState().loadFromStorage(stageId, undefined, true);
+    await useStageStore.getState().loadFromStorage(stageId);
     expect(useStageStore.getState().chats).toEqual([qa]);
     expect(learnerKey).toHaveBeenCalledTimes(2);
     expect(list).toHaveBeenCalledTimes(2);
     useStageStore.getState().clearStore();
-    await useStageStore.getState().loadFromStorage(stageId, undefined, true);
+    await useStageStore.getState().loadFromStorage(stageId);
     expect(useStageStore.getState().chats.map((chat) => chat.id)).toEqual(['old']);
     expect(useStageStore.getState().chatSnapshot.restoreMarker).toBeNull();
   });
@@ -201,7 +196,7 @@ describe('loadStageData chat failure isolation', () => {
     const { store, learnerKey } = setup();
     learnerKey.mockRejectedValueOnce(new Error('503'));
     const list = vi.spyOn(store, 'listSessions').mockRejectedValueOnce(new Error('503'));
-    await useStageStore.getState().loadFromStorage(stageId, undefined, true);
+    await useStageStore.getState().loadFromStorage(stageId);
     useStageStore.getState().setChats([qa]);
     await flushStageSave();
     expect(list).toHaveBeenCalledOnce();
@@ -213,7 +208,7 @@ describe('loadStageData chat failure isolation', () => {
     await saveChatSessions(stageId, [qa], { store, learnerKey: 'bob' });
     learnerKey.mockResolvedValueOnce('alice').mockResolvedValue('bob');
     vi.spyOn(store, 'listSessions').mockRejectedValueOnce(new Error('503'));
-    await useStageStore.getState().loadFromStorage(stageId, undefined, true);
+    await useStageStore.getState().loadFromStorage(stageId);
     expect(learnerKey).toHaveBeenCalledTimes(2);
     expect(useStageStore.getState().chats).toEqual([]);
     expect(useStageStore.getState().chatSnapshot).toMatchObject({

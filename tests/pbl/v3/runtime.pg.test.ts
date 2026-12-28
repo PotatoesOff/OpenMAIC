@@ -36,7 +36,7 @@ import { workbenchCommand, workbenchView } from '@/lib/server/pbl-v3/workbench';
 import { issuePreviewGrant, verifyPreviewGrant } from '@/lib/server/sandbox/preview';
 import { PREVIEW_GRANT_TTL_MS } from '@/scripts/sandbox-preview-policy.mjs';
 import { applicationRequest } from '@/lib/server/pbl-v3/application';
-import type { ModelMessage } from 'ai';
+import type { ModelMessage } from '@/lib/ai/core';
 import { PgAgentSessionStore, ensureAgentSessionSchema } from '@openmaic/storage/agent-session/pg';
 import { listAgentUserMessages } from '@/lib/server/agent-runtime/user-messages';
 import { visibleProductLabels } from '@/lib/server/pbl-v3/ui-labels';

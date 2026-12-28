@@ -3,7 +3,7 @@
  * empty character turn must not ship a hard-coded Chinese notice.
  */
 import { describe, expect, it } from 'vitest';
-import { MockLanguageModelV3, convertArrayToReadableStream } from 'ai/test';
+import { MockLanguageModelV3, convertArrayToReadableStream } from '@/tests/helpers/mock-model';
 
 import { isNoneSentinel, runSimulatorTurn } from '@/lib/pbl/v2/agents/simulator';
 import type { PBLProjectV2, PBLMilestone, PBLMicrotask } from '@/lib/pbl/v2/types';

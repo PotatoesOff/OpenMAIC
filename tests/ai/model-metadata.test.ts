@@ -64,21 +64,16 @@ describe('model metadata thinking capabilities', () => {
 
   it('catches drift when a provider model has no thinking metadata or allowlist entry', () => {
     const syntheticProviders = {
-      siliconflow: {
-        ...PROVIDERS.siliconflow,
+      openrouter: {
+        ...PROVIDERS.openrouter,
         models: [
-          ...PROVIDERS.siliconflow.models,
+          ...PROVIDERS.openrouter.models,
           { id: '__synthetic_missing__', name: 'x', capabilities: {} },
         ],
       },
     } as Record<ProviderId, ProviderConfig>;
 
-    expect(findDriftedModels(syntheticProviders)).toContain('siliconflow:__synthetic_missing__');
-  });
-
-  it('resolves thinking capabilities for the previously missing explicit models', () => {
-    expect(getCatalogThinkingCapability('siliconflow', 'deepseek-ai/DeepSeek-V3.2')).toBeDefined();
-    expect(getCatalogThinkingCapability('lemonade', 'Gemma-4-26B-A4B-it-GGUF')).toBeDefined();
+    expect(findDriftedModels(syntheticProviders)).toContain('openrouter:__synthetic_missing__');
   });
 
   it('resolves GPT-5.6 Sol alias metadata through the canonical model ID', () => {

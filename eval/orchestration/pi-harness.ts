@@ -18,7 +18,6 @@ import type { DirectorToolTraceEntry, PiStreamFnFactory } from '@/lib/chat/pi/ty
 import { getActionsForRole } from '@/lib/orchestration/registry/types';
 import type { StatelessChatRequest, StatelessEvent } from '@/lib/types/chat';
 import type { resolveEvalModel } from '../shared/resolve-model';
-import type { ChildRuntimeMode } from '@/lib/chat/pi/child-runtime';
 import type { ScenarioAgent } from './types';
 
 export type EvalModel = Pick<Awaited<ReturnType<typeof resolveEvalModel>>, 'model' | 'modelInfo'>;
@@ -57,7 +56,6 @@ export async function runPiClassroomRequest(
   evalModel: EvalModel,
   signal?: AbortSignal,
   options: {
-    childRuntimeMode?: ChildRuntimeMode;
     streamFnFactory?: PiStreamFnFactory;
   } = {},
 ): Promise<PiRun> {
@@ -84,8 +82,6 @@ export async function runPiClassroomRequest(
       contextWindow: evalModel.modelInfo?.contextWindow,
       abortSignal: controller.signal,
       signal: controller.signal,
-      enableWhiteboardTools: true,
-      childRuntimeMode: options.childRuntimeMode ?? 'legacy',
       streamFnFactory: options.streamFnFactory,
     });
   } finally {

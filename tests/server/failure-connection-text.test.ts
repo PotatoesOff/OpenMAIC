@@ -28,7 +28,6 @@ vi.mock('@/lib/audio/voice-registration', async (original) => ({
   }),
 }));
 
-import { OLIVE_API_BASE_URL } from '@/lib/config/olive';
 import { createSSEResponse } from '@/lib/pbl/v2/api/sse';
 import { modelFailureEvent } from '@/lib/pbl/v2/api/model-failure';
 import { setDeploymentConfigForTests } from '@/lib/server/model-config/runtime';
@@ -100,18 +99,5 @@ describe('the text of a failed service', () => {
     expect(text).toContain('{"code":"PROVIDER_AUTH_FAILED","message":"[address]: bad key [key]"}');
     expect(text).toContain('{"code":"STREAM_ERROR","message":"lost [address]"}');
     expect(text).not.toContain('cause');
-  });
-
-  it('says in the project course that the connection of a plan expired', async () => {
-    async function* events() {
-      yield modelFailureEvent(
-        Object.assign(new Error('refused'), { statusCode: 401 }),
-        'LLM_ERROR',
-      );
-    }
-    const text = await createSSEResponse(events(), {
-      connections: [{ apiKey: KEY, baseUrl: OLIVE_API_BASE_URL }],
-    }).text();
-    expect(text).toContain('{"code":"PLAN_CONNECTION_EXPIRED","message":"refused"}');
   });
 });

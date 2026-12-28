@@ -62,32 +62,10 @@ describe('server web search config', () => {
     );
   });
 
-  it('allows the web-search base URL every built-in token plan writes to client settings', async () => {
-    const { resolveSafeClientWebSearchBaseUrl } = await import('@/lib/server/web-search-config');
-    const { TOKEN_PLAN_PRESETS } = await import('@/lib/config/token-plan-presets');
-    const targets = TOKEN_PLAN_PRESETS.flatMap((preset) =>
-      preset.modalities.webSearch ? [preset.modalities.webSearch] : [],
-    );
-
-    expect(targets.length).toBeGreaterThan(0);
-    for (const target of targets) {
-      expect(
-        resolveSafeClientWebSearchBaseUrl(
-          target.providerId as Parameters<typeof resolveSafeClientWebSearchBaseUrl>[0],
-          target.baseUrl,
-        ),
-      ).toBe(target.baseUrl.replace(/\/+$/, ''));
-    }
-    expect(() =>
-      resolveSafeClientWebSearchBaseUrl('bocha', 'https://tokendance.space/gateway/other'),
-    ).toThrow('Unsupported Bocha base URL');
-  });
-
   it.each([
     ['exa', 'exa', 'https://proxy.example.com/exa', 'exa-server-key'],
     ['firecrawl', 'firecrawl', 'https://firecrawl.example.com', 'fc-server-key'],
     ['jina', 'jina', 'https://jina.example.com', 'jina-server-key'],
-    ['minimax-search', 'minimax', 'https://api.minimaxi.com', 'minimax-server-key'],
     ['searxng', 'searxng', 'http://search.example.com:6060', undefined],
   ])(
     'resolves the %s backend from the webSearch slot',
@@ -104,31 +82,6 @@ describe('server web search config', () => {
       });
     },
   );
-
-  it('allows official MiniMax client base URLs', async () => {
-    const { resolveSafeClientWebSearchBaseUrl } = await import('@/lib/server/web-search-config');
-
-    expect(
-      resolveSafeClientWebSearchBaseUrl(
-        'minimax',
-        'https://api.minimaxi.com/v1/coding_plan/search',
-      ),
-    ).toBe('https://api.minimaxi.com/v1/coding_plan/search');
-  });
-
-  it('allows official Claude client base URLs and rejects others', async () => {
-    const { resolveSafeClientWebSearchBaseUrl } = await import('@/lib/server/web-search-config');
-
-    expect(resolveSafeClientWebSearchBaseUrl('claude', 'https://api.anthropic.com/v1')).toBe(
-      'https://api.anthropic.com/v1',
-    );
-    expect(resolveSafeClientWebSearchBaseUrl('claude', 'https://api.anthropic.com/')).toBe(
-      'https://api.anthropic.com',
-    );
-    expect(() =>
-      resolveSafeClientWebSearchBaseUrl('claude', 'https://evil.example.com/v1'),
-    ).toThrow('Unsupported Claude base URL');
-  });
 
   it('allows official Jina AI client base URLs and rejects others', async () => {
     const { resolveSafeClientWebSearchBaseUrl } = await import('@/lib/server/web-search-config');

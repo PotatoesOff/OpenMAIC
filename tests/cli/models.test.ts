@@ -93,7 +93,7 @@ const settings = modelSettingsAnswer(
       },
     },
     tts: { locked: true, effective: { status: 'disabled', resolvedAt: 'tts', source: 'locked' } },
-    image: { effective: { status: 'invalid', message: 'Provider "gone" is missing' } },
+    asr: { effective: { status: 'invalid', message: 'Provider "gone" is missing' } },
   }),
 );
 
@@ -107,7 +107,7 @@ describe('openmaic models list', () => {
     expect(line('llm')).toMatch(/acme:acme-large$/);
     expect(line('course.outline')).toMatch(/acme:acme-large \(as llm\)$/);
     expect(line('tts')).toMatch(/off +locked by the deployment$/);
-    expect(line('image')).toContain('invalid: Provider "gone" is missing');
+    expect(line('asr')).toContain('invalid: Provider "gone" is missing');
   });
 
   it('prints the settings as the runtime answers them with --json', async () => {

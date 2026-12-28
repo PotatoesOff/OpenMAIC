@@ -7,7 +7,7 @@ import { slotLanguageModel } from '@/lib/server/model-config/llm';
 import { lookupFromLayers } from '@/lib/server/model-config/runtime';
 import { generateOutlines } from '@/lib/server/generation/steps/outline';
 
-// Keep resolution, provider adapters, the SDK and generation steps real.
+// Keep resolution, the pi-ai transport and generation steps real.
 // Only outbound HTTP and usage persistence are replaced.
 const transport = vi.hoisted(() => vi.fn<typeof fetch>());
 vi.mock('@/lib/server/fetch-with-redirect-validation', () => ({
@@ -18,41 +18,47 @@ vi.mock('@/lib/server/usage-storage', () => ({ recordUsage: vi.fn(async () => un
 const outlineText = '{"languageDirective":"English","outlines":[{"title":"Intro"}]}';
 const requests: Array<{ primary: boolean; maxOutputTokens?: number }> = [];
 
+function chatReply(stream: boolean) {
+  const result = {
+    id: 'chatcmpl-fallback',
+    object: stream ? 'chat.completion.chunk' : 'chat.completion',
+    created: 1,
+    model: 'fallback',
+    choices: [
+      {
+        index: 0,
+        [stream ? 'delta' : 'message']: { role: 'assistant', content: outlineText },
+        finish_reason: 'stop',
+      },
+    ],
+  };
+  return stream
+    ? new Response(`data: ${JSON.stringify(result)}\n\ndata: [DONE]\n\n`, {
+        headers: { 'content-type': 'text/event-stream' },
+      })
+    : Response.json(result);
+}
+
 beforeEach(() => {
   requests.length = 0;
   transport.mockImplementation(async (input, init) => {
     const url = String(input);
     const primary = url.startsWith('https://api.openai.com/');
     const body = JSON.parse(String(init?.body));
-    requests.push({
-      primary,
-      maxOutputTokens: primary
-        ? body.max_completion_tokens
-        : body.generationConfig?.maxOutputTokens,
-    });
+    requests.push({ primary, maxOutputTokens: body.max_completion_tokens ?? body.max_tokens });
     if (primary) {
       return Response.json(
         { error: { message: 'Quota exhausted', code: 'insufficient_quota' } },
         { status: 429 },
       );
     }
-    const result = {
-      candidates: [
-        { content: { role: 'model', parts: [{ text: outlineText }] }, finishReason: 'STOP' },
-      ],
-      usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 },
-    };
-    return url.includes('streamGenerateContent')
-      ? new Response(`data: ${JSON.stringify(result)}\n\n`, {
-          headers: { 'content-type': 'text/event-stream' },
-        })
-      : Response.json(result);
+    return chatReply(!!body.stream);
   });
 });
 
 afterEach(() => vi.unstubAllEnvs());
 
-async function primaryModel(route: 'slot' | 'global', fallback = 'gemini-3.8-flash') {
+async function primaryModel(route: 'slot' | 'global', fallback = 'gemma3') {
   if (route === 'global') {
     const built = getModel({
       providerId: 'openai',
@@ -69,7 +75,7 @@ async function primaryModel(route: 'slot' | 'global', fallback = 'gemini-3.8-fla
       config: {
         providers: {
           primary: { preset: 'openai', apiKey: 'test-key' },
-          backup: { preset: 'google', apiKey: 'test-key' },
+          backup: { preset: 'ollama', baseUrl: 'https://ollama.example.test/v1' },
         },
         slots: { 'course.outline': { model: 'primary:gpt-5.4', fallback: `backup:${fallback}` } },
       },
@@ -108,7 +114,7 @@ describe('fallback output window at the provider boundary', () => {
     expect(result.text).toBe(outlineText);
     expect(requests).toEqual([
       { primary: true, maxOutputTokens: 128000 },
-      { primary: false, maxOutputTokens: 65536 },
+      { primary: false, maxOutputTokens: 8192 },
     ]);
   });
 
@@ -117,7 +123,7 @@ describe('fallback output window at the provider boundary', () => {
     expect(await streamed(primary.model, 128000)).toBe(outlineText);
     expect(requests).toEqual([
       { primary: true, maxOutputTokens: 128000 },
-      { primary: false, maxOutputTokens: 65536 },
+      { primary: false, maxOutputTokens: 8192 },
     ]);
   });
 
@@ -134,13 +140,13 @@ describe('fallback output window at the provider boundary', () => {
     expect(result.outlines).toMatchObject([{ title: 'Intro' }]);
     expect(requests).toEqual([
       { primary: true, maxOutputTokens: 128000 },
-      { primary: false, maxOutputTokens: 65536 },
+      { primary: false, maxOutputTokens: 8192 },
     ]);
   });
 
   it.each([
-    ['smaller caller limit', 'gemini-3.8-flash', 1024, 1024],
-    ['no caller limit', 'gemini-3.8-flash', undefined, 65536],
+    ['smaller caller limit', 'gemma3', 1024, 1024],
+    ['no caller limit', 'gemma3', undefined, 8192],
     ['unknown fallback limit', 'custom-model', 128000, 128000],
     ['both limits unknown', 'custom-model', undefined, undefined],
   ] as const)(
@@ -244,8 +250,8 @@ describe('model identity probes', () => {
   );
 
   it('ignores retired MODEL_FALLBACK on a normal call without a slot fallback', async () => {
-    vi.stubEnv('MODEL_FALLBACK', 'google:gemini-3.8-flash');
-    vi.stubEnv('GOOGLE_API_KEY', 'test-key');
+    vi.stubEnv('MODEL_FALLBACK', 'openrouter:deepseek/deepseek-v4-flash');
+    vi.stubEnv('OPENROUTER_API_KEY', 'test-key');
     const primary = await primaryModel('global');
     await expect(
       callLLM({ model: primary.model, prompt: 'hello' }, 'test-generate', undefined, undefined, {

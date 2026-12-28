@@ -11,7 +11,7 @@ import { ProviderActionRequiredError } from '@/lib/server/provider-action';
 import { ProviderQuotaExhaustedError } from '@/lib/server/provider-quota';
 import { createHash } from 'node:crypto';
 
-import { createOpenAI } from '@ai-sdk/openai';
+import { createOpenAI } from '@/tests/helpers/openai-model';
 import { Pool } from 'pg';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -65,7 +65,6 @@ import {
   type ClaimedRun,
 } from '@/lib/server/generation/run/store';
 import type { GenerationRunInput } from '@/lib/server/generation/run/types';
-import type { MediaConnection } from '@/lib/server/model-config/media';
 import { storeGeneratedAsset } from '@/lib/server/store-generated-asset';
 import { createOwnerAgent } from '@/lib/server/agents/store';
 import { StepRefusal } from '@/lib/server/generation/steps/context';
@@ -91,6 +90,7 @@ import {
 
 import { createGenerationRun } from '../helpers/create-generation-run';
 import { startTestRuntime } from '../helpers/web-runtime';
+import type { MediaConnection } from '@/lib/server/model-config/media';
 import { finalizeOwnerMaterial, registerOwnerMaterial } from '../persistence/_owner-materials';
 
 const contractUrl = process.env.PG_CONTRACT_URL;
@@ -263,13 +263,6 @@ function fakeServices(overrides: Partial<RunStepServices> = {}) {
     releaseAssets: async (owner, ids, ctx) => {
       calls.releasedClips.push(...ids);
       return defaultRunStepServices.releaseAssets(owner, ids, ctx);
-    },
-    mediaConnections: async () => ({ image: { status: 'off' }, video: { status: 'off' } }),
-    generateImage: async () => {
-      throw new Error('no image slot in this test');
-    },
-    generateVideo: async () => {
-      throw new Error('no video slot in this test');
     },
     parallelSceneConcurrency: () => 0,
     sleep: async () => undefined,
@@ -2157,14 +2150,6 @@ describe.skipIf(!contractUrl)('generation runs on PostgreSQL', () => {
 
   describe('media, material images and the read-only course', () => {
     const IMAGE_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
-    const VIDEO_BYTES = new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70]);
-    const POSTER_BYTES = new Uint8Array([0xff, 0xd8, 0xff, 9]);
-    const TASK = {
-      taskId: 'task-1',
-      providerId: 'seedance',
-      model: 'seedance-1',
-      endpoint: 'https://video.example.com',
-    };
     const MEDIA_OUTLINES: SceneOutline[] = [
       {
         ...OUTLINES[0]!,
@@ -2178,18 +2163,6 @@ describe.skipIf(!contractUrl)('generation runs on PostgreSQL', () => {
       },
       OUTLINES[2]!,
     ];
-    const connection = (providerId: string) =>
-      ({
-        providerId,
-        managed: true,
-        userEndpoint: false,
-        origin: 'configuration',
-      }) as MediaConnection;
-    const ready = (providerId: string) => ({
-      status: 'ready' as const,
-      connection: connection(providerId),
-    });
-    const OFF = { status: 'off' as const };
 
     /** A slide holding the outline's media placeholders, as the content step leaves them. */
     function mediaScene(stageId: string, outline: SceneOutline, imageSrc?: string): Scene {
@@ -2248,24 +2221,6 @@ describe.skipIf(!contractUrl)('generation runs on PostgreSQL', () => {
             previousSpeeches: [`Say ${input.outline.title}`],
           };
         },
-        mediaConnections: async () => ({
-          image: ready('seedream'),
-          video: ready('seedance'),
-        }),
-        generateImage: async (_owner, input) => {
-          order.push(`image:${input.request.elementId}`);
-          media.image.push(input.request.elementId);
-          return { bytes: IMAGE_BYTES, mimeType: 'image/png' };
-        },
-        generateVideo: async (_owner, input) => {
-          order.push(`video:${input.request.elementId}`);
-          media.video.push({ resume: input.resume });
-          if (!input.resume) await input.onProviderTask(TASK);
-          return {
-            video: { bytes: VIDEO_BYTES, mimeType: 'video/mp4' },
-            poster: { bytes: POSTER_BYTES, mimeType: 'image/jpeg' },
-          };
-        },
         ...overrides,
       });
       return { ...built, order, media };
@@ -2299,329 +2254,6 @@ describe.skipIf(!contractUrl)('generation runs on PostgreSQL', () => {
         .map((event) => `${event.data.elementId}:${event.data.status}`);
     }
 
-    it('generates the outline media alongside the scenes and names the assets in the course', async () => {
-      const { services, order } = mediaServices();
-      const run = await start(runInput({ outlineReview: 'auto' }));
-      // The log as it stands before completion compacts nothing (retention is hours).
-      expect(await drive(run.id, services)).toBe('completed');
-      const stored = (await readGenerationRun(run.id, OWNER))!;
-      const document = (await documentStore(OWNER).loadDocument(stored.stageId!))!;
-
-      // As in the browser: the pass starts once the first scene is in.
-      expect(order.indexOf('image:gen_img_1')).toBeGreaterThan(order.indexOf('actions:o1'));
-      expect(
-        order.filter((entry) => entry.startsWith('image:') || entry.startsWith('video:')),
-      ).toEqual(['image:gen_img_1', 'video:gen_vid_1']);
-
-      const media = await mediaOf(run.id);
-      expect(media.gen_img_1).toMatchObject({ mediaType: 'image', status: 'done' });
-      expect(media.gen_vid_1).toMatchObject({ mediaType: 'video', status: 'done' });
-      const image = elementsOf(document.scenes[0]).find((element) => element.type === 'image')!;
-      const video = elementsOf(document.scenes[1]).find((element) => element.type === 'video')!;
-      expect(image.src).toBe(media.gen_img_1!.assetId);
-      expect(video).toMatchObject({
-        src: media.gen_vid_1!.assetId,
-        mediaRef: media.gen_vid_1!.assetId,
-        poster: media.gen_vid_1!.posterAssetId,
-      });
-      // The document write committed the allocations.
-      for (const assetId of [image.src, video.src, video.poster] as string[]) {
-        expect(assetId).toMatch(/^ast_/);
-        expect(await committedAt(assetId)).not.toBeNull();
-      }
-      // The stage's video manifest stays keyed by the placeholder, as in the browser.
-      expect(Object.keys(document.stage.videoManifest ?? {})).toEqual(['gen_vid_1']);
-      expect(await mediaEvents(run.id)).toEqual([
-        'gen_img_1:pending',
-        'gen_vid_1:pending',
-        'gen_img_1:generating',
-        'gen_img_1:done',
-        'gen_vid_1:generating',
-        'gen_vid_1:done',
-      ]);
-
-      expect((await snapshotOf(OWNER_COOKIE, run.id)).media).toEqual({
-        gen_img_1: { mediaType: 'image', status: 'done', assetId: image.src },
-        gen_vid_1: {
-          mediaType: 'video',
-          status: 'done',
-          assetId: video.src,
-          posterAssetId: video.poster,
-        },
-      });
-    });
-
-    it('generates only the kinds whose slot resolves, and a skipped one on Retry once it does', async () => {
-      let videoSlot: { status: 'off' } | ReturnType<typeof ready> = OFF;
-      const { services, media } = mediaServices({
-        mediaConnections: async () => ({ image: ready('seedream'), video: videoSlot }),
-      });
-      const run = await start(runInput({ outlineReview: 'auto' }));
-      expect(await drive(run.id, services)).toBe('completed');
-      expect(media.video).toEqual([]);
-      expect((await mediaOf(run.id)).gen_vid_1).toEqual({ mediaType: 'video', status: 'skipped' });
-      // The snapshot names the skip by the seq of the event that reported it.
-      const skipEvent = (await readGenerationRunEvents(run.id, 0)).find(
-        (event) =>
-          event.type === 'media' &&
-          event.data.elementId === 'gen_vid_1' &&
-          event.data.status === 'disabled',
-      )!;
-      expect((await snapshotOf(OWNER_COOKIE, run.id)).media.gen_vid_1).toEqual({
-        mediaType: 'video',
-        status: 'disabled',
-        failureSeq: skipEvent.seq,
-      });
-      const stored = (await readGenerationRun(run.id, OWNER))!;
-      let document = (await documentStore(OWNER).loadDocument(stored.stageId!))!;
-      // The video keeps its placeholder, which renders as generation disabled.
-      expect(
-        elementsOf(document.scenes[1]).find((element) => element.type === 'video'),
-      ).toMatchObject({
-        src: 'gen_vid_1',
-        mediaRef: 'gen_vid_1',
-      });
-      // A run whose skipped media a Retry may still generate is not compacted.
-      await pool.query(
-        "UPDATE generation_runs SET updated_at = now() - interval '2 days' WHERE id = $1",
-        [run.id],
-      );
-      await compactFinishedGenerationRuns(1000);
-      expect((await mediaOf(run.id)).gen_vid_1).toMatchObject({ status: 'skipped' });
-
-      videoSlot = ready('seedance');
-      await retryGenerationRun(run.id, OWNER, {
-        commandId: 'sk',
-        media: { elementId: 'gen_vid_1' },
-      });
-      expect(await drive(run.id, services)).toBe('completed');
-      expect(media.video).toHaveLength(1);
-      document = (await documentStore(OWNER).loadDocument(stored.stageId!))!;
-      expect(
-        elementsOf(document.scenes[1]).find((element) => element.type === 'video')!.mediaRef,
-      ).toBe((await mediaOf(run.id)).gen_vid_1!.assetId);
-      const { media: listed, ...whole } = await snapshotOf(OWNER_COOKIE, run.id);
-      expect(whole).not.toHaveProperty('mediaSummary');
-      expect(whole).not.toHaveProperty('narrationUnvoiced');
-      // With every item answered for good, the run is compacted as usual.
-      await pool.query(
-        "UPDATE generation_runs SET updated_at = now() - interval '2 days' WHERE id = $1",
-        [run.id],
-      );
-      await compactFinishedGenerationRuns(1000);
-      expect(await mediaOf(run.id)).toEqual({});
-      // The snapshot keeps their count.
-      expect(await snapshotOf(OWNER_COOKIE, run.id)).toMatchObject({
-        media: {},
-        mediaSummary: { total: Object.keys(listed).length, failed: 0 },
-      });
-    });
-
-    it('a media failure leaves its placeholder without pausing, and Retry regenerates only it', async () => {
-      let failImage = true;
-      const hooks: { editDuringRetry?: () => Promise<void> } = {};
-      const { services, media, calls } = mediaServices({
-        generateImage: async (_owner, input) => {
-          media.image.push(input.request.elementId);
-          if (failImage) throw new Error('provider said 500: upstream detail');
-          await hooks.editDuringRetry?.();
-          return { bytes: IMAGE_BYTES, mimeType: 'image/png' };
-        },
-      });
-      const run = await start(runInput({ outlineReview: 'auto' }));
-      expect(await drive(run.id, services)).toBe('completed');
-      let stored = (await readGenerationRun(run.id, OWNER))!;
-      const stageId = stored.stageId!;
-      expect(stored).toMatchObject({ state: 'completed', mediaPending: false });
-      // The provider's text is not what the element shows.
-      expect((await mediaOf(run.id)).gen_img_1).toEqual({
-        mediaType: 'image',
-        status: 'failed',
-        message: 'Image generation failed',
-      });
-      let document = (await documentStore(OWNER).loadDocument(stageId))!;
-      expect(elementsOf(document.scenes[0]).find((element) => element.type === 'image')!.src).toBe(
-        'gen_img_1',
-      );
-      // The video was generated anyway, and the course is complete and editable.
-      expect((await mediaOf(run.id)).gen_vid_1).toMatchObject({ status: 'done' });
-      await documentStore(OWNER).putScene(stageId, document.scenes[2]!);
-
-      // Another owner's Retry is the same miss as an unknown run's.
-      expect(
-        await retryGenerationRun(run.id, OTHER, {
-          commandId: 'm1',
-          media: { elementId: 'gen_img_1' },
-        }),
-      ).toBeNull();
-      // An element that did not fail, or is not the run's, is refused.
-      for (const elementId of ['gen_vid_1', 'gen_img_9']) {
-        await expect(
-          retryGenerationRun(run.id, OWNER, { commandId: `x-${elementId}`, media: { elementId } }),
-        ).rejects.toMatchObject({ reason: 'media' });
-      }
-
-      const retried = await retryGenerationRun(run.id, OWNER, {
-        commandId: 'm1',
-        media: { elementId: 'gen_img_1' },
-      });
-      expect(retried).toMatchObject({ state: 'completed' });
-      // The same command again answers the same, and queues nothing more.
-      expect(
-        await retryGenerationRun(run.id, OWNER, {
-          commandId: 'm1',
-          media: { elementId: 'gen_img_1' },
-        }),
-      ).toEqual({ ...retried, duplicate: true });
-      stored = (await readGenerationRun(run.id, OWNER))!;
-      expect(stored).toMatchObject({ state: 'completed', mediaPending: true });
-      // A Retry after completion does not lock the course: the author keeps
-      // editing while the item regenerates.
-      await documentStore(OWNER).putScene(stageId, document.scenes[2]!);
-
-      failImage = false;
-      // The author's own formatting, distinct from anything generation writes. The
-      // store keeps slide HTML within the renderer's vocabulary, so it is written in
-      // the form the sanitizer serializes and must come back byte for byte.
-      const authorText = {
-        id: 'el-author',
-        type: 'text',
-        left: 0,
-        top: 200,
-        width: 300,
-        height: 40,
-        rotate: 0,
-        content: '<p style="color:#123456"><em>Author note</em></p>',
-        defaultFontName: 'Inter',
-        defaultColor: '#000',
-      };
-      hooks.editDuringRetry = async () => {
-        const current = structuredClone(
-          (await documentStore(OWNER).loadDocument(stageId))!.scenes[0]!,
-        );
-        (current.content as { canvas: { elements: unknown[] } }).canvas.elements.push(authorText);
-        await documentStore(OWNER).putScene(stageId, { ...current, title: 'Edited during retry' });
-      };
-      const contentCalls = calls.sceneContent.length;
-      expect(await drive(run.id, services)).toBe('completed');
-      expect(calls.sceneContent).toHaveLength(contentCalls);
-      expect(media.image).toEqual(['gen_img_1', 'gen_img_1']);
-      const after = await mediaOf(run.id);
-      expect(after.gen_img_1).toMatchObject({ status: 'done' });
-      document = (await documentStore(OWNER).loadDocument(stageId))!;
-      // Placed into the scene as the author left it: the edit stays.
-      expect(document.scenes[0]!.title).toBe('Edited during retry');
-      expect(elementsOf(document.scenes[0]).find((element) => element.id === 'el-author')).toEqual(
-        authorText,
-      );
-      expect(elementsOf(document.scenes[0]).find((element) => element.type === 'image')!.src).toBe(
-        after.gen_img_1!.assetId,
-      );
-      expect(await committedAt(after.gen_img_1!.assetId as string)).not.toBeNull();
-      expect(await readGenerationRun(run.id, OWNER)).toMatchObject({
-        state: 'completed',
-        mediaPending: false,
-        leaseWorkerId: null,
-      });
-      await documentStore(OWNER).putScene(stageId, document.scenes[2]!);
-      // Nothing is left to claim.
-      expect(await claim(run.id)).toBeNull();
-    });
-
-    it('drops a retried result whose element the author removed, without resurrecting it', async () => {
-      let failImage = true;
-      let stageId = '';
-      const { services } = mediaServices({
-        mediaConnections: async () => ({ image: ready('seedream'), video: OFF }),
-        generateImage: async () => {
-          if (failImage) throw new Error('provider down');
-          // The author deletes the image while it regenerates.
-          const current = (await documentStore(OWNER).loadDocument(stageId))!.scenes[0]!;
-          const canvas = (current.content as { canvas: { elements: Array<{ type: string }> } })
-            .canvas;
-          canvas.elements = canvas.elements.filter((element) => element.type !== 'image');
-          await documentStore(OWNER).putScene(stageId, current);
-          return { bytes: IMAGE_BYTES, mimeType: 'image/png' };
-        },
-      });
-      const run = await start(runInput({ outlineReview: 'auto' }));
-      expect(await drive(run.id, services)).toBe('completed');
-      stageId = (await readGenerationRun(run.id, OWNER))!.stageId!;
-      failImage = false;
-      await retryGenerationRun(run.id, OWNER, {
-        commandId: 'gone',
-        media: { elementId: 'gen_img_1' },
-      });
-      const assetsBefore = await pool.query<{ n: string }>(
-        'SELECT count(*) AS n FROM asset_entries',
-      );
-      expect(await drive(run.id, services)).toBe('completed');
-
-      const document = (await documentStore(OWNER).loadDocument(stageId))!;
-      expect(elementsOf(document.scenes[0]).some((element) => element.type === 'image')).toBe(
-        false,
-      );
-      expect((await mediaOf(run.id)).gen_img_1).toMatchObject({
-        status: 'failed',
-        errorCode: 'MEDIA_ELEMENT_REMOVED',
-      });
-      // Its bytes were released, and a Retry is refused.
-      const assetsAfter = await pool.query<{ n: string }>(
-        'SELECT count(*) AS n FROM asset_entries',
-      );
-      expect(Number(assetsAfter.rows[0]!.n)).toBe(Number(assetsBefore.rows[0]!.n));
-      await expect(
-        retryGenerationRun(run.id, OWNER, {
-          commandId: 'gone-2',
-          media: { elementId: 'gen_img_1' },
-        }),
-      ).rejects.toMatchObject({ reason: 'media' });
-      expect(await readGenerationRun(run.id, OWNER)).toMatchObject({ mediaPending: false });
-    });
-
-    it('a content refusal is final, and a paused run generates its media without retrying the scene', async () => {
-      let sensitive = true;
-      const { services, calls, media } = mediaServices({
-        generateImage: async (_owner, input) => {
-          media.image.push(input.request.elementId);
-          if (sensitive) throw new Error('OutputImageSensitiveContentDetected');
-          throw new Error('timeout talking to provider');
-        },
-        sceneContent: async (owner, input, ctx) => {
-          if (input.outline.id === 'o3') throw new Error('content model down');
-          return fakeServices().services.sceneContent(owner, input, ctx);
-        },
-      });
-      const run = await start(runInput({ outlineReview: 'auto' }));
-      expect(await drive(run.id, services)).toBe('paused');
-      expect((await mediaOf(run.id)).gen_img_1).toMatchObject({
-        status: 'failed',
-        errorCode: 'CONTENT_SENSITIVE',
-      });
-      await expect(
-        retryGenerationRun(run.id, OWNER, { commandId: 'cs', media: { elementId: 'gen_img_1' } }),
-      ).rejects.toMatchObject({ reason: 'media' });
-
-      // A retryable failure on a paused run: only the media runs again.
-      sensitive = false;
-      await commitMediaFailure(run.id, 'gen_img_1', 'image');
-      expect(
-        await retryGenerationRun(run.id, OWNER, {
-          commandId: 'retry-paused-media',
-          media: { elementId: 'gen_img_1' },
-        }),
-      ).toMatchObject({ state: 'paused' });
-      const contentCalls = calls.sceneContent.length;
-      expect(await drive(run.id, services)).toBe('paused');
-      expect(calls.sceneContent).toHaveLength(contentCalls);
-      expect(await readGenerationRun(run.id, OWNER)).toMatchObject({
-        state: 'paused',
-        step: 'scene:2:content',
-        mediaPending: false,
-      });
-      expect((await mediaOf(run.id)).gen_img_1).toMatchObject({ status: 'failed' });
-    });
-
     /** Record a retryable failure for an element (as a provider timeout leaves it). */
     async function commitMediaFailure(
       runId: string,
@@ -2642,165 +2274,47 @@ describe.skipIf(!contractUrl)('generation runs on PostgreSQL', () => {
       );
     }
 
-    it('a takeover waits on the submitted video task instead of submitting it again', async () => {
-      const submitted = gate();
-      const never = gate();
-      const dying = mediaServices({
-        generateVideo: async (_owner, input) => {
-          await input.onProviderTask(TASK);
-          submitted.release();
-          await never.promise;
-          throw new Error('unreachable');
-        },
-      });
+    it('answers the media an outline asks for as skipped and leaves its placeholders', async () => {
+      const { services, order } = mediaServices();
       const run = await start(runInput({ outlineReview: 'auto' }));
-      const claimA = (await claim(run.id, 'worker-a')) as ClaimedRun;
-      const abortA = new AbortController();
-      const executionA = executeGenerationRun(claimA, {
-        services: dying.services,
-        signal: abortA.signal,
-      });
-      await submitted.promise;
-      expect((await mediaOf(run.id)).gen_vid_1).toEqual({
-        mediaType: 'video',
-        status: 'submitted',
-        task: TASK,
-      });
-      // The process dies while the provider works on the video.
-      abortA.abort();
-      expect(await executionA).toBe('interrupted');
-      await new Promise((resolve) => setTimeout(resolve, 10));
-      const takeover = (await takeOver(run.id))!;
-      expect(takeover).toMatchObject({ takeover: true });
+      expect(await drive(run.id, services)).toBe('completed');
+      const stored = (await readGenerationRun(run.id, OWNER))!;
+      const document = (await documentStore(OWNER).loadDocument(stored.stageId!))!;
 
-      const resumed = mediaServices();
-      expect(
-        await executeGenerationRun(takeover!, {
-          services: resumed.services,
-          signal: new AbortController().signal,
-        }),
-      ).toBe('completed');
-      // One submission in all: B resumed the wait on A's task.
-      expect(resumed.media.video).toEqual([{ resume: TASK }]);
-      // The image A had stored was not generated again.
-      expect(resumed.media.image).toEqual([]);
-      expect((await mediaOf(run.id)).gen_vid_1).toMatchObject({ status: 'done' });
-      never.release();
-    });
-
-    it('places bytes a dead worker stored without generating them again', async () => {
-      const blocked = gate();
-      const reached = gate();
-      const first = mediaServices({
-        mediaConnections: async () => ({ image: ready('seedream'), video: OFF }),
-        sceneContent: async (owner, input, ctx) => {
-          if (input.outline.id === 'o2') {
-            reached.release();
-            await blocked.promise;
-          }
-          return fakeServices().services.sceneContent(owner, input, ctx);
-        },
-        // The worker dies right after storing (before the image reaches the scene).
-        generateImage: async () => {
-          throw new Error('not in this execution');
-        },
-      });
-      const run = await start(runInput({ outlineReview: 'auto' }));
-      const claimA = (await claim(run.id, 'worker-a')) as ClaimedRun;
-      const abortA = new AbortController();
-      const executionA = executeGenerationRun(claimA, {
-        services: first.services,
-        signal: abortA.signal,
-      });
-      await reached.promise;
-      // Stop the old media lane before injecting the crash checkpoint, so its
-      // pending failure cannot overwrite the stored bytes we want B to recover.
-      abortA.abort();
-      blocked.release();
-      expect(await executionA).toBe('interrupted');
-      // Simulate the crash window: the bytes and their checkpoint committed together.
-      const stageId = (await readGenerationRun(run.id, OWNER))!.stageId!;
-      const stored = await storeGeneratedAsset({
-        ownerId: OWNER,
-        stageId,
-        bytes: IMAGE_BYTES,
-        mimeType: 'image/png',
-        kind: 'image',
-        afterPut: async (tx, assetId) => {
-          await tx.query(
-            `UPDATE generation_run_steps SET output = $3::jsonb WHERE run_id = $1 AND step_id = $2`,
-            [
-              run.id,
-              'media:gen_img_1',
-              JSON.stringify({ mediaType: 'image', status: 'stored', assetId }),
-            ],
-          );
-        },
-      });
-      await new Promise((resolve) => setTimeout(resolve, 10));
-      const takeover = (await takeOver(run.id))!;
-      const resumed = mediaServices({
-        mediaConnections: async () => ({ image: ready('seedream'), video: OFF }),
-      });
-      expect(
-        await executeGenerationRun(takeover, {
-          services: resumed.services,
-          signal: new AbortController().signal,
-        }),
-      ).toBe('completed');
-      expect(resumed.media.image).toEqual([]);
-      const assetId = (stored as { assetId: string }).assetId;
-      const document = (await documentStore(OWNER).loadDocument(stageId))!;
-      expect(elementsOf(document.scenes[0]).find((element) => element.type === 'image')!.src).toBe(
-        assetId,
+      // Image and video generation were removed: nothing is generated or stored.
+      expect(order.some((entry) => entry.startsWith('image:') || entry.startsWith('video:'))).toBe(
+        false,
       );
-      expect(await committedAt(assetId)).not.toBeNull();
+      const media = await mediaOf(run.id);
+      expect(media.gen_img_1).toEqual({ mediaType: 'image', status: 'skipped' });
+      expect(media.gen_vid_1).toEqual({ mediaType: 'video', status: 'skipped' });
+      expect(await mediaEvents(run.id)).toEqual(['gen_img_1:disabled', 'gen_vid_1:disabled']);
+      const image = elementsOf(document.scenes[0]).find((element) => element.type === 'image')!;
+      expect(image.src).toBe('gen_img_1');
+      expect(stored.state).toBe('completed');
     });
 
-    it('a video whose connection changed fails, and Retry submits a new task', async () => {
-      const first = mediaServices({
-        generateVideo: async (_owner, input) => {
-          if (input.resume) {
-            throw new StepRefusal('task-connection-changed', 'The video slot changed');
-          }
-          await input.onProviderTask(TASK);
-          throw new Error('poll budget');
-        },
-      });
+    it('answers media work an earlier version left queued as skipped', async () => {
+      const { services } = mediaServices();
       const run = await start(runInput({ outlineReview: 'auto' }));
-      expect(await drive(run.id, first.services)).toBe('completed');
-      // Make it the case a takeover meets: a submitted task, resumed on another connection.
+      expect(await drive(run.id, services)).toBe('completed');
+      // A run from before the removal: one item still queued, one failed.
+      await commitMediaFailure(run.id, 'gen_vid_1', 'video');
       await pool.query(
         `UPDATE generation_run_steps SET output = $3::jsonb WHERE run_id = $1 AND step_id = $2`,
-        [
-          run.id,
-          'media:gen_vid_1',
-          JSON.stringify({ mediaType: 'video', status: 'submitted', task: TASK }),
-        ],
+        [run.id, 'media:gen_img_1', JSON.stringify({ mediaType: 'image', status: 'queued' })],
       );
       await pool.query('UPDATE generation_runs SET media_pending = true WHERE id = $1', [run.id]);
-      expect(await drive(run.id, first.services)).toBe('completed');
-      expect((await mediaOf(run.id)).gen_vid_1).toEqual({
-        mediaType: 'video',
-        status: 'failed',
-        message: 'The video slot changed',
-        errorCode: 'TASK_CONNECTION_CHANGED',
-      });
-      await retryGenerationRun(run.id, OWNER, {
-        commandId: 'v1',
-        media: { elementId: 'gen_vid_1' },
-      });
-      const second = mediaServices();
-      expect(await drive(run.id, second.services)).toBe('completed');
-      expect(second.media.video).toEqual([{ resume: undefined }]);
-      expect((await mediaOf(run.id)).gen_vid_1).toMatchObject({ status: 'done' });
+      await drive(run.id, services);
+      const media = await mediaOf(run.id);
+      expect(media.gen_img_1).toEqual({ mediaType: 'image', status: 'skipped' });
+      expect(media.gen_vid_1).toMatchObject({ mediaType: 'video', status: 'failed' });
     });
 
     it('stores material images as course assets and generates with them by id', async () => {
       const outlineInputs: unknown[] = [];
       const contentInputs: Array<Record<string, unknown>> = [];
       const { services } = mediaServices({
-        mediaConnections: async () => ({ image: { status: 'off' }, video: { status: 'off' } }),
         analyzeMaterials: async () => ({
           text: 'material text [img_1]',
           images: [
@@ -2992,7 +2506,6 @@ describe.skipIf(!contractUrl)('generation runs on PostgreSQL', () => {
     function materialServices(overrides: Partial<RunStepServices> = {}) {
       const contentInputs: Array<Record<string, unknown>> = [];
       const built = mediaServices({
-        mediaConnections: async () => ({ image: OFF, video: OFF }),
         materialKinds: defaultRunStepServices.materialKinds,
         materialsReady: defaultRunStepServices.materialsReady,
         analyzeMaterials: defaultRunStepServices.analyzeMaterials,
@@ -3101,231 +2614,10 @@ describe.skipIf(!contractUrl)('generation runs on PostgreSQL', () => {
       }
     });
 
-    it('a slot the route refuses fails its items with the route code; a fault of the pass fails the media, not the run', async () => {
-      const refused = mediaServices({
-        mediaConnections: async () => ({
-          image: { status: 'refused', message: 'endpoint not allowed', errorCode: 'INVALID_URL' },
-          video: OFF,
-        }),
-      });
-      const first = await start(runInput({ outlineReview: 'auto' }));
-      expect(await drive(first.id, refused.services)).toBe('completed');
-      expect((await mediaOf(first.id)).gen_img_1).toEqual({
-        mediaType: 'image',
-        status: 'failed',
-        message: 'endpoint not allowed',
-        errorCode: 'INVALID_URL',
-      });
-
-      const broken = mediaServices({
-        mediaConnections: async () => {
-          throw new Error('model configuration unreadable');
-        },
-      });
-      const second = await start(runInput({ outlineReview: 'auto' }));
-      expect(await drive(second.id, broken.services)).toBe('completed');
-      expect(await mediaOf(second.id)).toEqual({
-        gen_img_1: { mediaType: 'image', status: 'failed', message: 'Image generation failed' },
-        gen_vid_1: { mediaType: 'video', status: 'failed', message: 'Video generation failed' },
-      });
-      expect(await readGenerationRun(second.id, OWNER)).toMatchObject({
-        state: 'completed',
-        mediaPending: false,
-      });
-    });
-
-    it('a failed video lets go of its task: Retry submits a new one, as the browser does', async () => {
-      let attempt = 0;
-      const submissions: unknown[] = [];
-      const { services } = mediaServices({
-        generateVideo: async (_owner, input) => {
-          attempt += 1;
-          expect(input.resume).toBeUndefined();
-          submissions.push(input.request.elementId);
-          await input.onProviderTask({ ...TASK, taskId: `task-${attempt}` });
-          if (attempt === 1) throw new Error('Seedance video generation timed out after 300s');
-          return { video: { bytes: VIDEO_BYTES, mimeType: 'video/mp4' } };
-        },
-      });
-      const run = await start(runInput({ outlineReview: 'auto' }));
-      expect(await drive(run.id, services)).toBe('completed');
-      expect((await mediaOf(run.id)).gen_vid_1).toEqual({
-        mediaType: 'video',
-        status: 'failed',
-        message: 'Video generation failed',
-      });
-      await retryGenerationRun(run.id, OWNER, {
-        commandId: 'v-a',
-        media: { elementId: 'gen_vid_1' },
-      });
-      expect((await mediaOf(run.id)).gen_vid_1).toEqual({ mediaType: 'video', status: 'queued' });
-      expect(await drive(run.id, services)).toBe('completed');
-      expect(submissions).toHaveLength(2);
-      expect((await mediaOf(run.id)).gen_vid_1).toMatchObject({ status: 'done' });
-    });
-
-    it('keeps bytes stored when placing them into a completed course fails, and places them later', async () => {
-      // The same image is asked for on two slides.
-      const twice = MEDIA_OUTLINES.map((outline, index) =>
-        index === 2
-          ? { ...outline, mediaGenerations: MEDIA_OUTLINES[0]!.mediaGenerations }
-          : outline,
-      );
-      let failImage = true;
-      const { services, media } = mediaServices({
-        mediaConnections: async () => ({ image: ready('seedream'), video: OFF }),
-        outline: async () => ({
-          outlines: twice,
-          languageDirective: 'Use English.',
-          courseTitle: 'Plants',
-          taskEngineMode: false,
-        }),
-        generateImage: async (_owner, input) => {
-          media.image.push(input.request.elementId);
-          if (failImage) throw new Error('provider down');
-          return { bytes: IMAGE_BYTES, mimeType: 'image/png' };
-        },
-      });
-      const run = await start(runInput({ outlineReview: 'auto' }));
-      expect(await drive(run.id, services)).toBe('completed');
-      const stageId = (await readGenerationRun(run.id, OWNER))!.stageId!;
-      failImage = false;
-      await retryGenerationRun(run.id, OWNER, {
-        commandId: 'p1',
-        media: { elementId: 'gen_img_1' },
-      });
-      // The first scene is written; the write of the second fails (a passing fault).
-      let writes = 0;
-      completionHooks.beforeMutate = async () => {
-        writes += 1;
-        if (writes === 2) throw new Error('connection reset');
-      };
-      try {
-        expect(await drive(run.id, services)).toBe('completed');
-      } finally {
-        completionHooks.beforeMutate = undefined;
-      }
-      const stored = (await mediaOf(run.id)).gen_img_1!;
-      expect(stored).toMatchObject({ mediaType: 'image', status: 'stored' });
-      let document = (await documentStore(OWNER).loadDocument(stageId))!;
-      expect(elementsOf(document.scenes[0]).find((element) => element.type === 'image')!.src).toBe(
-        stored.assetId,
-      );
-      expect(elementsOf(document.scenes[2]).find((element) => element.type === 'image')!.src).toBe(
-        'gen_img_1',
-      );
-      // Still owed: the next claim places the rest, without generating again.
-      expect(await readGenerationRun(run.id, OWNER)).toMatchObject({
-        state: 'completed',
-        mediaPending: true,
-      });
-      expect(await drive(run.id, services)).toBe('completed');
-      expect(media.image).toEqual(['gen_img_1', 'gen_img_1']);
-      document = (await documentStore(OWNER).loadDocument(stageId))!;
-      for (const index of [0, 2]) {
-        expect(
-          elementsOf(document.scenes[index]).find((element) => element.type === 'image')!.src,
-        ).toBe(stored.assetId);
-      }
-      expect((await mediaOf(run.id)).gen_img_1).toMatchObject({
-        status: 'done',
-        assetId: stored.assetId,
-      });
-      expect(await readGenerationRun(run.id, OWNER)).toMatchObject({ mediaPending: false });
-    });
-
-    it('stops placing bytes whose placement keeps failing: the item fails with a Retry', async () => {
-      let failImage = true;
-      const { services, media } = mediaServices({
-        mediaConnections: async () => ({ image: ready('seedream'), video: OFF }),
-        generateImage: async (_owner, input) => {
-          media.image.push(input.request.elementId);
-          if (failImage) throw new Error('provider down');
-          return { bytes: IMAGE_BYTES, mimeType: 'image/png' };
-        },
-      });
-      const run = await start(runInput({ outlineReview: 'auto' }));
-      expect(await drive(run.id, services)).toBe('completed');
-      failImage = false;
-      await retryGenerationRun(run.id, OWNER, {
-        commandId: 'cap',
-        media: { elementId: 'gen_img_1' },
-      });
-      completionHooks.beforeMutate = async () => {
-        throw new Error('scene writes keep failing');
-      };
-      let assetId = '';
-      try {
-        for (const failures of [1, 2]) {
-          expect(await drive(run.id, services)).toBe('completed');
-          const stored = (await mediaOf(run.id)).gen_img_1!;
-          expect(stored).toMatchObject({ status: 'stored', placementFailures: failures });
-          assetId = stored.assetId as string;
-          expect(await readGenerationRun(run.id, OWNER)).toMatchObject({ mediaPending: true });
-        }
-        expect(await drive(run.id, services)).toBe('completed');
-      } finally {
-        completionHooks.beforeMutate = undefined;
-      }
-      // Generated once; placed never; failed with a Retry, its bytes released.
-      expect(media.image).toEqual(['gen_img_1', 'gen_img_1']);
-      expect((await mediaOf(run.id)).gen_img_1).toEqual({
-        mediaType: 'image',
-        status: 'failed',
-        message: 'The image could not be placed in the course',
-        errorCode: 'MEDIA_PLACEMENT_FAILED',
-      });
-      expect(await readGenerationRun(run.id, OWNER)).toMatchObject({ mediaPending: false });
-      expect(await claim(run.id)).toBeNull();
-      expect(
-        (await pool.query('SELECT 1 FROM asset_entries WHERE id = $1', [assetId])).rows,
-      ).toEqual([]);
-      // A Retry generates it again and places it.
-      await retryGenerationRun(run.id, OWNER, {
-        commandId: 'cap-2',
-        media: { elementId: 'gen_img_1' },
-      });
-      expect(await drive(run.id, services)).toBe('completed');
-      expect((await mediaOf(run.id)).gen_img_1).toMatchObject({ status: 'done' });
-    });
-
-    it('fails stored bytes loud when they are gone before they are placed', async () => {
-      const { services } = mediaServices({
-        mediaConnections: async () => ({ image: ready('seedream'), video: OFF }),
-        generateImage: async () => {
-          throw new Error('provider down');
-        },
-      });
-      const run = await start(runInput({ outlineReview: 'auto' }));
-      expect(await drive(run.id, services)).toBe('completed');
-      // A takeover finds bytes stored whose entry is gone.
-      await pool.query(
-        `UPDATE generation_run_steps SET output = $3::jsonb WHERE run_id = $1 AND step_id = $2`,
-        [
-          run.id,
-          'media:gen_img_1',
-          JSON.stringify({ mediaType: 'image', status: 'stored', assetId: 'ast_gone' }),
-        ],
-      );
-      await pool.query('UPDATE generation_runs SET media_pending = true WHERE id = $1', [run.id]);
-      expect(await drive(run.id, services)).toBe('completed');
-      expect((await mediaOf(run.id)).gen_img_1).toEqual({
-        mediaType: 'image',
-        status: 'failed',
-        message: 'The stored image was gone before it was placed',
-      });
-      const stageId = (await readGenerationRun(run.id, OWNER))!.stageId!;
-      const document = (await documentStore(OWNER).loadDocument(stageId))!;
-      expect(elementsOf(document.scenes[0]).find((element) => element.type === 'image')!.src).toBe(
-        'gen_img_1',
-      );
-    });
-
     it('releases what a run held when its course is deleted', async () => {
       const blocked = gate();
       const reached = gate();
       const { services } = mediaServices({
-        mediaConnections: async () => ({ image: OFF, video: OFF }),
         analyzeMaterials: async () => ({
           text: 'material text',
           images: [{ id: 'img_1', pageNumber: 1, bytes: IMAGE_BYTES, mimeType: 'image/png' }],
@@ -3388,251 +2680,8 @@ describe.skipIf(!contractUrl)('generation runs on PostgreSQL', () => {
       }
     });
 
-    it(
-      'a paused run goes on with its video after the pause, and a step Retry meanwhile takes no lease',
-      { timeout: SLOW_TEST_MS },
-      async () => {
-        const submitted = gate();
-        const releaseVideo = gate();
-        let failScene = true;
-        let lastSceneAfterRetry = 0;
-        const { services, media } = mediaServices({
-          mediaConnections: async () => ({ image: OFF, video: ready('seedance') }),
-          sceneContent: async (owner, input, ctx) => {
-            if (input.outline.id === 'o3' && !failScene) lastSceneAfterRetry += 1;
-            if (input.outline.id === 'o3' && failScene) {
-              await submitted.promise;
-              throw new Error('content model down');
-            }
-            return fakeServices().services.sceneContent(owner, input, ctx);
-          },
-          generateVideo: async (_owner, input, ctx) => {
-            media.video.push({ resume: input.resume });
-            if (!input.resume) {
-              await input.onProviderTask(TASK);
-              submitted.release();
-              // Waits until the pause aborts the wait.
-              await new Promise((_, reject) =>
-                ctx.signal!.addEventListener('abort', () => reject(ctx.signal!.reason), {
-                  once: true,
-                }),
-              );
-            }
-            await releaseVideo.promise;
-            return { video: { bytes: VIDEO_BYTES, mimeType: 'video/mp4' } };
-          },
-        });
-        const run = await start(runInput({ outlineReview: 'auto' }));
-        expect(await drive(run.id, services)).toBe('paused');
-        expect((await mediaOf(run.id)).gen_vid_1).toEqual({
-          mediaType: 'video',
-          status: 'submitted',
-          task: TASK,
-        });
-        expect(await readGenerationRun(run.id, OWNER)).toMatchObject({
-          state: 'paused',
-          mediaPending: true,
-          leaseWorkerId: null,
-        });
-
-        // Claimed for its media alone; a step Retry arrives while the video waits.
-        const claimed = (await claim(run.id, 'worker-m'))!;
-        const execution = executeGenerationRun(claimed, {
-          services,
-          signal: new AbortController().signal,
-        });
-        await vi.waitFor(() => expect(media.video).toHaveLength(2), UNTIL);
-        failScene = false;
-        await retryGenerationRun(run.id, OWNER, { commandId: 'step' });
-        // The lease stays with the worker generating the video.
-        expect(await readGenerationRun(run.id, OWNER)).toMatchObject({
-          state: 'generating',
-          leaseWorkerId: 'worker-m',
-        });
-        expect(await claim(run.id, 'worker-n')).toBeNull();
-        releaseVideo.release();
-        // That worker goes on with the run once its media is done.
-        expect(await execution).toBe('completed');
-        expect(media.video).toEqual([{ resume: undefined }, { resume: TASK }]);
-        expect(lastSceneAfterRetry).toBe(1);
-        expect((await mediaOf(run.id)).gen_vid_1).toMatchObject({ status: 'done' });
-      },
-    );
-
-    it('fails the media of a paused or completed run whose workers keep dying', async () => {
-      const { services } = mediaServices({
-        generateImage: async () => {
-          throw new Error('provider down');
-        },
-      });
-      const run = await start(runInput({ outlineReview: 'auto' }));
-      expect(await drive(run.id, services)).toBe('completed');
-      await retryGenerationRun(run.id, OWNER, {
-        commandId: 'dies',
-        media: { elementId: 'gen_img_1' },
-      });
-      expect(await claim(run.id, 'worker-a')).not.toBeNull();
-      await new Promise((resolve) => setTimeout(resolve, 10));
-      expect(
-        await claimNextGenerationRun('worker-b', { leaseTtlMs: 1, maxTakeovers: 0, runId: run.id }),
-      ).toBeNull();
-      expect((await mediaOf(run.id)).gen_img_1).toEqual({
-        mediaType: 'image',
-        status: 'failed',
-        message: 'The media generation was interrupted too many times',
-      });
-      expect(await readGenerationRun(run.id, OWNER)).toMatchObject({
-        state: 'completed',
-        mediaPending: false,
-        leaseWorkerId: null,
-      });
-    });
-
-    it('generates media a Retry queued while the run was completing before it completes', async () => {
-      let failImage = true;
-      const { services, media } = mediaServices({
-        mediaConnections: async () => ({ image: ready('seedream'), video: OFF }),
-        generateImage: async (_owner, input) => {
-          media.image.push(input.request.elementId);
-          if (failImage) throw new Error('provider down');
-          return { bytes: IMAGE_BYTES, mimeType: 'image/png' };
-        },
-      });
-      const run = await start(runInput({ outlineReview: 'auto' }));
-      // The Retry lands after the pass settled, inside the completion window.
-      completionHooks.before = async () => {
-        completionHooks.before = undefined;
-        failImage = false;
-        await retryGenerationRun(run.id, OWNER, {
-          commandId: 'race',
-          media: { elementId: 'gen_img_1' },
-        });
-      };
-      expect(await drive(run.id, services)).toBe('completed');
-      expect(media.image).toEqual(['gen_img_1', 'gen_img_1']);
-      expect((await mediaOf(run.id)).gen_img_1).toMatchObject({ status: 'done' });
-      expect(await readGenerationRun(run.id, OWNER)).toMatchObject({ mediaPending: false });
-    });
-
-    it(
-      'fails a held image loud when its bytes are gone before its scene is written',
-      { timeout: SLOW_TEST_MS },
-      async () => {
-        const stored = gate();
-        const { services } = mediaServices({
-          mediaConnections: async () => ({ image: OFF, video: ready('seedance') }),
-          sceneContent: async (owner, input, ctx) => {
-            if (input.outline.id === 'o2') await stored.promise;
-            return fakeServices().services.sceneContent(owner, input, ctx);
-          },
-        });
-        const run = await start(runInput({ outlineReview: 'auto' }));
-        const execution = drive(run.id, services);
-        await vi.waitFor(async () => {
-          const video = (await mediaOf(run.id)).gen_vid_1;
-          expect(video?.status).toBe('stored');
-        }, UNTIL);
-        // The pool lost the held bytes.
-        const assetId = (await mediaOf(run.id)).gen_vid_1!.assetId as string;
-        await pool.query('DELETE FROM asset_entries WHERE id = $1', [assetId]);
-        stored.release();
-        expect(await execution).toBe('completed');
-        expect((await mediaOf(run.id)).gen_vid_1).toEqual({
-          mediaType: 'video',
-          status: 'failed',
-          message: 'The stored video was gone before its scene was written',
-        });
-        const document = (await documentStore(OWNER).loadDocument(
-          (await readGenerationRun(run.id, OWNER))!.stageId!,
-        ))!;
-        expect(
-          elementsOf(document.scenes[1]).find((element) => element.type === 'video')!.mediaRef,
-        ).toBe('gen_vid_1');
-      },
-    );
-
-    it('deleting a completed course whose media is being retried ends the run', async () => {
-      const { services } = mediaServices({
-        generateImage: async () => {
-          throw new Error('provider down');
-        },
-      });
-      const run = await start(runInput({ outlineReview: 'auto' }));
-      expect(await drive(run.id, services)).toBe('completed');
-      await retryGenerationRun(run.id, OWNER, {
-        commandId: 'del',
-        media: { elementId: 'gen_img_1' },
-      });
-      const stageId = (await readGenerationRun(run.id, OWNER))!.stageId!;
-      await documentStore(OWNER).deleteDocument(stageId);
-      expect(await readGenerationRun(run.id, OWNER)).toMatchObject({
-        state: 'ended',
-        mediaPending: false,
-      });
-      expect(await claim(run.id)).toBeNull();
-    });
-
-    it('places into every scene that holds the placeholder, resuming after a crash in between', async () => {
-      // The same image is asked for on two slides.
-      const twice = MEDIA_OUTLINES.map((outline, index) =>
-        index === 2
-          ? { ...outline, mediaGenerations: MEDIA_OUTLINES[0]!.mediaGenerations }
-          : outline,
-      );
-      let failImage = true;
-      const { services, media } = mediaServices({
-        mediaConnections: async () => ({ image: ready('seedream'), video: OFF }),
-        outline: async () => ({
-          outlines: twice,
-          languageDirective: 'Use English.',
-          courseTitle: 'Plants',
-          taskEngineMode: false,
-        }),
-        generateImage: async () => {
-          if (failImage) throw new Error('provider down');
-          return { bytes: IMAGE_BYTES, mimeType: 'image/png' };
-        },
-      });
-      const run = await start(runInput({ outlineReview: 'auto' }));
-      expect(await drive(run.id, services)).toBe('completed');
-      const stageId = (await readGenerationRun(run.id, OWNER))!.stageId!;
-      // The state a crash between the two scene writes leaves: bytes stored,
-      // the first slide written, the third still holding the placeholder.
-      const kept = await storeGeneratedAsset({
-        ownerId: OWNER,
-        stageId,
-        bytes: IMAGE_BYTES,
-        mimeType: 'image/png',
-        kind: 'image',
-      });
-      const assetId = (kept as { assetId: string }).assetId;
-      const first = (await documentStore(OWNER).loadDocument(stageId))!.scenes[0]!;
-      for (const element of elementsOf(first)) if (element.type === 'image') element.src = assetId;
-      await pool.query('UPDATE generation_runs SET media_pending = true WHERE id = $1', [run.id]);
-      await documentStore(OWNER).putScene(stageId, first);
-      await pool.query(
-        `UPDATE generation_run_steps SET output = $3::jsonb WHERE run_id = $1 AND step_id = $2`,
-        [
-          run.id,
-          'media:gen_img_1',
-          JSON.stringify({ mediaType: 'image', status: 'stored', assetId }),
-        ],
-      );
-      failImage = false;
-      expect(await drive(run.id, services)).toBe('completed');
-      expect(media.image).toEqual([]);
-      const document = (await documentStore(OWNER).loadDocument(stageId))!;
-      for (const index of [0, 2]) {
-        expect(
-          elementsOf(document.scenes[index]).find((element) => element.type === 'image')!.src,
-        ).toBe(assetId);
-      }
-      expect((await mediaOf(run.id)).gen_img_1).toMatchObject({ status: 'done', assetId });
-    });
-
     it('keeps the allocations a live run holds from expiring, and releases them when it ends', async () => {
       const { services } = mediaServices({
-        mediaConnections: async () => ({ image: OFF, video: OFF }),
         analyzeMaterials: async () => ({
           text: 'material text',
           images: [{ id: 'img_1', pageNumber: 1, bytes: IMAGE_BYTES, mimeType: 'image/png' }],
@@ -3664,7 +2713,6 @@ describe.skipIf(!contractUrl)('generation runs on PostgreSQL', () => {
 
     it('fails the scene loud when a material image it is assigned is gone', async () => {
       const { services } = mediaServices({
-        mediaConnections: async () => ({ image: OFF, video: OFF }),
         analyzeMaterials: async () => ({
           text: 'material text',
           images: [{ id: 'img_1', pageNumber: 1, bytes: IMAGE_BYTES, mimeType: 'image/png' }],
@@ -3710,7 +2758,6 @@ describe.skipIf(!contractUrl)('generation runs on PostgreSQL', () => {
       const blocked = gate();
       const reached = gate();
       const { services } = mediaServices({
-        mediaConnections: async () => ({ image: { status: 'off' }, video: { status: 'off' } }),
         sceneContent: async (owner, input, ctx) => {
           if (input.outline.id === 'o3') {
             reached.release();

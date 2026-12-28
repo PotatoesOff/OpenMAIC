@@ -1,4 +1,4 @@
-import { APICallError, RetryError } from 'ai';
+import { APICallError, RetryError } from '@/lib/ai/core';
 
 import { ProviderActionRequiredError } from '@/lib/server/provider-action';
 import { ProviderQuotaExhaustedError } from '@/lib/server/provider-quota';

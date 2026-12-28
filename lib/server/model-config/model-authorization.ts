@@ -1,42 +1,22 @@
 import { getSlot, isSlotId, type SlotCapability } from '@/lib/config/model-slots';
 import { getProviderPreset } from '@/lib/config/provider-presets';
-import { getProvider } from '@/lib/ai/providers';
-import type { ProviderId } from '@/lib/types/provider';
 import { TTS_PROVIDERS, ASR_PROVIDERS } from '@/lib/audio/constants';
-import { IMAGE_PROVIDERS } from '@/lib/media/image-providers';
-import { VIDEO_PROVIDERS } from '@/lib/media/video-providers';
-import { CLAUDE_WEB_SEARCH_DEFAULT_MODEL } from '@/lib/web-search/constants';
 import type { ModelConfigFile } from './openmaic-yml';
 
-function usesServerAccount(registryId?: string): boolean {
-  return !!registryId && getProvider(registryId as ProviderId)?.serverAdapter !== undefined;
-}
-
-/** Whether this provider uses a key, an SDK credential chain, or a server's signed-in account. */
+/** Whether this provider uses a key or a key pair. */
 export function usesServerCredentials(provider: {
   preset?: string;
   apiKey?: string;
   credentials?: Record<string, string>;
 }): boolean {
-  return Boolean(
-    provider.apiKey ||
-    Object.values(provider.credentials ?? {}).some(Boolean) ||
-    provider.preset === 'bedrock' ||
-    (provider.preset &&
-      usesServerAccount(getProviderPreset(provider.preset)?.capabilities.chat?.registryId)),
-  );
+  return Boolean(provider.apiKey || Object.values(provider.credentials ?? {}).some(Boolean));
 }
 
 /** Whether the capability sends a selected model to the provider. */
 export function selectsUpstreamModel(presetId: string, capability: SlotCapability): boolean {
   const preset = getProviderPreset(presetId);
   const target = preset?.capabilities[capability];
-  return Boolean(
-    target &&
-    (capability === 'chat' ||
-      (capability === 'image' && preset?.trustsModelCatalogue === false) ||
-      deploymentDefaultModel(presetId, capability)),
-  );
+  return Boolean(target && (capability === 'chat' || deploymentDefaultModel(presetId, capability)));
 }
 
 /** Fixed text: a refusal must not expose the operator's model catalogue or key. */
@@ -68,12 +48,6 @@ export function deploymentDefaultModel(
   }
   if (capability === 'asr')
     return ASR_PROVIDERS[id as keyof typeof ASR_PROVIDERS]?.defaultModelId || undefined;
-  if (capability === 'image')
-    return IMAGE_PROVIDERS[id as keyof typeof IMAGE_PROVIDERS]?.models?.[0]?.id;
-  if (capability === 'video')
-    return VIDEO_PROVIDERS[id as keyof typeof VIDEO_PROVIDERS]?.models?.[0]?.id;
-  if (capability === 'webSearch')
-    return id === 'claude' ? CLAUDE_WEB_SEARCH_DEFAULT_MODEL : undefined;
   return undefined;
 }
 
@@ -132,15 +106,7 @@ export function providerModelAllowlist(
   if (declared && registryFor(declared.preset) === registryId && usesServerCredentials(declared)) {
     return deploymentAuthorizedModels(config, providerId, capability);
   }
-  // Every alias of a server adapter uses the same account. A workspace or a
-  // legacy registry id can use only models the operator granted for that account.
-  if (capability !== 'chat' || !usesServerAccount(registryId)) return undefined;
-  const aliases = Object.entries(providers).filter(
-    ([, provider]) => registryFor(provider.preset) === registryId,
-  );
-  return aliases.length
-    ? [...new Set(aliases.flatMap(([id]) => deploymentAuthorizedModels(config, id, capability)))]
-    : undefined;
+  return undefined;
 }
 
 /** Only operator declarations grant access; workspace assignments and SDK catalogues do not. */

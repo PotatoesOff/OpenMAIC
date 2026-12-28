@@ -43,11 +43,7 @@ import {
   type ModelSettingsChange,
   type ModelSettingsView,
 } from '@/lib/model-settings/client';
-import {
-  MODEL_SETTINGS_UPDATE_URL,
-  MODEL_SETTINGS_URL,
-  modelSettingsAnswer,
-} from '../helpers/model-settings-view';
+import { MODEL_SETTINGS_URL, modelSettingsAnswer } from '../helpers/model-settings-view';
 import type { ModelConfigLayer } from '@/lib/server/model-config/resolve-slot';
 import { setDeploymentConfigForTests } from '@/lib/server/model-config/runtime';
 import {
@@ -132,11 +128,11 @@ const T = (key: string, options?: Record<string, unknown>) =>
 
 const providers = {
   operator: {
-    preset: 'deepseek',
+    preset: 'openai',
     apiKey: 'sk-operator-secret-0001',
-    models: ['deepseek-flash'],
+    models: ['gpt-5.5'],
   },
-  voice: { preset: 'minimax', apiKey: 'sk-operator-secret-0002' },
+  voice: { preset: 'minimax-tts', apiKey: 'sk-operator-secret-0002' },
 };
 
 /** The view the server answers for a deployment configuration (and a workspace's own). */
@@ -172,88 +168,16 @@ async function openDialog(view: ModelSettingsView) {
 }
 
 describe('the settings sections', () => {
-  it.each([false, true])(
-    'manages only the declared personal account with user keys off and all slots locked=%s',
-    async (locked) => {
-      const view = viewFor({
-        allowUserKeys: false,
-        ...(locked ? { lock: 'all' as const } : {}),
-        providers: {
-          ...providers,
-          personal: { preset: 'chatgpt-plan', models: ['listed'] },
-        },
-      });
-      Object.assign(view.providers.find((provider) => provider.id === 'personal')!, {
-        accountPlan: 'chatgpt-plan',
-      });
-      let state = 'disconnected';
-      let modelName = 'Listed account model';
-      const calls: string[] = [];
-      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-        const path = String(input);
-        calls.push(`${init?.method ?? 'GET'} ${path}`);
-        if (path === '/api/v1/plans/chatgpt-plan')
-          return Response.json({ available: true, state, noticeAcknowledged: true });
-        if (path.startsWith('/api/v1/plans/chatgpt-plan/models')) {
-          if (state !== 'connected') return Response.json({}, { status: 403 });
-          if (path.endsWith('?refresh=true')) modelName = 'Updated account model';
-          return Response.json({
-            models: [
-              { id: 'listed', name: modelName },
-              { id: 'other', name: 'Other account model' },
-            ],
-          });
-        }
-        if (path === MODEL_SETTINGS_URL) return Response.json(modelSettingsAnswer(view));
-        if (path.includes('/sandbox-settings')) return Response.json({}, { status: 403 });
-        return Response.json({ enabled: false, runtimeEnabled: false });
-      });
-      const nav = await openDialog(view);
-      expect(nav).toContain('token-plan');
-      expect(nav).not.toContain('model-services');
-      click(document.body.querySelector<HTMLElement>('[data-testid="settings-nav-token-plan"]')!);
-      await flush();
-      expect(document.body.textContent).toContain('settings.chatgptPlan.signIn');
-      expect(document.body.textContent).not.toContain('DeepSeek');
-      const focus = async (next: string) => {
-        state = next;
-        act(() => {
-          window.dispatchEvent(new Event('focus'));
-        });
-        await flush();
-      };
-      await focus('reauth-required');
-      expect(document.body.textContent).toContain('settings.chatgptPlan.signInAgain');
-      expect(document.body.textContent).toContain('settings.tokenPlan.disconnect');
-      await focus('connected');
-      const models = document.querySelector('details');
-      expect(models).not.toBeNull();
-      expect(models!.open).toBe(false);
-      click(models!.querySelector('summary')!);
-      expect(models!.open).toBe(true);
-      expect(models!.textContent).toContain('Listed account model');
-      click(byText('settings.chatgptPlan.refreshModels'));
-      await flush();
-      expect(calls).toContain('GET /api/v1/plans/chatgpt-plan/models?refresh=true');
-      expect(calls).not.toContain(`POST ${MODEL_SETTINGS_UPDATE_URL}`);
-      expect(document.body.textContent).toContain('Updated account model');
-      expect(document.body.textContent).not.toContain('Other account model');
-      expect(document.body.textContent).not.toContain('settings.addNewModel');
-    },
-  );
-
-  it('lists Token Plan, Model Services and Course Model when users may set things up', async () => {
-    const nav = await openDialog(
-      viewFor({ providers, slots: { llm: 'operator:deepseek-v4-pro' } }),
-    );
-    expect(nav).toEqual(['token-plan', 'model-services', 'course-models', 'general']);
+  it('lists Model Services and Course Model when users may set things up', async () => {
+    const nav = await openDialog(viewFor({ providers, slots: { llm: 'operator:gpt-5.6' } }));
+    expect(nav).toEqual(['model-services', 'course-models', 'general']);
   });
 
   it('lists only Course Model without user keys', async () => {
     const nav = await openDialog(
       viewFor({
         providers,
-        slots: { llm: 'operator:deepseek-v4-pro', document: null },
+        slots: { llm: 'operator:gpt-5.6', document: null },
         allowUserKeys: false,
         lock: ['document'],
       }),
@@ -270,7 +194,7 @@ describe('the settings sections', () => {
           ...providers,
           qwen: { preset: 'qwen-tts', apiKey: 'sk-operator-secret-0003' },
         },
-        slots: { llm: 'operator:deepseek-v4-pro', tts: 'qwen:qwen3-tts-flash' },
+        slots: { llm: 'operator:gpt-5.6', tts: 'qwen:qwen3-tts-flash' },
         allowUserKeys: false,
       }),
     );
@@ -294,7 +218,7 @@ describe('the settings sections', () => {
           ...providers,
           qwen: { preset: 'qwen-tts', apiKey: 'sk-operator-secret-0003' },
         },
-        slots: { llm: 'operator:deepseek-v4-pro', tts: 'qwen:qwen3-tts-flash' },
+        slots: { llm: 'operator:gpt-5.6', tts: 'qwen:qwen3-tts-flash' },
       }),
     );
     click(document.body.querySelector<HTMLElement>('[data-testid="settings-nav-model-services"]')!);
@@ -311,53 +235,43 @@ describe('the settings sections', () => {
       viewFor({
         providers,
         slots: {
-          llm: 'operator:deepseek-v4-pro',
+          llm: 'operator:gpt-5.6',
           tts: 'voice:speech-2.8-turbo',
-          image: null,
-          video: null,
           webSearch: null,
         },
-        lock: ['llm', 'tts', 'asr', 'image', 'video', 'webSearch', 'webFetch', 'document'],
+        lock: ['llm', 'tts', 'asr', 'webSearch', 'webFetch', 'document'],
       }),
     );
-    expect(nav).not.toContain('token-plan');
-    // Every slot a plan can fill (DeepSeek's covers speech recognition and
-    // document parsing too) is locked, so no service is left to set either.
+    // Every slot a service can fill is locked, so no service is left to set.
     expect(nav).not.toContain('model-services');
   });
 
   it('shows Model Services tabs only for capabilities that still have a slot to set', async () => {
-    await openDialog(
-      viewFor({ providers, slots: { llm: 'operator:deepseek-v4-pro' }, lock: ['llm'] }),
-    );
+    await openDialog(viewFor({ providers, slots: { llm: 'operator:gpt-5.6' }, lock: ['llm'] }));
     click(document.body.querySelector<HTMLElement>('[data-testid="settings-nav-model-services"]')!);
     await flush();
     const tabs = [...document.body.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent);
     expect(tabs).not.toContain('settings.providers');
-    expect(tabs).toContain('settings.imageSettings');
-    // Image is unlocked and supports adding custom OpenAI-compatible image providers.
-    expect(document.body.textContent).toContain('settings.addProviderButton');
-    const videoTab = [...document.body.querySelectorAll<HTMLElement>('[role="tab"]')].find(
-      (tab) => tab.textContent === 'settings.videoSettings',
-    );
-    expect(videoTab).toBeDefined();
-    click(videoTab!);
-    await flush();
+    expect(tabs).toContain('settings.ttsSettings');
+    // AI image and video generation were removed: no tabs for them.
+    expect(tabs).not.toContain('settings.imageSettings');
+    expect(tabs).not.toContain('settings.videoSettings');
+    // Only chat takes a custom OpenAI-compatible provider, and chat is locked.
     expect(document.body.textContent).not.toContain('settings.addProviderButton');
   });
 
   it('shows the diagram with every card read-only when the administrator fixed everything', async () => {
     const nav = await openDialog(
-      viewFor({ providers, slots: { llm: 'operator:deepseek-v4-pro' }, lock: 'all' }),
+      viewFor({ providers, slots: { llm: 'operator:gpt-5.6' }, lock: 'all' }),
     );
     expect(nav).toEqual(['course-models', 'general']);
     expect(document.body.querySelector('[data-admin-notice]')?.textContent).toContain(
       'settings.modelSettings.adminNotice',
     );
     expect(document.body.querySelector('[data-locked-slot="llm"]')?.textContent).toMatch(
-      /DeepSeek V4 Pro/,
+      /GPT-5.6 Sol/,
     );
-    expect(document.body.querySelector('[data-locked-slot="image"]')?.textContent).toContain(
+    expect(document.body.querySelector('[data-locked-slot="tts"]')?.textContent).toContain(
       'settings.modelSettings.card.unassigned',
     );
     expect(document.body.querySelector('[data-slot-id]')).toBeNull();
@@ -369,11 +283,11 @@ describe('labels without user keys or with everything locked', () => {
   // The preset catalogue is not served then; provider names must still show.
   const labelled = {
     providers: {
-      deepseek: { preset: 'deepseek', apiKey: 'sk-operator-secret-0001' },
+      openai: { preset: 'openai', apiKey: 'sk-operator-secret-0001' },
       mineru: { preset: 'mineru', baseUrl: 'https://mineru.example' },
       bocha: { preset: 'bocha', apiKey: 'sk-operator-secret-0003' },
     },
-    slots: { llm: 'deepseek:deepseek-flash', document: 'mineru', webSearch: 'bocha' },
+    slots: { llm: 'openai:gpt-5.5', document: 'mineru', webSearch: 'bocha' },
   } satisfies ModelConfigLayer['config'];
 
   it('names deployment providers on the map and in the pickers under allowUserKeys: false', () => {
@@ -387,14 +301,14 @@ describe('labels without user keys or with everything locked', () => {
     expect(document.body.querySelector('[data-slot-id="webSearch"]')?.textContent).toContain(
       'Bocha',
     );
-    expect(document.body.querySelector('[data-slot-id="llm"]')?.textContent).toContain('DeepSeek');
+    expect(document.body.querySelector('[data-slot-id="llm"]')?.textContent).toContain('OpenAI');
     const slot = view.slots.find((entry) => entry.slot === 'llm')!;
     mount(createElement(SlotPicker, { view, slot, apply, onDone: () => {}, t: T }));
     expect(
       document.body
         .querySelector('[data-slot-picker="llm"] [role="group"]')
         ?.getAttribute('aria-label'),
-    ).toBe('DeepSeek');
+    ).toBe('OpenAI');
   });
 
   it('names them on the read-only diagram', async () => {
@@ -403,27 +317,27 @@ describe('labels without user keys or with everything locked', () => {
       document.body.querySelector(`[data-locked-slot="${slot}"]`)?.textContent;
     expect(line('document')).toContain('MinerU');
     expect(line('webSearch')).toContain('Bocha');
-    expect(line('llm')).toContain('DeepSeek');
+    expect(line('llm')).toContain('GPT-5.5');
   });
 });
 
 describe('the course model map', () => {
   it('draws a locked card as one read-only line, its children fixed with it', () => {
-    const view = viewFor({ providers, slots: { llm: 'operator:deepseek-v4-pro' }, lock: ['llm'] });
+    const view = viewFor({ providers, slots: { llm: 'operator:gpt-5.6' }, lock: ['llm'] });
     const { apply } = recordingApply(view);
     mount(createElement(ModelMap, { view, apply, t: T }));
     const llm = document.body.querySelector('[data-locked-slot="llm"]');
     expect(llm?.textContent).toContain('settings.modelSettings.source.locked');
-    expect(llm?.textContent).toContain('DeepSeek V4 Pro');
+    expect(llm?.textContent).toContain('GPT-5.6 Sol');
     // The outline follows the locked root: nothing to open on it either.
     expect(document.body.querySelector('[data-locked-slot="course.outline"]')).not.toBeNull();
     expect(document.body.querySelector('[data-slot-id="course.outline"]')).toBeNull();
-    // Image is not locked: its line is a picker.
-    expect(document.body.querySelector('[data-slot-id="image"]')).not.toBeNull();
+    // Narration is not locked: its line is a picker.
+    expect(document.body.querySelector('[data-slot-id="tts"]')).not.toBeNull();
   });
 
   it('says a value is the server default', () => {
-    const view = viewFor({ providers, slots: { llm: 'operator:deepseek-v4-pro' } });
+    const view = viewFor({ providers, slots: { llm: 'operator:gpt-5.6' } });
     const { apply } = recordingApply(view);
     mount(createElement(ModelMap, { view, apply, t: T }));
     expect(document.body.querySelector('[data-slot-id="llm"]')?.textContent).toContain(
@@ -433,9 +347,9 @@ describe('the course model map', () => {
 
   it('offers "Reset to server default" once the user changed it, and resets by clearing', async () => {
     const view = viewFor(
-      { providers, slots: { 'course.outline': 'operator:deepseek-v4-pro' } },
+      { providers, slots: { 'course.outline': 'operator:gpt-5.6' } },
       {
-        config: { slots: { 'course.outline': 'operator:deepseek-flash' } },
+        config: { slots: { 'course.outline': 'operator:gpt-5.5' } },
         revision: 1,
         unreadableSecrets: [],
       },
@@ -452,9 +366,9 @@ describe('the course model map', () => {
 
   it("follows the user's parent over a server default on the slot, and still offers that default", async () => {
     const view = viewFor(
-      { providers, slots: { 'course.outline': 'operator:deepseek-v4-pro' } },
+      { providers, slots: { 'course.outline': 'operator:gpt-5.6' } },
       {
-        config: { slots: { llm: 'operator:deepseek-flash' } },
+        config: { slots: { llm: 'operator:gpt-5.5' } },
         revision: 1,
         unreadableSecrets: [],
       },
@@ -472,13 +386,11 @@ describe('the course model map', () => {
     // The default is written as the slot's own: clearing would follow the parent.
     click(byText('settings.modelSettings.picker.serverDefault'));
     await flush();
-    expect(changes).toEqual([
-      { kind: 'slots', set: { 'course.outline': 'operator:deepseek-v4-pro' } },
-    ]);
+    expect(changes).toEqual([{ kind: 'slots', set: { 'course.outline': 'operator:gpt-5.6' } }]);
   });
 
   it('marks the server default as the current choice while the user has not changed it', () => {
-    const view = viewFor({ providers, slots: { 'course.outline': 'operator:deepseek-v4-pro' } });
+    const view = viewFor({ providers, slots: { 'course.outline': 'operator:gpt-5.6' } });
     const slot = view.slots.find((entry) => entry.slot === 'course.outline')!;
     const { apply } = recordingApply(view);
     mount(createElement(SlotPicker, { view, slot, apply, onDone: () => {}, t: T }));
@@ -488,11 +400,11 @@ describe('the course model map', () => {
   });
 
   it('renders the map in Course Model Config whenever something can change', () => {
-    const view = viewFor({ providers, slots: { llm: 'operator:deepseek-v4-pro' }, lock: ['llm'] });
+    const view = viewFor({ providers, slots: { llm: 'operator:gpt-5.6' }, lock: ['llm'] });
     const { apply } = recordingApply(view);
     mount(createElement(CourseModelMap, { view, apply, onManageProviders: () => {} }));
     expect(document.body.querySelector('[data-admin-notice]')).toBeNull();
-    expect(document.body.querySelector('[data-slot-id="image"]')).not.toBeNull();
+    expect(document.body.querySelector('[data-slot-id="tts"]')).not.toBeNull();
   });
 });
 
@@ -513,7 +425,7 @@ describe('the course material extractor picker', () => {
   };
 
   it('offers the extractor while the document slot can be set', async () => {
-    modelSettingsClient.adopt(viewFor({ providers, slots: { llm: 'operator:deepseek-v4-pro' } }));
+    modelSettingsClient.adopt(viewFor({ providers, slots: { llm: 'operator:gpt-5.6' } }));
     await openMaterials();
     expect(document.body.textContent).toContain('toolbar.documentExtractor');
   });
@@ -526,7 +438,7 @@ describe('the course material extractor picker', () => {
             ...providers,
             docs: { preset: 'mineru-cloud', apiKey: 'sk-operator-secret-0009' },
           },
-          slots: { llm: 'operator:deepseek-v4-pro', document: 'docs' },
+          slots: { llm: 'operator:gpt-5.6', document: 'docs' },
           lock: lock === 'all' ? 'all' : [...lock],
         }),
       );
@@ -549,76 +461,38 @@ describe('the home toolbar model picker', () => {
       onSettingsOpen: () => {},
     });
 
-  it('opens Token Plan from the home toolbar and the agent slot when only the personal account can be managed', async () => {
-    const view = viewFor({
-      allowUserKeys: false,
-      providers: { personal: { preset: 'chatgpt-plan', models: ['solar'] } },
-    });
-    view.providers[0].accountPlan = 'chatgpt-plan';
-    vi.stubGlobal('fetch', async () => Response.json({ available: true, state: 'disconnected' }));
-    modelSettingsClient.adopt(view);
-    const open = vi.fn();
-    mount(
-      createElement(GenerationToolbar, {
-        maxDocumentBytes: 50 * 1024 * 1024,
-        courseMaterials: [],
-        onCourseMaterialsAdd: () => {},
-        onCourseMaterialRemove: () => {},
-        onPdfError: () => {},
-        onSettingsOpen: open,
-      }),
-    );
-    await flush();
-    click(byText('toolbar.configureProvider'));
-    expect(open).toHaveBeenLastCalledWith('token-plan');
-    open.mockClear();
-    mount(
-      createElement(SlotPicker, {
-        view,
-        slot: view.slots.find(({ slot }) => slot === 'agent')!,
-        apply: recordingApply(view).apply,
-        t: T,
-        onDone: () => {},
-        onManageProviders: open,
-      }),
-    );
-    await flush();
-    click(byText('settings.tokenPlan.nav'));
-    expect(open).toHaveBeenCalledWith('token-plan');
-  });
-
   it('offers the choice while llm can be set', () => {
-    modelSettingsClient.adopt(viewFor({ providers, slots: { llm: 'operator:deepseek-v4-pro' } }));
+    modelSettingsClient.adopt(viewFor({ providers, slots: { llm: 'operator:gpt-5.6' } }));
     mount(toolbar());
     expect(document.body.querySelector('[aria-label="toolbar.pickModel"]')).toBeNull();
-    expect(document.body.querySelector('button[aria-label*="deepseek-v4-pro"]')).not.toBeNull();
+    expect(document.body.querySelector('button[aria-label*="gpt-5.6"]')).not.toBeNull();
   });
 
   it('keeps the picker for unlocked server defaults on the stages, which choosing a default replaces', async () => {
     const config = {
       providers,
       slots: {
-        llm: 'operator:deepseek-v4-pro',
-        'course.outline': 'operator:deepseek-flash',
-        'course.content': 'operator:deepseek-flash',
-        'course.actions': 'operator:deepseek-flash',
+        llm: 'operator:gpt-5.6',
+        'course.outline': 'operator:gpt-5.5',
+        'course.content': 'operator:gpt-5.5',
+        'course.actions': 'operator:gpt-5.5',
       },
     } satisfies ModelConfigLayer['config'];
     const view = viewFor(config);
     modelSettingsClient.adopt(view);
     mount(toolbar());
-    expect(document.body.querySelector('button[aria-label*="deepseek-v4-pro"]')).not.toBeNull();
+    expect(document.body.querySelector('button[aria-label*="gpt-5.6"]')).not.toBeNull();
 
     // Choosing a default model moves every stage onto it.
     const chosen = await applyModelSettingsChange(null, {
       kind: 'slots',
-      set: { llm: 'operator:deepseek-flash' },
+      set: { llm: 'operator:gpt-5.5' },
     });
     const after = viewFor(config, { config: chosen, revision: 1, unreadableSecrets: [] });
     for (const stage of ['course.outline', 'course.content.slide', 'course.actions']) {
       expect(after.slots.find((slot) => slot.slot === stage)).toMatchObject({
         source: { kind: 'inherited', from: 'llm' },
-        effective: { source: 'workspace', modelId: 'deepseek-flash' },
+        effective: { source: 'workspace', modelId: 'gpt-5.5' },
       });
     }
   });
@@ -629,16 +503,16 @@ describe('the home toolbar model picker', () => {
         {
           providers,
           slots: {
-            llm: 'operator:deepseek-v4-pro',
-            'course.content': 'operator:deepseek-flash',
+            llm: 'operator:gpt-5.6',
+            'course.content': 'operator:gpt-5.5',
           },
           lock: ['course.content'],
         },
         {
           config: {
             slots: {
-              'course.outline': 'operator:deepseek-flash',
-              'course.actions': 'operator:deepseek-flash',
+              'course.outline': 'operator:gpt-5.5',
+              'course.actions': 'operator:gpt-5.5',
             },
           },
           revision: 1,
@@ -648,15 +522,15 @@ describe('the home toolbar model picker', () => {
     );
     mount(toolbar());
     // Changing the default still changes every slot that follows it.
-    expect(document.body.querySelector('button[aria-label*="deepseek-v4-pro"]')).not.toBeNull();
+    expect(document.body.querySelector('button[aria-label*="gpt-5.6"]')).not.toBeNull();
   });
 
   it('renders no model control at all when the administrator fixed llm', () => {
     modelSettingsClient.adopt(
-      viewFor({ providers, slots: { llm: 'operator:deepseek-v4-pro' }, lock: ['llm'] }),
+      viewFor({ providers, slots: { llm: 'operator:gpt-5.6' }, lock: ['llm'] }),
     );
     mount(toolbar());
-    expect(document.body.textContent).not.toMatch(/deepseek-v4-pro|DeepSeek V4 Pro/);
+    expect(document.body.textContent).not.toMatch(/gpt-5.6|GPT-5.6 Sol/);
     expect(document.body.querySelector('[aria-label="toolbar.pickModel"]')).toBeNull();
     expect(document.body.textContent).not.toContain('toolbar.configureProvider');
   });

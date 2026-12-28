@@ -17,9 +17,11 @@ Environment variables are optional on your own computer; a deployment needs `DAT
 
 ## 模型与服务商
 
+本版本只将对话发往兼容 OpenAI 的端点（OpenAI、OpenRouter、Ollama、Lemonade 或其他兼容 OpenAI 的服务）；其他厂商的模型通过 OpenRouter 使用。本版本没有 Token Plan 或套餐登录。
+
 ### 基本概念
 
-- **服务商（provider）**：服务端可以调用的一个账号，例如一个 OpenAI key、一个 MiniMax Token Plan 或一个自托管的 OpenAI 兼容服务。每个服务商有一个你自己起的 ID，以及一个**预设（preset）**，说明它是哪家厂商、覆盖哪些能力。
+- **服务商（provider）**：服务端可以调用的一个账号，例如一个 OpenAI key、一个 OpenRouter key 或一个自托管的 OpenAI 兼容服务。每个服务商有一个你自己起的 ID，以及一个**预设（preset）**，说明它是哪家厂商、覆盖哪些能力。
 - **槽位（slot）**：产品里用到 AI 的一处地方，例如课程大纲、幻灯片内容、语音合成或联网搜索。每种能力的槽位构成一棵树；没有分配的槽位沿用父槽位。
 - **分配（assignment）**：槽位使用哪个服务商的哪个模型（`provider:model`），可以附带调用参数和回退模型；也可以写 `null` 关闭该槽位。
 
@@ -47,15 +49,12 @@ providers:
   openai:
     preset: openai
     apiKey: ${OPENAI_API_KEY}      # 启动时从环境变量读取
-  anthropic:
-    preset: anthropic
-    apiKey: ${ANTHROPIC_API_KEY}
-  openai-image:                    # 同一个 key，用于图像生成
-    preset: openai-image
-    apiKey: ${OPENAI_API_KEY}
-  minimax:                         # Token Plan：对话、图像、视频、TTS、搜索
-    preset: minimax
-    apiKey: ${MINIMAX_API_KEY}
+  openrouter:
+    preset: openrouter
+    apiKey: ${OPENROUTER_API_KEY}
+  minimax-tts:
+    preset: minimax-tts
+    apiKey: ${TTS_MINIMAX_API_KEY}
   tavily:
     preset: tavily
     apiKey: ${TAVILY_API_KEY}
@@ -67,20 +66,19 @@ providers:
 slots:
   llm: openai:gpt-5.5              # 下面所有对话槽位的默认值
   course.outline:
-    model: anthropic:claude-sonnet-4-6
+    model: openrouter:anthropic/claude-sonnet-4.6
     fallback: openai:gpt-5.4-mini  # 遇到可重试的失败时换用一次
   course.content.slide:
-    model: minimax:MiniMax-M3
+    model: openrouter:minimax/minimax-m3
     thinking: { enabled: false }
-    fallback: minimax:MiniMax-M2.7
+    fallback: openrouter:minimax/minimax-m2.7
   classroom: local:qwen3:8b        # 模型 ID 里可以有冒号
   agent:
     model: openai:gpt-5.5          # 需要支持工具调用
     api: openai-completions
-  tts: minimax:speech-2.8-turbo
-  image: openai-image:gpt-image-2
+  tts: minimax-tts:speech-2.8-turbo
   webSearch: tavily                # 只写服务商：使用它的默认模型
-  video: null                      # 默认关闭；用户可以自行开启
+  asr: null                        # 默认关闭；用户可以自行开启
 
 lock: [tts]                        # 对所有人固定，连同其子树
 allowUserKeys: false               # 用户只能在这些服务商中选择，不能自行添加
@@ -96,7 +94,7 @@ allowUserKeys: false               # 用户只能在这些服务商中选择，�
 | --- | --- | --- |
 | `preset` | 是 | 使用哪个内置预设，见[支持的模型 → 预设](./supported-models.mdx#预设)。 |
 | `apiKey` | 通常需要 | API key。不需要 key 的服务（本地服务、Brave、SearXNG、unpdf）可以省略。 |
-| `baseUrl` | 部分预设需要 | 替代预设自带端点的地址。`openai-compatible`、`azure`、`searxng` 和 `mineru` 必填。 |
+| `baseUrl` | 部分预设需要 | 替代预设自带端点的地址。`openai-compatible`、`searxng` 和 `mineru` 必填。 |
 | `models` | For server-managed credentials | Authorized model ids. Deployment slot defaults/fallbacks for the capability are also authorized; catalogues and workspace assignments do not grant additional models. |
 | `proxy` | 否 | 该服务商请求使用的 HTTP 代理地址。 |
 | `credentials` | 部分预设需要 | 不使用单个 key 的服务所需的密钥对。AliDocMind 使用 `accessKeyId` 和 `accessKeySecret`。 |
@@ -104,9 +102,7 @@ allowUserKeys: false               # 用户只能在这些服务商中选择，�
 | `voices` | 否 | 仅用于 TTS 预设。用非空列表替换内置音色目录：每项必填 `id`、`name`，可选 `language`、`gender`（`male`、`female`、`neutral`）；ID 不可重复，也不可包含保留的绑定分隔符 `::`。用户音色仍会保留，Qwen 克隆音色继续使用克隆模型。不配置时保留内置目录。 |
 | `options.defaultVoice` | 否 | 当前服务商的默认音色 ID，必须是非空白字符串。配置此项时必须同时提供包含该 ID 的非空 `voices` 列表。仅配置 `voices` 时使用第一项；有效的显式选择优先。两个覆盖项均未配置时保持原默认逻辑。 |
 
-大多数预设只覆盖一种能力，与内置 registry 一一对应：`openai` 预设只有对话，OpenAI 的图像、语音合成和语音识别分别是 `openai-image`、`openai-tts` 和 `openai-whisper` 预设。每种能力声明一个服务商；同一个 key 覆盖多种能力时，引用同一个 `${VAR}` 即可。**Token Plan 预设**（`minimax`、`tokendance`、`volcengine-ark`、`kimi-coding-plan`）用一个 key 覆盖多种能力，每种能力使用该套餐自己的端点。服务商上的 `baseUrl` 会替换它覆盖的所有能力的端点，因此只有当 Token Plan 的全部能力都一起迁移时，才给它设置 `baseUrl`。
-
-Amazon Bedrock（`preset: bedrock`）使用服务端的 AWS 凭证链（环境变量、profile 或 role）签名请求，区域取自 `BEDROCK_REGION`、`AWS_REGION` 或 `AWS_DEFAULT_REGION`；已声明的 Bedrock 服务商可使用 `AWS_BEARER_TOKEN_BEDROCK`，或显式设置其 `apiKey`。 请求不能直接选择 `bedrock:<model>`，请通过槽位分配 Bedrock。
+大多数预设只覆盖一种能力，与内置 registry 一一对应：`openai` 预设只有对话，OpenAI 的语音合成和语音识别分别是 `openai-tts` 和 `openai-whisper` 预设。每种能力声明一个服务商；同一个 key 覆盖多种能力时，引用同一个 `${VAR}` 即可。
 
 ### 槽位
 
@@ -128,8 +124,6 @@ Amazon Bedrock（`preset: bedrock`）使用服务端的 AWS 凭证链（环境�
 | `material.chapters` | chat | `llm` | 自托管 MinerU 解析长资料后的可选章节识别 |
 | `tts` | tts | — | 语音合成 |
 | `asr` | asr | — | 语音识别（语音输入、音视频转写） |
-| `image` | image | — | 图像生成 |
-| `video` | video | — | 视频生成 |
 | `webFetch` | webFetch | — | 网页内容提取（默认：`builtin`） |
 | `webSearch` | webSearch | — | 联网搜索 |
 | `document` | document | — | 文档解析服务（MinerU、MinerU Cloud、AliDocMind、MiniCPM-OCR、DeepSeek OCR）。内置的 PDF 文本提取不需要服务 |
@@ -152,9 +146,9 @@ slots:
   webSearch: tavily              # 只写服务商：使用它的默认模型
   course.outline:                # 带参数的对象
     model: openai:gpt-5.5
-    fallback: anthropic:claude-sonnet-4-6
+    fallback: openrouter:anthropic/claude-sonnet-4.6
     thinking: { effort: low }
-  video: null                    # 关闭
+  asr: null                      # 关闭
 ```
 
 对象写法支持以下字段：
@@ -171,11 +165,11 @@ slots:
 
 ### 只写服务商 ID 的引用
 
-不带 `:model` 的引用表示该服务商的默认模型：Token Plan 为该能力推荐的模型，否则是内置 registry 的默认模型。搜索和文档服务大多没有可选的模型，所以通常写成 `webSearch: tavily` 或 `document: mineru-cloud`。对话槽位必须写明模型，`llm: openai` 会在启动时被拒绝。
+搜索和文档服务大多没有可选的模型，所以通常写成 `webSearch: tavily` 或 `document: mineru-cloud`。对话槽位必须写明模型，`llm: openai` 会在启动时被拒绝。
 
 ### 回退模型
 
-回退模型只适用于语言模型槽位，即 `llm` 及其下的所有槽位。在 `tts`、`asr`、`image`、`video`、`webSearch`、`webFetch` 或 `document` 槽位上写 `fallback` 会被拒绝：`openmaic.yml` 在启动时拒绝，模型设置在保存时拒绝。
+回退模型只适用于语言模型槽位，即 `llm` 及其下的所有槽位。在 `tts`、`asr`、`webSearch`、`webFetch` 或 `document` 槽位上写 `fallback` 会被拒绝：`openmaic.yml` 在启动时拒绝，模型设置在保存时拒绝。
 
 当主模型的调用在自身重试之后仍然以可重试的方式失败时，会换用槽位的 `fallback` 再试一次。可重试的失败包括：SDK 判定的临时错误、超时、网络错误、限流（429）、容量不足（503）或输出为空。服务商明确返回额度用尽时（OpenAI 兼容格式的额度错误码，例如 `insufficient_quota`，不论 HTTP 状态码），不会在主模型上重试，调用会直接换用回退模型。内容安全拒绝和其他 4xx 错误不会触发回退。回退对普通调用和流式调用都生效，并沿用槽位的 `thinking` 参数。
 
@@ -185,7 +179,7 @@ slots:
 
 ### 关闭某项能力
 
-在它的槽位上写 `null`。`video: null` 默认关闭视频生成，用户仍可在模型设置中开启；再加上 `lock: [video]` 即对所有人保持关闭。`course.content.pbl: null` 只关闭 PBL 场景生成，`course.content` 的其余部分照常工作。对已关闭槽位的调用会立即失败，媒体相关接口返回 `403`，而不是换用其他厂商。
+在它的槽位上写 `null`。`asr: null` 默认关闭语音识别，用户仍可在模型设置中开启；再加上 `lock: [asr]` 即对所有人保持关闭。`course.content.pbl: null` 只关闭 PBL 场景生成，`course.content` 的其余部分照常工作。对已关闭槽位的调用会立即失败，媒体相关接口返回 `403`，而不是换用其他厂商。
 
 ### 关闭某个服务商
 
@@ -193,17 +187,15 @@ slots:
 
 ```bash
 TTS_AZURE_ENABLED=false
-IMAGE_COMFYUI_ENABLED=false
+ASR_FUNASR_ENABLED=false
 ```
 
-此后无论由谁分配，该服务商都保持关闭：模型设置不再提供它，`openmaic.yml` 或工作区中分配给它的槽位会像已关闭的槽位一样失败（媒体相关接口返回 `403`）。变量未设置或为空时，本身不会停用任何服务商；已退役的 `server-providers.yml` 中遗留的 `enabled: false` 条目仍然生效。从该文件迁移时，请先把其中的全部条目改为对应变量，再删除文件。变量在启动时读取。对话和文档服务商没有这种开关。
+此后无论由谁分配，该服务商都保持关闭：模型设置不再提供它，`openmaic.yml` 或工作区中分配给它的槽位会像已关闭的槽位一样失败（媒体相关接口返回 `403`）。变量未设置或为空时，本身不会停用任何服务商。变量在启动时读取。对话和文档服务商没有这种开关。
 
 | 能力 | 变量（`server-providers.yml` 中的 ID） |
 | --- | --- |
 | TTS | `TTS_OPENAI_ENABLED` (openai-tts), `TTS_AZURE_ENABLED` (azure-tts), `TTS_GLM_ENABLED` (glm-tts), `TTS_QWEN_ENABLED` (qwen-tts), `TTS_VOXCPM_ENABLED` (voxcpm-tts), `TTS_DOUBAO_ENABLED` (doubao-tts), `TTS_ELEVENLABS_ENABLED` (elevenlabs-tts), `TTS_MINIMAX_ENABLED` (minimax-tts), `TTS_XIAOMI_ENABLED` (xiaomi-tts), `TTS_DEEPSEEK_ENABLED` (deepseek-tts), `TTS_GOOGLE_ENABLED` (google-tts), `TTS_LEMONADE_ENABLED` (lemonade-tts), `TTS_BROWSER_NATIVE_ENABLED` (browser-native-tts) |
 | ASR | `ASR_OPENAI_ENABLED` (openai-whisper), `ASR_QWEN_ENABLED` (qwen-asr), `ASR_AZURE_ENABLED` (azure-asr), `ASR_FUNASR_ENABLED` (funasr-asr), `ASR_LEMONADE_ENABLED` (lemonade-asr), `ASR_XIAOMI_ENABLED` (xiaomi-asr), `ASR_DEEPSEEK_ENABLED` (deepseek-asr), `ASR_BROWSER_NATIVE_ENABLED` (browser-native) |
-| 图像 | `IMAGE_OPENAI_ENABLED` (openai-image), `IMAGE_SEEDREAM_ENABLED` (seedream), `IMAGE_QWEN_IMAGE_ENABLED` (qwen-image), `IMAGE_NANO_BANANA_ENABLED` (nano-banana), `IMAGE_MINIMAX_ENABLED` (minimax-image), `IMAGE_GROK_ENABLED` (grok-image), `IMAGE_GLM_ENABLED` (glm-image), `IMAGE_LEMONADE_ENABLED` (lemonade), `IMAGE_OPENROUTER_ENABLED` (openrouter-image), `IMAGE_COMFYUI_ENABLED` (comfyui-image) |
-| 视频 | `VIDEO_SEEDANCE_ENABLED` (seedance), `VIDEO_KLING_ENABLED` (kling), `VIDEO_MINIMAX_ENABLED` (minimax-video), `VIDEO_GROK_ENABLED` (grok-video), `VIDEO_HAPPYHORSE_ENABLED` (happyhorse), `VIDEO_OPENROUTER_ENABLED` (openrouter-video) |
 | 联网搜索 | `TAVILY_ENABLED`, `EXA_ENABLED`, `FIRECRAWL_ENABLED`, `JINA_ENABLED`, `BOCHA_ENABLED`, `BRAVE_ENABLED`, `BAIDU_ENABLED`, `SEARXNG_ENABLED` （ID 相同，小写）, `WEB_SEARCH_CLAUDE_ENABLED` (claude), `WEB_SEARCH_MINIMAX_ENABLED` (minimax), `WEB_SEARCH_DOUBAO_ENABLED` (doubao), `WEB_SEARCH_KIMI_ENABLED` (kimi), `WEB_SEARCH_DEEPSEEK_ENABLED` (deepseek) |
 
 ### 默认值、锁定与模型设置
@@ -211,32 +203,31 @@ IMAGE_COMFYUI_ENABLED=false
 `openmaic.yml` 在 `slots` 下写出的内容是服务端的**默认值**：用户可以在模型设置中修改，卡片上会标注**服务端默认**，**恢复服务端默认**会撤销用户的修改。在 `lock` 下列出的槽位由**管理员固定**，对所有人生效，并连同整棵子树一起固定：
 
 ```yaml
-lock: [llm, video]   # 这些槽位及其下所有槽位
+lock: [llm, asr]     # 这些槽位及其下所有槽位
 # lock: all          # 所有槽位
 ```
 
-- `lock` 列出的每个槽位都必须在 `slots` 中写出（`null` 也算：`video: null` 加 `lock: [video]` 会对所有人关闭视频）。未知槽位，或 `slots` 中没有写出的锁定槽位，会让服务在启动时拒绝运行，并指出其位置（`lock.1: ...`）。
+- `lock` 列出的每个槽位都必须在 `slots` 中写出（`null` 也算：`asr: null` 加 `lock: [asr]` 会对所有人关闭语音识别）。未知槽位，或 `slots` 中没有写出的锁定槽位，会让服务在启动时拒绝运行，并指出其位置（`lock.1: ...`）。
 - 锁定的槽位同时固定其子槽位：使用 `lock: [llm]` 时，任何用户都不能设置 `course.outline` 或其他语言模型槽位，它们全部只按 `openmaic.yml` 解析。
 - `lock: all` 固定所有槽位，无论是否写出；`slots` 没写的能力根槽位因此对所有人都是未配置。但未指定的 `webFetch` 仍使用 `builtin`；设置 `webFetch: null` 可将其关闭。
-- `null`、服务端默认值与锁定可以组合：只写 `video: null` 时默认关闭，用户可以开启；加上 `lock: [video]` 后保持关闭。
+- `null`、服务端默认值与锁定可以组合：只写 `asr: null` 时默认关闭，用户可以开启；加上 `lock: [asr]` 后保持关闭。
 
 设置界面会根据配置呈现三种形态之一：
 
 | 形态 | 条件 | 显示内容 |
 | --- | --- | --- |
-| **自己配置** | 开启 `allowUserKeys`（默认） | Token Plan、模型服务和课程模型配置 |
+| **自己配置** | 开启 `allowUserKeys`（默认） | 模型服务和课程模型配置 |
 | **选择模型** | `allowUserKeys: false` | 只显示课程模型配置，在 `openmaic.yml` 声明的服务商中选择 |
 | **由管理员配置** | 所有槽位都被锁定（`lock: all`） | 课程模型图，每张卡片均为只读（显示其模型，或已关闭、未设置） |
 
-所有控件遵循同一条规则：只有使用它能改变什么时才显示。模型服务中某个能力的标签页及其添加服务入口，只在该能力还有用户可设置的槽位时出现；Token Plan 只在某个套餐还能填入未锁定的槽位时出现，接入套餐也绝不会改动锁定的槽位。课程模型配置中被锁定的卡片显示为一行只读内容，并标注**由管理员固定**。首页的模型选择器只在默认模型可以修改时出现（`llm` 未被锁定，且有服务商提供语言模型）。
+所有控件遵循同一条规则：只有使用它能改变什么时才显示。模型服务中某个能力的标签页及其添加服务入口，只在该能力还有用户可设置的槽位时出现；课程模型配置中被锁定的卡片显示为一行只读内容，并标注**由管理员固定**。首页的模型选择器只在默认模型可以修改时出现（`llm` 未被锁定，且有服务商提供语言模型）。
 
 Web 端的模型设置读写当前工作区的同一棵树：
 
-- **Token Plan**：接入套餐会用该 key 添加套餐的服务商，并为套餐推荐、且仍未分配的槽位填入模型。带账号的套餐（如 Olive）通过登录连接，不用填 key。解除接入会删除该服务商，原本使用它的槽位重新跟随父槽位。
-- **模型服务**：每种能力一个标签页（语言模型、图像、视频、语音合成、语音识别、文档解析、联网搜索），列出各自的服务。来自 `openmaic.yml` 的服务商以只读方式显示，不显示任何关于 key 的信息。工作区配置的服务会成为工作区服务商：key 只能写入，只显示类似 `…abcd` 的掩码；自定义地址仅限语言模型（Azure 语音服务使用其官方区域地址，例如 `https://<region>.tts.speech.microsoft.com`）；自托管服务与密钥对需在 `openmaic.yml` 中配置。测试按钮在服务端检查已保存的服务商。
-- **课程模型配置**：主线模型就是 `llm` 槽位，管线的每个环节对应自己的槽位（跟随主线即该环节没有自己的分配）；图像、视频、语音、搜索和转写的开关会把对应槽位设为 `null`。被锁定的槽位显示为一行只读内容；使用服务端默认值的槽位在用户修改后提供**恢复服务端默认**。
+- **模型服务**：每种能力一个标签页（语言模型、语音合成、语音识别、文档解析、联网搜索），列出各自的服务。来自 `openmaic.yml` 的服务商以只读方式显示，不显示任何关于 key 的信息。工作区配置的服务会成为工作区服务商：key 只能写入，只显示类似 `…abcd` 的掩码；自定义地址仅限语言模型（Azure 语音服务使用其官方区域地址，例如 `https://<region>.tts.speech.microsoft.com`）；自托管服务与密钥对需在 `openmaic.yml` 中配置。测试按钮在服务端检查已保存的服务商。
+- **课程模型配置**：主线模型就是 `llm` 槽位，管线的每个环节对应自己的槽位（跟随主线即该环节没有自己的分配）；语音、搜索和转写的开关会把对应槽位设为 `null`。被锁定的槽位显示为一行只读内容；使用服务端默认值的槽位在用户修改后提供**恢复服务端默认**。
 
-早期版本保存在浏览器中的服务商设置（服务商及其 key 和 Base URL、所选模型、Token Plan 接入状态，以及每种能力的选择）会一次性导入工作区。导入不会替换工作区已有的设置或 `openmaic.yml` 锁定子树中的槽位，并会跳过被 `allowUserKeys: false` 或校验拒绝的条目。收到 2xx 响应后，只有工作区已持有的内容会从浏览器中删除：服务端跳过的每个条目（媒体服务的自定义地址、工作区不可使用的预设、与部署声明重名的服务商 id 等）都会连同 key 保留在此浏览器中，不会再次发送，提示一次，并在「设置 → 模型服务」中连同原因列出，直到重新设置或被丢弃。带官方区域地址的 Azure 语音服务商会被导入。收到 400 时整份导入内容被拒绝：不会再次发送，其中各条目会连同 key 保留在此浏览器中，并与被跳过的条目一起列出；导入内容无法读取时会被丢弃。只有在 401、404、409、5xx 或网络错误时，导入内容才会保留在浏览器中，供之后重试。明确关闭过的语音输入会变为 `asr: null`；在已有可用服务商时关闭的语音讲解、图像或视频会变为 `tts: null`、`image: null` 或 `video: null`（`openmaic.yml` 锁定的槽位保持不变）。以下内容需要手动重新设置：按阶段设置的模型（在课程模型配置中，或在 `openmaic.yml` 的 `slots` 中）、推理设置（槽位上的 `thinking`）、自定义语音合成与语音识别服务商以及 AliDocMind 的密钥对（在 `openmaic.yml` 中；它们会保留在浏览器中，与被跳过的条目一起列出）、VoxCPM 后端（`options.backend`），以及百度搜索子来源（使用服务端默认值）。关闭的调研开关不会迁移（它只停止课程调研，对话和智能体仍会搜索），仅因默认值而处于关闭的开关也不会迁移：每项能力只要其槽位能解析就会运行。
+早期版本保存在浏览器中的服务商设置（服务商及其 key 和 Base URL、所选模型，以及每种能力的选择）会一次性导入工作区。导入不会替换工作区已有的设置或 `openmaic.yml` 锁定子树中的槽位，并会跳过被 `allowUserKeys: false` 或校验拒绝的条目。收到 2xx 响应后，只有工作区已持有的内容会从浏览器中删除：服务端跳过的每个条目（媒体服务的自定义地址、工作区不可使用的预设、与部署声明重名的服务商 id 等）都会连同 key 保留在此浏览器中，不会再次发送，提示一次，并在「设置 → 模型服务」中连同原因列出，直到重新设置或被丢弃。带官方区域地址的 Azure 语音服务商会被导入。收到 400 时整份导入内容被拒绝：不会再次发送，其中各条目会连同 key 保留在此浏览器中，并与被跳过的条目一起列出；导入内容无法读取时会被丢弃。只有在 401、404、409、5xx 或网络错误时，导入内容才会保留在浏览器中，供之后重试。明确关闭过的语音输入会变为 `asr: null`；在已有可用服务商时关闭的语音讲解会变为 `tts: null`（`openmaic.yml` 锁定的槽位保持不变）。以下内容需要手动重新设置：按阶段设置的模型（在课程模型配置中，或在 `openmaic.yml` 的 `slots` 中）、推理设置（槽位上的 `thinking`）、自定义语音合成与语音识别服务商以及 AliDocMind 的密钥对（在 `openmaic.yml` 中；它们会保留在浏览器中，与被跳过的条目一起列出）、VoxCPM 后端（`options.backend`），以及百度搜索子来源（使用服务端默认值）。关闭的调研开关不会迁移（它只停止课程调研，对话和智能体仍会搜索），仅因默认值而处于关闭的开关也不会迁移：每项能力只要其槽位能解析就会运行。
 
 工作区即[持久化文档](./deployment.mdx)中所说的所有者（owner）：默认的 Docker Compose 部署（单用户模式）只有一个工作区；多用户部署中，每个已登录账号各有一个工作区。
 
@@ -246,7 +237,7 @@ Web 端的模型设置读写当前工作区的同一棵树：
 allowUserKeys: false
 ```
 
-`allowUserKeys`（默认 `true`）决定用户能否添加自己的服务商、Key 和 Token Plan。设为 `false` 时，用户只能在 `openmaic.yml` 声明的服务商中，为未锁定的槽位选择模型：不显示 Token Plan 和添加服务入口，工作区之前添加的服务商也不再使用。无论此设置如何，退役的请求头和连接字段均返回 HTTP 400。由部署方承担全部费用的多用户部署通常会设置它，并锁定需要固定的槽位。
+`allowUserKeys`（默认 `true`）决定用户能否添加自己的服务商和 Key。设为 `false` 时，用户只能在 `openmaic.yml` 声明的服务商中，为未锁定的槽位选择模型：不显示添加服务入口，工作区之前添加的服务商也不再使用。无论此设置如何，退役的请求头和连接字段均返回 HTTP 400。由部署方承担全部费用的多用户部署通常会设置它，并锁定需要固定的槽位。
 
 ### 密钥与 OPENMAIC_SECRET_KEY
 
@@ -267,11 +258,10 @@ OPENMAIC_CONFIG=/etc/openmaic/openmaic.yml   # 可选：openmaic.yml 的其他�
 
 `openmaic.yml` 中的服务商可以是 schema 允许的任何内容。工作区在模型设置中添加的服务商限制更多，因为其端点和 key 由 Web 端的用户填写：
 
-- 不提供 Amazon Bedrock：它会使用服务端自己的 AWS 凭证签名。
 - 不能设置 `proxy`，也不能使用密钥对（`credentials`）：AliDocMind 等使用密钥对认证的预设只能由部署配置。
 - 只有提供对话能力的预设才能设置自定义 `baseUrl`，且带自定义端点的服务商只能用于对话槽位。URL 不能包含凭证、查询字符串或片段，并且必须解析到公网地址，除非服务端设置了 `ALLOW_LOCAL_NETWORKS=true`。对它的请求不会跟随重定向。
 - 本地模型服务（Ollama、Lemonade）必须填写自己的端点，不能使用预设默认的 `localhost`。
-- 自托管的媒体、搜索和文档服务（VoxCPM2、FunASR、Lemonade 语音与图像、ComfyUI、SearXNG、自托管 MinerU）运行在服务端自己的网络中，只能由部署配置。
+- 自托管的媒体、搜索和文档服务（VoxCPM2、FunASR、Lemonade 语音、SearXNG、自托管 MinerU）运行在服务端自己的网络中，只能由部署配置。
 - 运维人员用 `<CAP>_<VENDOR>_ENABLED=false` 关闭的服务商（见[关闭某个服务商](#关闭某个服务商)）不会提供。
 - 工作区不能声明 `openmaic.yml` 已经声明过的服务商 ID。
 
@@ -296,14 +286,14 @@ OPENMAIC_CONFIG=/etc/openmaic/openmaic.yml   # 可选：openmaic.yml 的其他�
 
 | 旧配置 | `openmaic.yml` |
 | --- | --- |
-| 服务商变量（`OPENAI_API_KEY`、`TTS_MINIMAX_API_KEY` 等）和 `server-providers.yml` | 部署服务商（在模型设置中只读）。服务商 ID 就是预设 ID，与旧的 provider ID 相同，只有联网搜索的 MiniMax（`minimax-search`）、联网搜索的豆包（`doubao-search`）和 Lemonade 图像（`lemonade-image`）例外 |
+| 服务商变量（`OPENAI_API_KEY`、`TTS_MINIMAX_API_KEY` 等）和 `server-providers.yml` | 部署服务商（在模型设置中只读）。服务商 ID 就是预设 ID，与旧的 provider ID 相同。对话只发往兼容 OpenAI 的预设（`openai`、`openrouter`、`ollama`、`lemonade`、`openai-compatible`） |
 | `<PREFIX>_MODELS` | 服务商的 `models` |
 | `DEFAULT_MODEL` | 在 `slots.llm` 设置工作区可覆盖的默认模型。若要保持智能体关闭，请设为 `slots.agent: null`。 |
 | `MODEL_FALLBACK` | 在 `slots.llm.model` 指定主模型，并在 `slots.llm.fallback` 指定回退模型。 |
-| 第一个配置的 TTS、ASR、图像、视频和文档服务商，以及按旧优先级选出的联网搜索服务商 | 在 `slots` 中显式分配各服务商。原由 `DEFAULT_IMAGE_PROVIDER` 选择的服务商填入 `slots.image`。 |
+| 第一个配置的 TTS、ASR 和文档服务商，以及按旧优先级选出的联网搜索服务商 | 在 `slots` 中显式分配各服务商。图像和视频服务商、`DEFAULT_IMAGE_PROVIDER` 以及 `IMAGE_*` 和 `VIDEO_*` 变量没有对应项：AI 图像和视频生成已移除。 |
 | `MODEL_ROUTES` | 把各阶段模型分配到对应槽位。 |
 | `<CAP>_<VENDOR>_ENABLED=false` | 不变：这是受支持的开关，见[关闭某个服务商](#关闭某个服务商) |
-| `server-providers.yml` 的 `<section>.<id>.enabled: false` | 1.7.0 起退役。按[关闭某个服务商](#关闭某个服务商)为每个服务商设置对应变量，例如 `tts.azure-tts.enabled: false` → `TTS_AZURE_ENABLED=false`。先迁移文件中的全部条目，再删除文件。遗留的条目仍然生效，并会在启动时以 error 级别记录。文件仍在时，被它关闭的服务商只有显式设置 `…_ENABLED=true` 才会恢复 |
+| `server-providers.yml` 的 `<section>.<id>.enabled: false` | 不再读取。请按[关闭某个服务商](#关闭某个服务商)为每个服务商设置对应变量，例如 `tts.azure-tts.enabled: false` → `TTS_AZURE_ENABLED=false` |
 
 从 1.6.0 起，请通过模型设置或 `openmaic.yml` 配置服务商和槽位。
 
@@ -311,16 +301,13 @@ OPENMAIC_CONFIG=/etc/openmaic/openmaic.yml   # 可选：openmaic.yml 的其他�
 
 ```bash
 OPENAI_API_KEY=sk-...
-ANTHROPIC_API_KEY=sk-ant-...
+OPENROUTER_API_KEY=sk-or-...
 DEFAULT_MODEL=openai:gpt-5.5
-MODEL_FALLBACK=anthropic:claude-sonnet-4-6
-IMAGE_OPENAI_MODELS=gpt-image-2
+MODEL_FALLBACK=openrouter:anthropic/claude-sonnet-4.6
 TTS_MINIMAX_API_KEY=...
 TTS_MINIMAX_MODELS=speech-2.8-turbo
 ASR_OPENAI_API_KEY=sk-...
 ASR_OPENAI_MODELS=whisper-1
-VIDEO_SEEDANCE_API_KEY=...
-VIDEO_SEEDANCE_MODELS=doubao-seedance-2-0-mini-260615
 TAVILY_API_KEY=tvly-...
 ```
 
@@ -331,13 +318,9 @@ providers:
   openai:
     preset: openai
     apiKey: ${OPENAI_API_KEY}
-  anthropic:
-    preset: anthropic
-    apiKey: ${ANTHROPIC_API_KEY}
-  openai-image:
-    preset: openai-image
-    apiKey: ${OPENAI_API_KEY}
-    models: [gpt-image-2]
+  openrouter:
+    preset: openrouter
+    apiKey: ${OPENROUTER_API_KEY}
   minimax-tts:
     preset: minimax-tts
     apiKey: ${TTS_MINIMAX_API_KEY}
@@ -346,10 +329,6 @@ providers:
     preset: openai-whisper
     apiKey: ${ASR_OPENAI_API_KEY}
     models: [whisper-1]
-  seedance:
-    preset: seedance
-    apiKey: ${VIDEO_SEEDANCE_API_KEY}
-    models: [doubao-seedance-2-0-mini-260615]
   tavily:
     preset: tavily
     apiKey: ${TAVILY_API_KEY}
@@ -357,16 +336,14 @@ providers:
 slots:
   llm:
     model: openai:gpt-5.5
-    fallback: anthropic:claude-sonnet-4-6
+    fallback: openrouter:anthropic/claude-sonnet-4.6
   agent: null
-  image: openai-image:gpt-image-2
   tts: minimax-tts:speech-2.8-turbo
   asr: openai-whisper:whisper-1
-  video: seedance:doubao-seedance-2-0-mini-260615
   webSearch: tavily
 ```
 
-这个示例沿用旧版 OpenAI 图像回退行为，让对话和图像生成共用 `OPENAI_API_KEY`。如果图像有独立密钥或端点，请在 `openai-image` 中通过 `IMAGE_OPENAI_API_KEY` 或 `IMAGE_OPENAI_BASE_URL` 设置。对每个选择模型的媒体槽位，请在槽位引用中填写旧部署实际使用的模型。
+对每个选择模型的媒体槽位，请在槽位引用中填写旧部署实际使用的模型。
 
 将模型列表写入 YAML 后，删除旧的 `*_MODELS` 环境变量，以及 `DEFAULT_MODEL` 和 `MODEL_FALLBACK`。服务商变量可以保留，作为 `${VAR}` 引用的来源。`<PREFIX>_BASE_URL` 对应服务商的 `baseUrl`（`OPENAI_BASE_URL` → `openai` 下的 `baseUrl`；直接写 URL，或在变量仍然设置时写 `${OPENAI_BASE_URL}`），`<PREFIX>_MODELS` 对应它的 `models` 列表。与转换得到的 `DEFAULT_MODEL` 一样，这里写出的 `llm` 是工作区可以修改的服务端默认值；如需对所有人固定，请加上 `lock: [llm]`。与转换结果不同，`agent` 现在会沿用 `llm`：如需保持工作台智能体关闭，请写 `agent: null`。
 
@@ -392,9 +369,9 @@ web-search:
 ```yaml title="openmaic.yml"
 providers:
   azure:
-    preset: azure
+    preset: openai-compatible
     apiKey: ${AZURE_OPENAI_API_KEY}
-    baseUrl: https://YOUR-RESOURCE.openai.azure.com/openai
+    baseUrl: https://YOUR-RESOURCE.openai.azure.com/openai/v1
     models: [my-deployment]
   alidocmind:
     preset: alidocmind
@@ -411,7 +388,7 @@ slots:
   webSearch: searxng
 ```
 
-`server-providers.yml` 的每个分组都对应使用相应预设的服务商（`providers` → 对话预设，`tts`、`asr`、`pdf` → 文档，`image`、`video`、`web-search`），`accessKeyId`/`accessKeySecret` 移到 `credentials` 下。
+`server-providers.yml` 的每个分组都对应使用相应预设的服务商（`providers` → 对话预设，`tts`、`asr`、`pdf` → 文档，`web-search`；`image` 和 `video` 分组会被忽略），`accessKeyId`/`accessKeySecret` 移到 `credentials` 下。
 
 按阶段的路由与槽位并非一一对应，因此不会自动转换。请把每条路由改写成该阶段所属的槽位：
 
@@ -434,7 +411,7 @@ slots:
 
 ```bash
 DEFAULT_MODEL=openai:gpt-5.5
-MODEL_ROUTES='{"scene-outlines-stream":"anthropic:claude-sonnet-4-6","scene-content:slide":{"model":"openai:gpt-5.4","thinking":{"effort":"low"}},"maic-agent-driver":{"model":"openai:gpt-5.5","api":"openai-completions"}}'
+MODEL_ROUTES='{"scene-outlines-stream":"openrouter:anthropic/claude-sonnet-4.6","scene-content:slide":{"model":"openai:gpt-5.4","thinking":{"effort":"low"}},"maic-agent-driver":{"model":"openai:gpt-5.5","api":"openai-completions"}}'
 ```
 
 迁移后：
@@ -444,13 +421,13 @@ providers:
   openai:
     preset: openai
     apiKey: ${OPENAI_API_KEY}
-  anthropic:
-    preset: anthropic
-    apiKey: ${ANTHROPIC_API_KEY}
+  openrouter:
+    preset: openrouter
+    apiKey: ${OPENROUTER_API_KEY}
 
 slots:
   llm: openai:gpt-5.5
-  course.outline: anthropic:claude-sonnet-4-6
+  course.outline: openrouter:anthropic/claude-sonnet-4.6
   course.content.slide:
     model: openai:gpt-5.4
     thinking: { effort: low }
@@ -459,7 +436,7 @@ slots:
     api: openai-completions
 ```
 
-一旦存在 `openmaic.yml`，服务商变量本身就不再配置任何东西：只靠变量配置的 TTS、图像、文档或网络搜索服务商（`TTS_MINIMAX_API_KEY`、`IMAGE_SEEDREAM_API_KEY`、`PDF_MINERU_BASE_URL`、`TAVILY_API_KEY` 等）不再被使用，除 `webFetch` 外，其他能力也不会得到默认服务商。请把用到的每个服务商写进 `providers`，并在 `slots` 中指定 `tts`、`image`、`document`、`webSearch`（以及 `asr`、`video`），做法同上面的环境变量示例；未指定的其他槽位保持未配置，除非某个工作区在模型设置中为它指定。
+一旦存在 `openmaic.yml`，服务商变量本身就不再配置任何东西：只靠变量配置的 TTS、文档或网络搜索服务商（`TTS_MINIMAX_API_KEY`、`PDF_MINERU_BASE_URL`、`TAVILY_API_KEY` 等）不再被使用，除 `webFetch` 外，其他能力也不会得到默认服务商。请把用到的每个服务商写进 `providers`，并在 `slots` 中指定 `tts`、`document`、`webSearch`（以及 `asr`），做法同上面的环境变量示例；未指定的其他槽位保持未配置，除非某个工作区在模型设置中为它指定。
 
 然后删除 `MODEL_ROUTES`、`DEFAULT_MODEL` 和 `MODEL_FALLBACK`。
 
@@ -683,59 +660,9 @@ slots:
   asr: my-asr:whisper-1
 ```
 
-### 图像生成提供方
+### 图像与视频生成
 
-图像生成提供方使用 `IMAGE_<PROVIDER>_API_KEY`，可选 `IMAGE_<PROVIDER>_BASE_URL`。支持的前缀包括：
-
-`IMAGE_OPENAI_`、`IMAGE_SEEDREAM_`、`IMAGE_QWEN_IMAGE_`、`IMAGE_NANO_BANANA_`、`IMAGE_MINIMAX_`、`IMAGE_GROK_`、`IMAGE_GLM_` 和 `IMAGE_LEMONADE_`。
-
-GLM 图像（智谱 CogView）使用 CogView 模型（`cogview-3-flash`、`cogview-4`）生成图片：
-
-```yaml title="openmaic.yml"
-providers:
-  glm-image-service:
-    preset: glm-image
-    apiKey: ${IMAGE_GLM_API_KEY}
-    # 可选:
-    baseUrl: https://open.bigmodel.cn/api/paas/v4
-
-slots:
-  image: glm-image-service:cogview-3-flash
-```
-
-也可以通过环境变量配置：
-
-```bash
-IMAGE_GLM_API_KEY=
-# 可选:
-IMAGE_GLM_BASE_URL=https://open.bigmodel.cn/api/paas/v4
-```
-
-Lemonade 是本地服务，不需要 key：
-
-```bash
-IMAGE_LEMONADE_BASE_URL=http://localhost:13305/v1
-```
-
-ComfyUI Image 不需要 API key。它运行在你自己的网络中，因此由部署配置：在 `openmaic.yml` 中用 ComfyUI 服务的地址声明它，并把 `image` 槽位分配给它。
-
-```yaml title="openmaic.yml"
-providers:
-  comfyui:
-    preset: comfyui-image
-    baseUrl: http://host.docker.internal:8188
-
-slots:
-  image: comfyui
-```
-
-把以 API 格式导出的工作流 JSON 放到 OpenMAIC 的 `public/` 目录中，文件名需匹配 `comfyui-*.json` 或包含 `workflow`；OpenMAIC 会自动发现这些文件并作为工作流提供。使用 Docker 时，请在构建镜像前加入工作流，或把单个工作流文件挂载到容器内的 `/app/public/`。由于该服务商由部署声明，运行在宿主机或内网中的 ComfyUI 不需要 `ALLOW_LOCAL_NETWORKS`。工作流节点命名与 API 格式导出步骤见 [ComfyUI Image](./comfyui.mdx)。
-
-### 视频生成提供方
-
-视频生成提供方使用 `VIDEO_<PROVIDER>_API_KEY`，可选 `VIDEO_<PROVIDER>_BASE_URL`。支持的前缀包括：
-
-`VIDEO_SEEDANCE_`、`VIDEO_KLING_`、`VIDEO_SORA_`、`VIDEO_MINIMAX_`、`VIDEO_GROK_` 和 `VIDEO_HAPPYHORSE_`。
+本版本不再用 AI 生成图片或视频。本版本没有图像或视频预设和槽位：写有它们的 `openmaic.yml` 无法加载，`IMAGE_*` 与 `VIDEO_*` 变量不会被读取。幻灯片使用上传的图片和课程资料里的图片。
 
 ### 文档和媒体解析
 
@@ -815,59 +742,11 @@ Brave 和 SearXNG 不需要 API key。联网搜索没有逐次生成的开关：
 
 ### server-providers.yml
 
-已退役。服务商从 1.6.0 起迁至 `openmaic.yml`；1.7.0 起其中的 `enabled: false` 条目也已退役：请把每一条都改为[关闭某个服务商](#关闭某个服务商)中的对应变量，再删除文件。在此之前这些条目仍然生效，启动时会逐条以 error 级别记录。以下旧格式示例供迁移时参考。
-
-
-```yaml title="server-providers.yml"
-providers:
-  openai:
-    apiKey: sk-...
-    baseUrl: https://api.openai.com/v1
-    models:
-      - gpt-5.5
-  anthropic:
-    apiKey: sk-ant-...
-
-tts:
-  doubao-tts:
-    apiKey: appId:accessKey
-
-asr:
-  openai-whisper:
-    apiKey: sk-...
-
-pdf:
-  mineru:
-    baseUrl: http://localhost:8888
-  alidocmind:
-    accessKeyId: your-access-key-id
-    accessKeySecret: your-access-key-secret
-
-image:
-  seedream:
-    apiKey: ...
-
-video:
-  seedance:
-    apiKey: ...
-
-web-search:
-  tavily:
-    apiKey: tvly-...
-  exa:
-    apiKey: ...
-  firecrawl:
-    apiKey: fc-...
-  jina:
-    apiKey: jina_...
-  searxng:
-    baseUrl: http://localhost:8080
-```
-
+本版本不读取该文件。请把其中的服务商写进 `openmaic.yml`（见[从旧配置迁移](#从旧配置迁移)），把 `enabled: false` 条目改为[关闭某个服务商](#关闭某个服务商)中的变量，然后删除该文件。
 
 ## 服务端托管服务商的模型授权
 
-对于使用部署凭据把所选模型发往上游的服务商，请在 `openmaic.yml` 中设置显式的 `models` 列表（`providers.<id>.models`）。这适用于对话、图像、视频、语音合成、语音识别和基于模型的联网搜索。模型 ID 在加载配置时去掉首尾空白后精确匹配，区分大小写。确定性的适配器别名按声明的模型 ID 授权。请求未列出的模型会返回 HTTP 403，错误码 `PROVIDER_DISABLED`，消息为“This model is not authorized for server-managed credentials”。
+对于使用部署凭据把所选模型发往上游的服务商，请在 `openmaic.yml` 中设置显式的 `models` 列表（`providers.<id>.models`）。这适用于对话、语音合成、语音识别和基于模型的联网搜索。模型 ID 在加载配置时去掉首尾空白后精确匹配，区分大小写。确定性的适配器别名按声明的模型 ID 授权。请求未列出的模型会返回 HTTP 403，错误码 `PROVIDER_DISABLED`，消息为“This model is not authorized for server-managed credentials”。
 
 **破坏性变更：** 没有显式列表时，只能使用部署的默认/回退模型，以及该能力的槽位所引用的主模型/回退模型。只写服务商的媒体槽位只授权该适配器的默认模型，不授权该预设的整个模型目录。工作区的分配无法扩大部署的授权范围。音色注册和合成也必须授权为音色兼容性而选择的模型。
 
@@ -918,8 +797,7 @@ slots:
   webSearch: kimi
 ```
 
-使用 Coding Plan 密钥时，请设置 `preset: kimi-coding-plan` 和 `llm: kimi:kimi-for-coding`；其默认地址为 `https://api.kimi.com/coding/v1`。 在 `openmaic.yml` 中声明服务商，并把它分配给 `llm` / `webSearch`。 `WEB_SEARCH_KIMI_ENABLED=false` 仍可强制禁用搜索。
-
+其默认地址为 `https://api.kimi.com/coding/v1`。 在 `openmaic.yml` 中声明服务商，并把它分配给 `llm` / `webSearch`。 `WEB_SEARCH_KIMI_ENABLED=false` 仍可强制禁用搜索。
 
 端点选择取决于基础路径：去掉末尾斜杠后，以 `/coding/v1` 结尾的路径使用 `/search`，其他路径使用 `/tools/search_pro`。部署配置的自定义代理必须保留这一布局。向导只为官方账号地址推荐搜索，因此工作区自定义对话代理不会自动获得搜索分配。
 
@@ -947,7 +825,7 @@ slots:
   webFetch: reader
 ```
 
-`kimi` 和 `kimi-coding-plan` 预设都提供 `webFetch`。使用 Coding Plan 凭据时，请指定 `preset: kimi-coding-plan`，其默认基础地址为 `https://api.kimi.com/coding/v1`；显式配置的基础地址会保留。Moonshot 开放平台地址（`https://api.moonshot.cn/v1` 和 `https://api.moonshot.ai/v1`）使用 `/tools/fetch`，Coding Plan 使用 `/fetch`。两者都发送带有 `{ "url": ... }` 的 `POST` 请求，并使用 Bearer 身份验证。适配器接受 `markdown` 或 `content`。维护者使用真实密钥测试了 `POST https://api.kimi.com/coding/v1/fetch`，确认响应包含 `{ markdown, title, url }`；国际端点的可用性仍未验证。请求遵循服务商的 `proxy` 设置和标准代理环境变量。
+显式配置的基础地址会保留。两者都发送带有 `{ "url": ... }` 的 `POST` 请求，并使用 Bearer 身份验证。适配器接受 `markdown` 或 `content`。维护者使用真实密钥测试了 `POST https://api.kimi.com/coding/v1/fetch`，确认响应包含 `{ markdown, title, url }`；国际端点的可用性仍未验证。请求遵循服务商的 `proxy` 设置和标准代理环境变量。
 
 DeepSeek 也通过 `deepseek` 预设提供托管 Markdown 提取，复用对话密钥和 API 基础地址。按上面的示例显式指定 `webFetch`，调用 `/v1/tools/fetch`，并保留部署配置中的网关地址。超时和仅对传输错误重试一次的行为与 Kimi 相同，不重试 HTTP 错误或无效响应。
 

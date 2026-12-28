@@ -1,7 +1,7 @@
 import type { WhiteboardPreview } from '@/lib/chat/pi/whiteboard-preview';
 import { type AgentTool } from '@earendil-works/pi-agent-core';
 import { convertToLlm } from '@/lib/pi-harness';
-import type { LanguageModel } from 'ai';
+import type { LanguageModel } from '@/lib/ai/core';
 import { buildAgent } from '@/lib/agent/runtime/build-agent';
 import type { AgentLifecycleObserver, ToolEventObserver } from '@/lib/agent/runtime/tool-observer';
 import { createCallLlmStreamFn } from '@/lib/agent/runtime/stream-fn';
@@ -14,7 +14,6 @@ import { buildDirectorPrompt, buildUserPrompt, toHistoryMessages } from './promp
 import { createDirectorCompactionRuntime } from './director-compaction';
 import { createDirectorTailStateTransform } from './director-tail-state';
 import type { DirectorToolTraceEntry, PiStreamFnFactory, SendEvent } from './types';
-import type { ChildRuntimeMode } from './child-runtime';
 import { createAbortableSend } from './send';
 import { buildCallAgentTool } from './tools/call-agent';
 import { buildCloseSessionTool } from './tools/close-session';
@@ -56,15 +55,12 @@ export async function runPiDirectorLoop(opts: {
   contextWindow?: number;
   abortSignal: AbortSignal;
   signal: AbortSignal;
-  enableWhiteboardTools: boolean;
-  childRuntimeMode?: ChildRuntimeMode;
-  enableNativeChildSpotlight?: boolean;
   nativeWebSearchConfig?: NativeWebSearchConfig;
   nativeWebFetch?: ClassroomFetchUrlOptions;
   nativeWhiteboardService?: WhiteboardRuntimeService;
   nativeWhiteboardStageId?: string;
   requestStartManualVisibilityRevision?: number;
-  /** Per-request Native delegation budget; Legacy retains its existing policy. */
+  /** Per-request delegation budget. */
   maxNativeDelegations?: number;
 }): Promise<void> {
   const signal = AbortSignal.any([opts.signal, opts.abortSignal]);
@@ -157,7 +153,7 @@ export async function runPiDirectorLoop(opts: {
     maxOutputTokens: opts.maxOutputTokens,
     thinkingConfig: opts.thinkingConfig,
     source: 'pi-chat-director',
-    includeUserImages: opts.childRuntimeMode === 'native' && opts.supportsToolImages === true,
+    includeUserImages: opts.supportsToolImages === true,
     abortSignal: signal,
     onError: (error) => {
       directorError = error;
@@ -215,12 +211,6 @@ export async function runPiDirectorLoop(opts: {
         ...(opts.body.directorState?.agentResponses ?? []),
         ...piAgentResponses,
       ],
-      // storeState is already the request-start whiteboard snapshot, so replay
-      // only mutations produced during this request in child-agent prompts.
-      getWhiteboardLedger: () => piWhiteboardLedger,
-      enableWhiteboardTools: opts.enableWhiteboardTools,
-      childRuntimeMode: opts.childRuntimeMode ?? 'legacy',
-      enableNativeChildSpotlight: opts.enableNativeChildSpotlight === true,
       nativeWebSearchConfig: opts.nativeWebSearchConfig,
       nativeWebFetch: opts.nativeWebFetch,
       nativeWhiteboardService: opts.nativeWhiteboardService,
@@ -286,11 +276,8 @@ export async function runPiDirectorLoop(opts: {
     systemPrompt: buildDirectorPrompt(
       opts.body,
       opts.agentConfigs,
-      opts.childRuntimeMode === 'native',
       Boolean(opts.nativeWhiteboardService),
-      opts.childRuntimeMode === 'native' && opts.nativeWebFetch
-        ? { searchConfigured: Boolean(opts.nativeWebSearchConfig) }
-        : undefined,
+      opts.nativeWebFetch ? { searchConfigured: Boolean(opts.nativeWebSearchConfig) } : undefined,
     ),
     tools,
     allowedToolNames: new Set(tools.map((tool) => tool.name)),
@@ -305,25 +292,22 @@ export async function runPiDirectorLoop(opts: {
           ...toHistoryMessages(history, null),
         ]
       : toHistoryMessages(history, null),
-    transformContext:
-      opts.childRuntimeMode === 'native'
-        ? createDirectorTailStateTransform({
-            preview: opts.whiteboardPreview,
-            body: serverReplay
-              ? {
-                  ...opts.body,
-                  messages: opts.body.messages.filter((m) => m.id === opts.currentQuestionId),
-                }
-              : opts.body,
-            service: opts.nativeWhiteboardService,
-            stageId: opts.nativeWhiteboardStageId,
-            getAgentResponses: () => [
-              ...(opts.body.directorState?.agentResponses ?? []),
-              ...piAgentResponses,
-            ],
-            compaction: compactionRuntime,
-          })
-        : (messages, signal) => compactionRuntime.transformContext(messages, signal),
+    transformContext: createDirectorTailStateTransform({
+      preview: opts.whiteboardPreview,
+      body: serverReplay
+        ? {
+            ...opts.body,
+            messages: opts.body.messages.filter((m) => m.id === opts.currentQuestionId),
+          }
+        : opts.body,
+      service: opts.nativeWhiteboardService,
+      stageId: opts.nativeWhiteboardStageId,
+      getAgentResponses: () => [
+        ...(opts.body.directorState?.agentResponses ?? []),
+        ...piAgentResponses,
+      ],
+      compaction: compactionRuntime,
+    }),
     convertToLlm,
     afterToolCall: async (context) => {
       directorToolCalls += 1;
@@ -363,7 +347,6 @@ export async function runPiDirectorLoop(opts: {
       // child must not allow a Director to repeat the same request indefinitely.
       // call_agent already refuses later calls in this batch after cue_user.
       if (
-        opts.childRuntimeMode === 'native' &&
         piAgentResponses.length >= nativeDelegationBudget &&
         !sessionClosed &&
         !userCued &&
@@ -420,10 +403,9 @@ export async function runPiDirectorLoop(opts: {
           turnCount: getAgentTurnCount(),
           agentResponses: [...(opts.body.directorState?.agentResponses ?? []), ...piAgentResponses],
           // Return only this turn's whiteboard mutations. The cross-turn board
-          // state is carried by storeState's request-start snapshot, and Pi child
-          // prompts replay only the current-turn ledger (see getWhiteboardLedger
-          // above), so persisting the historical ledger just inflated session
-          // state and follow-up payloads without being read back.
+          // state is carried by the server whiteboard, so persisting the
+          // historical ledger just inflated session state and follow-up payloads
+          // without being read back.
           whiteboardLedger: piWhiteboardLedger,
         },
       },

@@ -7,11 +7,11 @@ import type {
   RuntimeSession,
 } from '@openmaic/dsl';
 import type { RuntimeSessionInit } from '@openmaic/storage';
-import type { UIMessage } from 'ai';
+import type { UIMessage } from '@/lib/ai/core';
 import { isEqual } from 'lodash';
 
 import type { ChatMessageMetadata, ChatSession, SessionStatus } from '@/lib/types/chat';
-import type { ChatSessionRecord } from '@/lib/legacy-browser-storage/schema';
+import type { ChatSessionRecord } from '@/lib/types/legacy-records';
 
 const MAX_MESSAGES_PER_SESSION = 200;
 const MAX_RUNTIME_RECORDS_PER_CHAT_SESSION = 256;

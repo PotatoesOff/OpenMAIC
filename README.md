@@ -10,6 +10,8 @@
   Get an immersive, multi-agent learning experience in just one click
 </p>
 
+> This fork is trimmed for self-hosting: chat through OpenAI-compatible endpoints only, no AI image or video generation, no support for old settings. See [FORK.md](FORK.md) for what changed.
+
 <p align="center">
   <a href="https://open.maic.chat/tagi?ref=github"><img src="https://img.shields.io/badge/%F0%9F%8E%93%20TAGI%20Learning%20Season-Dec%201%E2%80%9331-1a4ce0?style=for-the-badge&labelColor=0b1a4a" alt="TAGI Learning Season"/></a>
   <br/>
@@ -133,14 +135,14 @@ providers:
   openai:
     preset: openai
     apiKey: ${OPENAI_API_KEY}      # OPENAI_API_KEY=sk-... in .env.local
-  anthropic:
-    preset: anthropic
-    apiKey: ${ANTHROPIC_API_KEY}
+  openrouter:
+    preset: openrouter
+    apiKey: ${OPENROUTER_API_KEY}  # one key for many vendors' models
 
 slots:
   llm: openai:gpt-5.5              # the default chat model
-  course.outline: anthropic:claude-sonnet-4-6
-  video: null                      # turn a capability off
+  course.outline: openrouter:anthropic/claude-sonnet-4.6
+  asr: null                        # turn a capability off
 ```
 
 The slots you write are the server's defaults; users can change them, or connect services of their own, in the app's model settings unless you `lock` them or set `allowUserKeys: false`. The server validates the file at startup and names every mistake by its field (or, for broken YAML, its line).
@@ -152,79 +154,42 @@ The slots you write are the server's defaults; users can change them, or connect
 | Upgrading: migrate provider variables, `server-providers.yml`, `DEFAULT_MODEL`, `MODEL_FALLBACK` and `MODEL_ROUTES` to `openmaic.yml` or Model Settings | [Migrating from the legacy configuration](packages/docs/content/docs/configuration.mdx#migrating-from-the-legacy-configuration) |
 | Which models users may pick: a provider whose key the server holds and that selects an upstream model offers only the models in its `models` list, plus the slot, default and fallback models | [Model authorization](packages/docs/content/docs/configuration.mdx#model-authorization-for-server-managed-providers) |
 
-**Providers:** OpenAI, Azure OpenAI, Anthropic, Amazon Bedrock, Google Gemini, DeepSeek, Qwen, Kimi, MiniMax, Grok (xAI), OpenRouter, TokenDance, Doubao, Tencent Hunyuan/TokenHub, Xiaomi MiMo, GLM (Zhipu), Ollama, [Lemonade](#lemonade-local-ai) and [FunASR](#funasr-local-asr) (local), and any OpenAI-compatible API.
+**Chat providers:** chat goes only to OpenAI-compatible endpoints: OpenAI, [OpenRouter](https://openrouter.ai) (Anthropic, Google, DeepSeek, Kimi, Qwen and other vendors' models with one key), Ollama and [Lemonade](#lemonade-local-ai) (local), and any other OpenAI-compatible server (vLLM, llama.cpp, LM Studio, a gateway of your own). There are no token plans, plan sign-ins or direct vendor chat presets (Anthropic, Gemini, Bedrock, Azure, …). Speech, transcription, search and document services keep their own presets, including [FunASR](#funasr-local-asr) (local).
 
 > [!TIP]
-> **Recommended setup:** OpenMAIC is at its best with every modality turned on — generated illustrations, narration, video clips, web search, and web fetch. A token plan configures the capabilities it supports with one key (see the examples below). Choose a fast long-context model such as `deepseek-v4.1-flash` as the default.
+> **Recommended setup:** OpenMAIC is at its best with narration, web search, and web fetch turned on. This build does not generate images or videos with AI: slides use uploaded images and images from the course materials. Choose a fast long-context model as the default.
 
 <details>
-<summary><b>More examples</b>: token plans, Xiaomi MiMo and GLM, Amazon Bedrock</summary>
+<summary><b>More examples</b>: OpenRouter, a self-hosted OpenAI-compatible server</summary>
 
-MiniMax token plan quick example (one key for chat, image, video, TTS and web search; `tokendance` works the same way):
-
-```yaml
-providers:
-  minimax:
-    preset: minimax
-    apiKey: ${MINIMAX_API_KEY}
-
-slots:
-  llm: minimax:MiniMax-M3
-  image: minimax                   # a provider id alone: the plan's default model
-  video: minimax
-  tts: minimax
-  webSearch: minimax
-```
-
-TokenDance quick example with a fast long-context default model:
+OpenRouter for every chat slot, with a cheaper model for slide content:
 
 ```yaml
 providers:
-  tokendance:
-    preset: tokendance
-    apiKey: ${TOKENDANCE_API_KEY}
+  openrouter:
+    preset: openrouter
+    apiKey: ${OPENROUTER_API_KEY}
 
 slots:
-  llm: tokendance:deepseek-v4.1-flash
-  image: tokendance
-  video: tokendance
-  tts: tokendance
-  webSearch: tokendance
+  llm: openrouter:deepseek/deepseek-v4-pro
+  course.content.slide: openrouter:deepseek/deepseek-v4-flash
 ```
 
-Xiaomi MiMo Token Plan and GLM (Zhipu) quick example:
+A self-hosted OpenAI-compatible server (vLLM, llama.cpp, LM Studio, …). `compat` describes how it differs from OpenAI's chat API, for example how it takes reasoning settings:
 
 ```yaml
 providers:
-  mimo:
-    preset: xiaomi
-    apiKey: ${MIMO_API_KEY}
-    baseUrl: https://token-plan-cn.xiaomimimo.com/v1
-  glm:
-    preset: glm
-    apiKey: ${GLM_API_KEY}
-    baseUrl: https://open.bigmodel.cn/api/paas/v4   # or https://api.z.ai/api/paas/v4
+  local:
+    preset: openai-compatible
+    baseUrl: http://gpu-box:8000/v1
+    models: [qwen3-32b]
+    compat:
+      thinkingFormat: qwen
+      supportsUsageInStreaming: false
 
 slots:
-  llm: mimo:mimo-v2.5-pro
-  course.content: glm:glm-5.1
+  llm: local:qwen3-32b
 ```
-
-Use `https://token-plan-sgp.xiaomimimo.com/v1` or `https://token-plan-ams.xiaomimimo.com/v1` for the Singapore or Europe Token Plan clusters.
-
-Amazon Bedrock quick example:
-
-```yaml
-providers:
-  bedrock:
-    preset: bedrock
-    models: [us.anthropic.claude-sonnet-5, us.anthropic.claude-opus-4-8]
-
-slots:
-  llm: bedrock:us.anthropic.claude-sonnet-5
-```
-
-Bedrock uses AWS environment credentials or the AWS SDK credential provider chain, with the region from `BEDROCK_REGION` (for example `BEDROCK_REGION=us-east-1` in `.env.local`). For temporary credentials, set `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_SESSION_TOKEN`, or use an AWS profile / role available to the runtime.
 
 </details>
 
@@ -439,7 +404,7 @@ for every kind of deployment.
 OpenMAIC keeps courses on the server. Course documents, folders, chat history, learner sessions and generated media live in PostgreSQL (media optionally in S3), served by the app itself at `/api/persistence`. The browser keeps only what belongs to the device, such as settings, playback position and caches; **Settings → Clear Local Cache** never touches the server.
 
 - **`DATABASE_URL`** names the database. Compose sets it for you. Without it, `pnpm dev`, `pnpm start` and `openmaic serve` use the [bundled database](#your-data); a deployment, such as the Docker image or a server with an `ACCESS_CODE`, prints the fix and exits with code `1`.
-- **Courses an older build kept in the browser** are imported once per browser, automatically, the first time it opens the upgraded app. The browser copy is left untouched.
+- **Courses an older build kept only in the browser** (before 1.2.0) are not imported: this fork removed the one-time browser importer. Open them with an upstream release first if you need them.
 - **Invalid settings stop the server** at startup with a one-line `[boot]` reason instead of a server that answers every request with `500`.
 
 **Who owns a course.** Every request resolves to an owner, and each owner has its own library. Pick one identity mode:
@@ -496,7 +461,7 @@ The `agent` slot must not set `thinking.effort`. Its routes, the `DEFAULT_MODEL`
 
 ### Optional: Lemonade (Local AI Provider)
 
-OpenMAIC supports Lemonade as a local, OpenAI-compatible provider for LLMs, image generation, TTS, and ASR. No API key is required.
+OpenMAIC supports Lemonade as a local, OpenAI-compatible provider for LLMs, TTS, and ASR. No API key is required.
 
 Run Lemonade locally, then point OpenMAIC to it:
 
@@ -511,15 +476,11 @@ providers:
   lemonade-asr:
     preset: lemonade-asr
     baseUrl: http://localhost:13305/v1
-  lemonade-image:
-    preset: lemonade-image
-    baseUrl: http://localhost:13305/v1
 
 slots:
   llm: lemonade:Gemma-4-26B-A4B-it-GGUF
   tts: lemonade-tts
   asr: lemonade-asr
-  image: lemonade-image
 ```
 
 <a id="funasr-local-asr"></a>
@@ -1042,7 +1003,6 @@ OpenMAIC/
 │   ├── api/                    #   Generation, media, persistence, and agent APIs
 │   │   ├── agent/              #     Durable session, event, material, and skill control plane
 │   │   ├── stages/             #     Owner-scoped course reads, writes, manifests, and scene fetches
-│   │   ├── generate/           #     Images, video, TTS and voice registration
 │   │   ├── generate-classroom/ #     Async classroom job submission + polling
 │   │   ├── chat/               #     Multi-agent discussion (SSE streaming)
 │   │   ├── pbl/                #     Project-Based Learning endpoints
@@ -1061,7 +1021,7 @@ OpenMAIC/
 │   ├── store/                  #   Zustand state stores
 │   ├── types/                  #   Centralized TypeScript type definitions
 │   ├── audio/                  #   TTS & ASR providers
-│   ├── media/                  #   Image & video generation providers
+│   ├── media/                  #   Media assets, leases and placeholders
 │   ├── persistence/            #   Browser/server persistence wiring and PostgreSQL provider
 │   ├── server/agent-runtime/   #   Durable runner, skills, materials, and course-building tools
 │   ├── export/                 #   PPTX & HTML export

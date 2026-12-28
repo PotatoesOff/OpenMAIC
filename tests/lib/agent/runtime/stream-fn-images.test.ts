@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { generateText } from 'ai';
-import { createOpenAI } from '@ai-sdk/openai';
-import { createAnthropic } from '@ai-sdk/anthropic';
+import { generateText } from '@/lib/ai/core';
+import { createOpenAI } from '@/tests/helpers/openai-model';
 import type { AssistantMessage, Message, ToolResultMessage } from '@earendil-works/pi-ai';
 import { toModelMessages } from '@/lib/agent/runtime/stream-fn';
 
@@ -205,88 +204,46 @@ describe('tool-result image transport', () => {
     expect(messages[1]).toMatchObject({ content: [{ output: { type: 'text', value: '' } }] });
   });
 
-  it.each(['openai', 'anthropic'] as const)(
-    'serializes native images and paired receipts through the real %s SDK',
-    async (dialect) => {
-      let body: Record<string, unknown> | undefined;
-      const fetch = async (_url: unknown, init?: RequestInit) => {
-        body = JSON.parse(String(init?.body));
-        return new Response(
-          JSON.stringify(
-            dialect === 'openai'
-              ? {
-                  id: 'offline',
-                  object: 'chat.completion',
-                  created: 0,
-                  model: 'test',
-                  choices: [
-                    {
-                      index: 0,
-                      message: { role: 'assistant', content: 'ok' },
-                      finish_reason: 'stop',
-                    },
-                  ],
-                  usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
-                }
-              : {
-                  id: 'offline',
-                  type: 'message',
-                  role: 'assistant',
-                  model: 'test',
-                  content: [{ type: 'text', text: 'ok' }],
-                  stop_reason: 'end_turn',
-                  stop_sequence: null,
-                  usage: { input_tokens: 1, output_tokens: 1 },
-                },
-          ),
-          { headers: { 'Content-Type': 'application/json' } },
-        );
+  it('serializes native images and paired receipts on an OpenAI-compatible request', async () => {
+    let body: Record<string, unknown> | undefined;
+    const fetch = async (_url: unknown, init?: RequestInit) => {
+      body = JSON.parse(String(init?.body));
+      const chunk = {
+        id: 'offline',
+        object: 'chat.completion.chunk',
+        created: 0,
+        model: 'test',
+        choices: [{ index: 0, delta: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }],
       };
-      const model =
-        dialect === 'openai'
-          ? createOpenAI({ apiKey: 'offline-test', fetch }).chat('test')
-          : createAnthropic({ apiKey: 'offline-test', fetch })('test');
-      await generateText({
-        model,
-        messages: toModelMessages(transcript(), { includeToolImages: true }),
-        maxOutputTokens: 16,
-        maxRetries: 0,
+      return new Response(`data: ${JSON.stringify(chunk)}\n\ndata: [DONE]\n\n`, {
+        headers: { 'Content-Type': 'text/event-stream' },
       });
-      const messages = body!.messages as Array<{ role: string; content: unknown }>;
-      if (dialect === 'openai') {
-        expect(messages.map((message) => message.role)).toEqual([
-          'user',
-          'assistant',
-          'tool',
-          'tool',
-          'user',
-        ]);
-        expect(messages[2]).toMatchObject({ tool_call_id: 'call-1' });
-        expect(messages[3]).toMatchObject({ tool_call_id: 'call-2' });
-        expect(JSON.stringify(messages.filter((message) => message.role === 'tool'))).not.toContain(
-          PNG,
-        );
-        const content = messages[4].content as Array<Record<string, unknown>>;
-        expect(content.filter((block) => block.type === 'image_url')).toEqual([
-          { type: 'image_url', image_url: { url: `data:image/png;base64,${PNG}` } },
-          { type: 'image_url', image_url: { url: `data:image/png;base64,${PNG}` } },
-        ]);
-      } else {
-        const content = messages[messages.length - 1].content as Array<Record<string, unknown>>;
-        expect(content.slice(0, 2)).toMatchObject([
-          { type: 'tool_result', tool_use_id: 'call-1' },
-          { type: 'tool_result', tool_use_id: 'call-2' },
-        ]);
-        expect(
-          JSON.stringify(content.filter((block) => block.type === 'tool_result')),
-        ).not.toContain(PNG);
-        expect(content.filter((block) => block.type === 'image')).toEqual([
-          { type: 'image', source: { type: 'base64', media_type: 'image/png', data: PNG } },
-          { type: 'image', source: { type: 'base64', media_type: 'image/png', data: PNG } },
-        ]);
-      }
-    },
-  );
+    };
+    await generateText({
+      model: createOpenAI({ apiKey: 'offline-test', fetch }).chat('test'),
+      messages: toModelMessages(transcript(), { includeToolImages: true }),
+      maxOutputTokens: 16,
+      maxRetries: 0,
+    });
+    const messages = body!.messages as Array<{ role: string; content: unknown }>;
+    expect(messages.map((message) => message.role)).toEqual([
+      'user',
+      'assistant',
+      'tool',
+      'tool',
+      'user',
+    ]);
+    expect(messages[2]).toMatchObject({ tool_call_id: 'call-1' });
+    expect(messages[3]).toMatchObject({ tool_call_id: 'call-2' });
+    expect(JSON.stringify(messages.filter((message) => message.role === 'tool'))).not.toContain(
+      PNG,
+    );
+    const content = messages[4].content as Array<Record<string, unknown>>;
+    expect(content.filter((block) => block.type === 'image_url')).toEqual([
+      { type: 'image_url', image_url: { url: `data:image/png;base64,${PNG}` } },
+      { type: 'image_url', image_url: { url: `data:image/png;base64,${PNG}` } },
+    ]);
+  });
 });
 
 describe('opt-in user image transport', () => {

@@ -1,4 +1,4 @@
-import type { TextStreamPart, ToolSet } from 'ai';
+import type { TextStreamPart, ToolSet } from '@/lib/ai/core';
 
 import { mapStreamPart } from '@/lib/ai/stream-parts';
 import { modelFailureEvent } from './model-failure';
@@ -15,7 +15,7 @@ export async function* streamPBLParts<Tools extends ToolSet>(
   errorFallback?: string,
 ): AsyncGenerator<PBLStreamPart> {
   for await (const rawPart of stream) {
-    const part = mapStreamPart(rawPart);
+    const part = mapStreamPart(rawPart as unknown as Record<string, unknown>);
     switch (part?.type) {
       case 'text-delta':
         yield { type: 'token', delta: part.delta };

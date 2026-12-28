@@ -199,16 +199,16 @@ describe('the map', () => {
 
   it('opens the picker when nothing can serve a slot switched off elsewhere', async () => {
     const view = withSlots(makeView(), {
-      image: { assignment: null, effective: offEffective('image') },
+      webSearch: { assignment: null, effective: offEffective('webSearch') },
     });
     const { apply } = recordingApply(view);
     mount(map(view, apply));
 
-    click(byLabel('settings.modelSettings.card.toggle|image'));
+    click(byLabel('settings.modelSettings.card.toggle|webSearch'));
     await flush();
 
     expect(apply).not.toHaveBeenCalled();
-    expect(document.body.querySelector('[data-slot-picker="image"]')).not.toBeNull();
+    expect(document.body.querySelector('[data-slot-picker="webSearch"]')).not.toBeNull();
   });
 
   it('keeps what it would restore when turning back on is refused', async () => {
@@ -576,11 +576,11 @@ describe('the card picker', () => {
     const view = makeView({
       providers: [
         {
-          ...workspaceProvider('deepseek'),
-          preset: 'deepseek',
-          presetName: 'DeepSeek',
+          ...workspaceProvider('openrouter'),
+          preset: 'openrouter',
+          presetName: 'OpenRouter',
           presetKind: 'single',
-          capabilities: { chat: { registryId: 'deepseek', models: [{ id: 'd', name: 'D' }] } },
+          capabilities: { chat: { registryId: 'openrouter', models: [{ id: 'd', name: 'D' }] } },
         },
         {
           ...workspaceProvider('gateway'),
@@ -594,8 +594,8 @@ describe('the card picker', () => {
     const { apply } = recordingApply(view);
     mount(map(view, apply));
     click(document.body.querySelector<HTMLElement>('[data-slot-id="llm"]')!);
-    const deepseek = byLabel('DeepSeek').querySelector('img');
-    expect(deepseek?.getAttribute('src')).toContain('deepseek');
+    const openrouter = byLabel('OpenRouter').querySelector('img');
+    expect(openrouter?.getAttribute('src')).toContain('openrouter');
     const gateway = byLabel('gateway');
     expect(gateway.querySelector('img')).toBeNull();
     expect(gateway.querySelector('svg.lucide-box')).not.toBeNull();

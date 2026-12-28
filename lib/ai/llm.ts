@@ -4,14 +4,14 @@
  * All LLM interactions should go through callLLM / streamLLM.
  */
 
-import { APICallError, generateText, streamText, wrapLanguageModel } from 'ai';
+import { APICallError, generateText, streamText, wrapLanguageModel } from '@/lib/ai/core';
 import type {
   GenerateTextResult,
   JSONValue,
   LanguageModel,
   LanguageModelMiddleware,
   StreamTextResult,
-} from 'ai';
+} from '@/lib/ai/core';
 import { createLogger } from '@/lib/logger';
 import { PROVIDERS } from './providers';
 import { thinkingContext } from './thinking-context';
@@ -49,7 +49,7 @@ type StreamTextParams = Parameters<typeof streamText>[0];
 function _extractRequestInfo(params: GenerateTextParams | StreamTextParams) {
   const tools = params.tools ? Object.keys(params.tools as Record<string, unknown>) : undefined;
 
-  const p = params as Record<string, unknown>;
+  const p = params as unknown as Record<string, unknown>;
   return {
     system: p.system as string | undefined,
     prompt: p.prompt as string | undefined,
@@ -133,13 +133,8 @@ function getAnthropicEffort(
   return effort;
 }
 
-function normalizeProviderId(
-  provider: string | undefined,
-  modelId: string | undefined,
-): string | undefined {
+function normalizeProviderId(provider: string | undefined): string | undefined {
   if (!provider) return undefined;
-  if (provider === 'anthropic.messages' && modelId?.startsWith('MiniMax-')) return 'minimax';
-  if (provider === 'amazon-bedrock') return 'bedrock';
   if (provider in PROVIDERS) return provider;
   const prefix = provider.split('.')[0];
   return prefix in PROVIDERS ? prefix : undefined;
@@ -149,8 +144,7 @@ function getModelProviderId(params: GenerateTextParams | StreamTextParams): stri
   const m = params.model;
   if (!m || typeof m !== 'object' || !('provider' in m)) return undefined;
   const provider = (m as { provider?: string }).provider;
-  const modelId = 'modelId' in m ? (m as { modelId?: string }).modelId : undefined;
-  return normalizeProviderId(provider, modelId);
+  return normalizeProviderId(provider);
 }
 
 /**
@@ -247,11 +241,7 @@ export function resolveThinkingProviderOptions(
   if (typeof model !== 'object' || !('modelId' in model)) return undefined;
   const modelId = (model as { modelId?: string }).modelId ?? 'unknown';
   const provider = 'provider' in model ? (model as { provider?: string }).provider : undefined;
-  return buildThinkingProviderOptions(
-    normalizeProviderId(provider, modelId),
-    modelId,
-    thinkingConfig,
-  );
+  return buildThinkingProviderOptions(normalizeProviderId(provider), modelId, thinkingConfig);
 }
 
 /**
@@ -267,7 +257,7 @@ function injectProviderOptions<T extends GenerateTextParams | StreamTextParams>(
   params: T,
   thinking?: ThinkingConfig,
 ): T {
-  if ((params as Record<string, unknown>).providerOptions) return params; // caller explicitly set providerOptions
+  if ((params as unknown as Record<string, unknown>).providerOptions) return params; // caller explicitly set providerOptions
 
   const modelId = getModelId(params);
   const providerId = getModelProviderId(params);
@@ -308,6 +298,34 @@ function buildUsageMeta(params: GenerateTextParams | StreamTextParams, source: s
   const providerId = getModelProviderId(params) ?? 'unknown';
   const modelId = getCanonicalModelId(providerId, rawModelId);
   return { source, providerId, modelId, modelString: `${providerId}:${modelId}` };
+}
+
+/**
+ * Record the usage of a call made outside callLLM/streamLLM (the agent loop's
+ * pi-ai requests), against the provider and model of `model`. Never throws.
+ */
+export function recordModelCallUsage(
+  model: unknown,
+  usage: {
+    inputTokens: number;
+    outputTokens: number;
+    cacheReadTokens: number;
+    cacheWriteTokens: number;
+  },
+  source: string,
+): void {
+  recordUsageSafe(
+    {
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
+      totalTokens: usage.inputTokens + usage.outputTokens,
+      inputTokenDetails: {
+        cacheReadTokens: usage.cacheReadTokens,
+        cacheWriteTokens: usage.cacheWriteTokens,
+      },
+    },
+    buildUsageMeta({ model } as unknown as StreamTextParams, source),
+  );
 }
 
 /** Record one call's usage. Never throws. */
@@ -627,7 +645,7 @@ function retryGatedPrepareStep(prepare: unknown): unknown {
  * retryable, so the SDK does not retry it.
  */
 function withRetryGate<T extends GenerateTextParams | StreamTextParams>(params: T): T {
-  const record = params as Record<string, unknown>;
+  const record = params as unknown as Record<string, unknown>;
   const gated: Record<string, unknown> = { ...record, model: retryGatedModel(record.model) };
   for (const key of ['prepareStep', 'experimental_prepareStep']) {
     if (record[key] !== undefined) gated[key] = retryGatedPrepareStep(record[key]);
@@ -835,10 +853,10 @@ export function streamLLM<T extends StreamTextParams>(
   // Wrap onFinish to capture usage when the stream completes, preserving any
   // caller-supplied onFinish. totalUsage aggregates across steps.
   const usageMeta = buildUsageMeta(params, source);
-  const callerOnFinish = (params as Record<string, unknown>).onFinish as
+  const callerOnFinish = (params as unknown as Record<string, unknown>).onFinish as
     | ((event: { totalUsage?: unknown; usage?: unknown }) => void | Promise<void>)
     | undefined;
-  const callerOnStepFinish = (params as Record<string, unknown>).onStepFinish as
+  const callerOnStepFinish = (params as unknown as Record<string, unknown>).onStepFinish as
     | ((event: { usage?: unknown }) => void | Promise<void>)
     | undefined;
 

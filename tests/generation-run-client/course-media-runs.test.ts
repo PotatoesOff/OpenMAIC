@@ -10,7 +10,6 @@
  */
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/device-storage/database', () => ({
@@ -30,7 +29,6 @@ import { offerOutstandingMediaRetries } from '@/lib/classroom/load-classroom';
 import { resetCommandIds } from '@/lib/generation-run-client/commands';
 import type { RunMediaView, RunSnapshot } from '@/lib/generation-run-client/types';
 import { useCourseMediaRuns } from '@/lib/generation-run-client/use-course-media-runs';
-import { getClientTranslation } from '@/lib/i18n';
 import { retryMediaTask } from '@/lib/media/media-orchestrator';
 import { useMediaGenerationStore } from '@/lib/store/media-generation';
 import { useStageStore } from '@/lib/store/stage';
@@ -170,10 +168,7 @@ beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('EventSource', undefined);
   vi.stubGlobal('fetch', vi.fn(answer));
-  setModelSettingsViewForTests({
-    image: { registryId: 'seedream' },
-    video: { registryId: 'seedance' },
-  });
+  setModelSettingsViewForTests({});
   resetCommandIds();
   noteStageGenerationOwnership(courseId, 'owner');
   server.scenes = [scene('s1', 1, ref), scene('s2', 2, 'asset-2')];
@@ -188,27 +183,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('media Retry of a course no run produced', () => {
-  it('starts a media-only run, shows its progress, and takes the finished image', async () => {
+describe('media of a course no run produced', () => {
+  it('starts no new run: AI image and video generation were removed', async () => {
     await open();
     expect(task()).toMatchObject({ status: 'failed' });
-
     await act(async () => retryMediaTask(ref));
-    expect(server.starts).toEqual([
-      { key: expect.any(String), body: { courseId, elementIds: [ref] } },
-    ]);
-    expect(task()?.status).toBe('pending');
-
-    server.runs = [mediaRun({ status: 'generating' }, 11)];
     await settle(3_000);
-    expect(task()?.status).toBe('generating');
-
-    server.scenes[0] = scene('s1', 1, 'asset-1');
-    server.runs = [mediaRun({ status: 'done', assetId: 'asset-1' }, 12)];
-    await settle(3_000);
-    expect(task()).toMatchObject({ status: 'done', objectUrl: 'asset-1' });
-    expect(imageOf('s1')).toBe('asset-1');
-    // The course was never read-only or unfinished.
+    expect(server.starts).toEqual([]);
     expect(useStageStore.getState()).toMatchObject({
       courseGenerating: false,
       generationStatus: 'idle',
@@ -216,89 +197,22 @@ describe('media Retry of a course no run produced', () => {
     });
   });
 
-  it('shows the run’s failure and starts again with a new key', async () => {
-    await open();
-    await act(async () => retryMediaTask(ref));
-    const failed = { status: 'failed', errorCode: 'PROVIDER_TIMEOUT', retryable: true } as const;
-    server.runs = [mediaRun(failed, 12)];
-    await settle(3_000);
-    expect(task()).toMatchObject({
-      status: 'failed',
-      errorCode: 'PROVIDER_TIMEOUT',
-      retryable: true,
-    });
-
-    await act(async () => retryMediaTask(ref));
-    expect(server.starts).toHaveLength(2);
-    expect(server.starts[1]!.key).not.toBe(server.starts[0]!.key);
-
-    // Another run that fails at the same place of its own is another failure.
-    const again = { ...server.runs[0]!, id: 'run-CCCCCCCCCCCCCCCC' };
-    again.media = { [ref]: { ...failed, seq: 12 } as RunMediaView };
-    again.seq = 12;
-    server.runs = [again];
-    close();
-    await open();
-    await act(async () => retryMediaTask(ref));
-    expect(server.starts[2]!.key).not.toBe(server.starts[1]!.key);
-  });
-
-  it('repeats a lost start under the same key', async () => {
-    await open();
-    server.refusal = { status: 503, code: 'RUNTIME_UNAVAILABLE' };
-    await act(async () => retryMediaTask(ref));
-    expect(task()).toMatchObject({ status: 'failed', errorCode: 'RUNTIME_UNAVAILABLE' });
-
-    server.refusal = null;
-    await act(async () => retryMediaTask(ref));
-    expect(server.starts[1]!.key).toBe(server.starts[0]!.key);
-    expect(task()?.status).toBe('pending');
-  });
-
-  it('says that the host refused, for a first Retry and for a later one', async () => {
-    const toastError = vi.spyOn(toast, 'error');
-    await open();
-    server.refusal = { status: 402, code: 'NO_CREDIT' };
-    await act(async () => retryMediaTask(ref));
-    server.runs = [
-      mediaRun({ status: 'failed', errorCode: 'PROVIDER_TIMEOUT', retryable: true }, 12),
-    ];
-    close();
-    await open();
-    await act(async () => retryMediaTask(ref));
-    const sentence = getClientTranslation('generation.mediaGenerationFailed');
-    expect(toastError.mock.calls).toEqual([[sentence], [sentence]]);
-    expect(task()).toMatchObject({ status: 'failed', errorCode: 'NO_CREDIT' });
-  });
-
-  it('reads the scene again when another tab had the image generated', async () => {
-    await open();
-    server.scenes[0] = scene('s1', 1, 'asset-1');
-    server.refusal = { status: 409, code: 'RUN_STATE_CONFLICT' };
-    await act(async () => retryMediaTask(ref));
-    await settle();
-    expect(imageOf('s1')).toBe('asset-1');
-  });
-
-  it('finds the run again after a reload and follows it to the end', async () => {
-    await open();
-    await act(async () => retryMediaTask(ref));
-    close();
-
+  it('follows a run an earlier version left going, to the end', async () => {
     server.runs = [mediaRun({ status: 'generating' }, 11)];
     await open();
     expect(task()?.status).toBe('generating');
-    expect(server.starts).toHaveLength(1);
 
     server.scenes[0] = scene('s1', 1, 'asset-1');
     server.runs = [mediaRun({ status: 'done', assetId: 'asset-1' }, 12)];
     await settle(3_000);
+    expect(task()).toMatchObject({ status: 'done', objectUrl: 'asset-1' });
     expect(imageOf('s1')).toBe('asset-1');
+    expect(server.starts).toEqual([]);
   });
 
   it('does not bring back a scene the author deleted meanwhile', async () => {
+    server.runs = [mediaRun({ status: 'generating' }, 11)];
     await open();
-    await act(async () => retryMediaTask(ref));
     useStageStore.setState((state) => ({ scenes: state.scenes.filter(({ id }) => id !== 's2') }));
     server.scenes[0] = scene('s1', 1, 'asset-1');
     server.runs = [mediaRun({ status: 'done', assetId: 'asset-1' }, 12)];

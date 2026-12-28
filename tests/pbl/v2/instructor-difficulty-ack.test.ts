@@ -19,7 +19,7 @@
  * they are internal bookkeeping, not a learner request, and must stay silent.
  */
 import { describe, expect, it } from 'vitest';
-import { MockLanguageModelV3, convertArrayToReadableStream } from 'ai/test';
+import { MockLanguageModelV3, convertArrayToReadableStream } from '@/tests/helpers/mock-model';
 
 import { runInstructorTurn } from '@/lib/pbl/v2/agents/instructor';
 import type { PBLProjectV2 } from '@/lib/pbl/v2/types';
@@ -346,7 +346,7 @@ describe('Instructor request-only teaching state', () => {
 });
 
 it('keeps platform and course material ahead of task changes in the serialized provider request', async () => {
-  const { createOpenAI } = await import('@ai-sdk/openai');
+  const { createOpenAI } = await import('@/tests/helpers/openai-model');
   const requests: Array<{ messages: Array<{ role: string; content: string }> }> = [];
   const model = createOpenAI({
     apiKey: 'fixture',

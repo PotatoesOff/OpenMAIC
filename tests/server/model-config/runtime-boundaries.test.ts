@@ -85,14 +85,14 @@ describe('workspaceLayer', () => {
     // Claimed after the request's owner check: the settings moved to the account.
     mocks.forwarded.set('anon:old', 'user:alice');
     mocks.stored.set('user:alice', {
-      config: { slots: { video: null } },
+      config: { slots: { asr: null } },
       revision: 1,
       unreadableSecrets: [],
     });
     expect(await runtime.workspaceLayer('anon:old')).toBeNull();
     expect(await runtime.workspaceLayer('user:alice')).toEqual({
       source: 'workspace',
-      config: { slots: { video: null } },
+      config: { slots: { asr: null } },
       revision: 1,
     });
   });

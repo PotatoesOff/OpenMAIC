@@ -3,7 +3,7 @@
 import { useEffect, useRef, useCallback, memo, type RefCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import type { ChatSession, ChatMessageMetadata } from '@/lib/types/chat';
-import type { UIMessage } from 'ai';
+import type { UIMessage } from '@/lib/ai/core';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/hooks/use-i18n';
 import { AvatarDisplay } from '@/components/ui/avatar-display';

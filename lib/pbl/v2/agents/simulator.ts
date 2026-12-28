@@ -23,7 +23,7 @@
  * intentionally NOT here — they land in increment 4.
  */
 
-import type { LanguageModel } from 'ai';
+import type { LanguageModel } from '@/lib/ai/core';
 
 import { createLogger } from '@/lib/logger';
 import { callLLM, streamLLM } from '@/lib/ai/llm';

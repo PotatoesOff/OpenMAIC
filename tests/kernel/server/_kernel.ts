@@ -200,7 +200,6 @@ export function fakeServices(overrides: Partial<RunStepServices> = {}): RunStepS
     }),
     narrationTarget: async () => null,
     narrateClip: async () => null,
-    mediaConnections: async () => ({ image: { status: 'off' }, video: { status: 'off' } }),
     parallelSceneConcurrency: () => 0,
     sleep: async () => undefined,
     ...overrides,

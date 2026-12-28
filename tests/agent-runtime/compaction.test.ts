@@ -1096,11 +1096,7 @@ describe('window-scaled compaction thresholds', () => {
       keepRecentTokens: 20_000,
       clampedKeepRecentTokens: 20_000,
     });
-    expect(rows.filter(({ unsalvageable }) => unsalvageable).map(({ id }) => id)).toEqual([
-      'grok:grok-4.6',
-      'grok:grok-4.5',
-      'grok:grok-build-0.1',
-    ]);
+    expect(rows.filter(({ unsalvageable }) => unsalvageable).map(({ id }) => id)).toEqual([]);
   });
 
   it('makes a required durable 32K/16K cut after clamping an inverted keep budget', async () => {
@@ -1168,7 +1164,7 @@ describe('window-scaled compaction thresholds', () => {
 
   it.each([
     {
-      label: 'agent slot model grok:grok-4.6',
+      label: 'agent slot model with an output as large as its context',
       contextWindow: 500_000,
       outputTokens: 500_000,
     },

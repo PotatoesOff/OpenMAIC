@@ -249,7 +249,7 @@ describe('whiteboard runner — an early exit cancels the request', () => {
 
     const result = await runScenario(scenario('native', 2), 0, runDir, config);
 
-    expect(result.error).toContain('native whiteboard event');
+    expect(result.error).toContain('server board');
     expect(signal?.aborted).toBe(true);
     expect(cancels).toBe(1);
     expect(body!.locked).toBe(false);

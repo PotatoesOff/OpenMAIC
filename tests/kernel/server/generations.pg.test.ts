@@ -590,28 +590,6 @@ describe.skipIf(!process.env.PG_CONTRACT_URL)('generations over the Runtime entr
             client.retryGeneration({ id: resource.id, idempotencyKey: key, body: {} }),
         };
       },
-      'retry of one image': async (client: RuntimeClient) => {
-        const id = await waiting(client);
-        await client.confirmGenerationOutline({
-          id,
-          idempotencyKey: 'confirm',
-          body: { outlineRevision: 1 },
-        });
-        expect(await drive(id)).toBe('completed');
-        await kernel.pool.query(
-          "INSERT INTO generation_run_steps (run_id, step_id, output) VALUES ($1, 'media:img_1', $2)",
-          [id, { mediaType: 'image', status: 'failed', message: 'busy' }],
-        );
-        return {
-          id,
-          send: (key: string) =>
-            client.retryGeneration({
-              id,
-              idempotencyKey: key,
-              body: { media: { elementId: 'img_1' } },
-            }),
-        };
-      },
     };
 
     it.each(Object.keys(steps) as (keyof typeof steps)[])(
@@ -651,7 +629,6 @@ describe.skipIf(!process.env.PG_CONTRACT_URL)('generations over the Runtime entr
         const receipt = await send('k');
         expect(receipt.duplicate).toBe(false);
         expect(asked).toHaveLength(3);
-        const media = step === 'retry of one image' && { media: { elementId: 'img_1' } };
         expect(asked[2]).toMatchObject({
           action: step === 'confirm-outline' ? step : 'retry',
           runId: id,
@@ -659,9 +636,8 @@ describe.skipIf(!process.env.PG_CONTRACT_URL)('generations over the Runtime entr
           principal: { ownerId: account },
           input: { requirement: body.requirement },
           attributes: { plan: 'first' },
-          ...media,
         });
-        if (!media) expect(asked[2]).not.toHaveProperty('media');
+        expect(asked[2]).not.toHaveProperty('media');
 
         answer = () => Promise.reject(new Error('must not be asked again'));
         expect(await send('k')).toEqual({ ...receipt, duplicate: true });
@@ -670,6 +646,38 @@ describe.skipIf(!process.env.PG_CONTRACT_URL)('generations over the Runtime entr
         expect((await stored(id)).run[0].host_attributes).toEqual({ plan: 'first' });
       },
     );
+
+    it('refuses the retry of one image or video without asking the host', async () => {
+      const asked: GenerationStartContext[] = [];
+      configureGenerationRunHooks({
+        name: 'host',
+        authorizeStart: (context) => {
+          asked.push(context);
+          return Promise.resolve({ allow: true });
+        },
+      });
+      const client = kernel.as(owner());
+      const id = await waiting(client);
+      await client.confirmGenerationOutline({
+        id,
+        idempotencyKey: 'confirm',
+        body: { outlineRevision: 1 },
+      });
+      expect(await drive(id)).toBe('completed');
+      asked.length = 0;
+      const before = await stored(id);
+      expect(
+        await refusal(
+          client.retryGeneration({
+            id,
+            idempotencyKey: 'media',
+            body: { media: { elementId: 'img_1' } } as never,
+          }),
+        ),
+      ).toMatchObject({ status: 400, code: 'INVALID_REQUEST' });
+      expect(asked).toEqual([]);
+      expect(await stored(id)).toEqual(before);
+    });
 
     it('is not asked about a run of somebody else or one the command does not fit', async () => {
       const client = kernel.as(owner());

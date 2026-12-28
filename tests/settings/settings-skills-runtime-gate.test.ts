@@ -30,9 +30,6 @@ vi.mock('@/components/settings/general-settings', () => ({
 vi.mock('@/components/settings/skill-settings', () => ({
   SkillSettings: () => createElement('div', { 'data-testid': 'panel-skills' }),
 }));
-vi.mock('@/components/settings/token-plan-settings', () => ({
-  TokenPlanSettings: () => createElement('div', { 'data-testid': 'panel-token-plan' }),
-}));
 vi.mock('@/components/settings/models', () => ({
   CourseModelMap: () => createElement('div', { 'data-testid': 'panel-course-models' }),
 }));
@@ -105,7 +102,7 @@ describe('the Skills section follows the agent runtime', () => {
     await flush();
 
     expect(fetchMock).toHaveBeenCalledWith('/api/agent/runtime');
-    expect(document.querySelector('[data-testid="settings-nav-token-plan"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="settings-nav-model-services"]')).not.toBeNull();
     expect(skillsNav()).toBeNull();
   });
 
@@ -129,7 +126,7 @@ describe('the Skills section follows the agent runtime', () => {
 
     expect(skillsNav()).toBeNull();
     expect(panel('skills')).toBeNull();
-    expect(panel('token-plan')).not.toBeNull();
+    expect(panel('model-services')).not.toBeNull();
   });
 
   it('opens on the first section when asked for skills with the runtime off', async () => {
@@ -138,7 +135,7 @@ describe('the Skills section follows the agent runtime', () => {
     await flush();
 
     expect(panel('skills')).toBeNull();
-    expect(panel('token-plan')).not.toBeNull();
+    expect(panel('model-services')).not.toBeNull();
   });
 
   it('opens on skills when asked for it with the runtime on', async () => {
@@ -168,7 +165,7 @@ describe('the Sandbox section follows the deployment and administrator gate', ()
     await flush();
     expect(document.querySelector('[data-testid="settings-nav-sandbox"]')).toBeNull();
     expect(panel('sandbox')).toBeNull();
-    expect(panel('token-plan')).not.toBeNull();
+    expect(panel('model-services')).not.toBeNull();
   });
 
   it('shows the entry and requested panel only after the server allows settings', async () => {

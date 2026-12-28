@@ -24,15 +24,15 @@ import { ESLint } from 'eslint';
  */
 
 const BYPASS_FORMS = {
-  named: "import { streamText } from 'ai';\nexport const a = streamText;\n",
-  namespace: "import * as ai from 'ai';\nexport const a = ai.generateText;\n",
-  dynamic: "export async function a() {\n  return import('ai');\n}\n",
-  dynamicTemplate: 'export async function a() {\n  return import(`ai`);\n}\n',
+  named: "import { streamText } from '@/lib/ai/core';\nexport const a = streamText;\n",
+  namespace: "import * as ai from '@/lib/ai/core';\nexport const a = ai.generateText;\n",
+  dynamic: "export async function a() {\n  return import('@/lib/ai/core');\n}\n",
+  dynamicTemplate: 'export async function a() {\n  return import(`@/lib/ai/core`);\n}\n',
   // Blocked by the inherited repo-wide `@typescript-eslint/no-require-imports`
   // rather than by the guard's own rules. Pinned here anyway: if that rule is ever
   // relaxed (allowing require in .cjs, say), this row goes red and whoever relaxes
   // it has to add an explicit `'ai'` selector instead of silently reopening the door.
-  require: "const ai = require('ai');\nmodule.exports = ai;\n",
+  require: "const ai = require('@/lib/ai/core');\nmodule.exports = ai;\n",
 } as const;
 
 /** The guard's own rules. Guarded paths assert the PROPERTY (the import is

@@ -29,8 +29,6 @@ import {
 /** The root slot of each capability: the model a capability uses unless a stage has its own. */
 export const ROOT_SLOT: Record<SlotCapability, SlotId> = {
   chat: 'llm',
-  image: 'image',
-  video: 'video',
   tts: 'tts',
   asr: 'asr',
   webFetch: 'webFetch',

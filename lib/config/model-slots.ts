@@ -17,15 +17,7 @@
  */
 import type { LlmStage } from '@/lib/server/model-routes';
 
-export type SlotCapability =
-  | 'chat'
-  | 'tts'
-  | 'asr'
-  | 'image'
-  | 'video'
-  | 'webSearch'
-  | 'webFetch'
-  | 'document';
+export type SlotCapability = 'chat' | 'tts' | 'asr' | 'webSearch' | 'webFetch' | 'document';
 
 /** A property the resolved model must have for the slot to be usable. */
 export type SlotRequirement = 'toolCalling';
@@ -77,8 +69,6 @@ export const MODEL_SLOTS = [
   { id: 'agent.title', capability: 'chat', parent: 'agent', configOnly: true },
   { id: 'tts', capability: 'tts', parent: null },
   { id: 'asr', capability: 'asr', parent: null },
-  { id: 'image', capability: 'image', parent: null },
-  { id: 'video', capability: 'video', parent: null },
   { id: 'webFetch', capability: 'webFetch', parent: null },
   { id: 'webSearch', capability: 'webSearch', parent: null },
   { id: 'document', capability: 'document', parent: null },

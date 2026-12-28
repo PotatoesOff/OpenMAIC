@@ -6,7 +6,7 @@
  * the server, so the client only needs these facts to decide what to show and
  * what to ask for (browser speech runs in the browser, for instance).
  */
-import { getModelInfo, getProvider } from '@/lib/ai/providers';
+import { getModelInfo } from '@/lib/ai/providers';
 import { MODEL_SLOTS, type SlotId } from '@/lib/config/model-slots';
 import type { ProviderId } from '@/lib/types/provider';
 import {
@@ -25,7 +25,7 @@ import {
   type TargetView,
 } from './client';
 
-export type MediaRoot = 'tts' | 'asr' | 'image' | 'video' | 'webSearch' | 'webFetch' | 'document';
+export type MediaRoot = 'tts' | 'asr' | 'webSearch' | 'webFetch' | 'document';
 
 /** The provider and model a slot resolves to, without anything secret. */
 export type EffectiveTarget = TargetView;
@@ -44,8 +44,6 @@ export interface ModelCapabilities {
   /** In-memory scope when the speech provider ties rejected voices to the current settings view. */
   ttsVoiceRejectionScope?: string;
   asr: EffectiveTarget | null;
-  image: EffectiveTarget | null;
-  video: EffectiveTarget | null;
   webFetch: EffectiveTarget | null;
   webSearch: EffectiveTarget | null;
   document: EffectiveTarget | null;
@@ -77,20 +75,11 @@ export function effectiveTarget(
 
 /**
  * Whether a resolved chat target supports image inputs, mirroring server-side
- * `languageModelFor` precedence: a server account uses its discovered model.
- * For other providers the built-in catalogue wins when known and
+ * `languageModelFor` precedence: the built-in catalogue wins when known and
  * trusted, else the per-model `declaredVision` flag, else unsupported.
  */
-export function targetSupportsVision(
-  target: EffectiveTarget | null | undefined,
-  view?: ModelSettingsView | null,
-): boolean {
+export function targetSupportsVision(target: EffectiveTarget | null | undefined): boolean {
   if (!target?.modelId) return false;
-  if (getProvider(target.registryId as ProviderId)?.serverAdapter) {
-    const provider = view?.providers.find((entry) => entry.id === target.providerId);
-    const model = provider?.capabilities.chat?.models.find((entry) => entry.id === target.modelId);
-    return model?.capabilities?.vision === true;
-  }
   const catalogueVision = getModelInfo(target.registryId as ProviderId, target.modelId)
     ?.capabilities?.vision;
   if (
@@ -133,8 +122,6 @@ export function modelCapabilities(view: ModelSettingsView | null | undefined): M
     ...(ttsVoiceRejectionScope ? { ttsVoiceRejectionScope } : {}),
     ...(ttsVoiceAccount ? { ttsVoiceAccount } : {}),
     asr: speechInput(view),
-    image: effectiveTarget(view, 'image'),
-    video: effectiveTarget(view, 'video'),
     webFetch: effectiveTarget(view, 'webFetch'),
     webSearch: effectiveTarget(view, 'webSearch'),
     document: effectiveTarget(view, 'document'),
@@ -186,15 +173,12 @@ export function classroomChatUsable(capabilities: ModelCapabilities): boolean {
 }
 
 /**
- * Whether the workspace cannot generate this kind of media: known to resolve
- * to nothing. While the settings are unknown (not read yet), media is not
- * reported as disabled.
+ * Whether a generated-media placeholder can still be filled. AI image and
+ * video generation were removed, so a placeholder left by an older course
+ * always renders as disabled.
  */
-export function mediaGenerationDisabled(
-  capabilities: ModelCapabilities,
-  kind: 'image' | 'video',
-): boolean {
-  return capabilities.known && !capabilities[kind];
+export function mediaGenerationDisabled(): boolean {
+  return true;
 }
 
 /** Whether the settings for a state could be read (ready, or an earlier view kept). */

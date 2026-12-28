@@ -17,7 +17,7 @@
  *                     (`generatePBLV2ProjectSingleCall`)
  *
  * Usage:
- *   EVAL_PBL_MODEL=anthropic:claude-sonnet-4-6 \
+ *   EVAL_PBL_MODEL=openrouter:anthropic/claude-sonnet-4.6 \
  *   EVAL_PBL_API_KEY=<key> \
  *   EVAL_PBL_THINKING=true \
  *   pnpm tsx eval/pbl-v2-planner/runner.ts
@@ -37,10 +37,8 @@ import { readFileSync, mkdirSync, writeFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 
-import { createGoogleGenerativeAI } from '@ai-sdk/google';
-import { createAnthropic } from '@ai-sdk/anthropic';
-import { createOpenAI } from '@ai-sdk/openai';
-import { generateText, type LanguageModel } from 'ai';
+import { getModel } from '@/lib/ai/providers';
+import { generateText, type LanguageModel } from '@/lib/ai/core';
 
 import { callLLM } from '@/lib/ai/llm';
 import { generatePBLV2Project } from '@/lib/pbl/v2/agents/planner';
@@ -147,27 +145,18 @@ function makeProvider(
   apiKey: string,
   baseURL?: string,
 ): (id: string) => LanguageModel {
-  switch (provider) {
-    case 'google': {
-      const google = createGoogleGenerativeAI({ apiKey, ...(baseURL ? { baseURL } : {}) });
-      return (id) => google(id);
-    }
-    case 'anthropic': {
-      const anthropic = createAnthropic({ apiKey, ...(baseURL ? { baseURL } : {}) });
-      return (id) => anthropic(id);
-    }
-    case 'openai': {
-      // Use chat-completions (not the Responses API): OpenAI-compatible
-      // gateways (DeepSeek, Qwen, etc.) only speak /v1/chat/completions.
-      const openai = createOpenAI({ apiKey, ...(baseURL ? { baseURL } : {}) });
-      return (id) => openai.chat(id);
-    }
-    default:
-      console.error(
-        `Error: unsupported provider "${provider}". Supported: google, anthropic, openai.`,
-      );
-      process.exit(1);
+  // Chat goes only to OpenAI-compatible endpoints (OpenAI, OpenRouter, a local server).
+  if (provider !== 'openai' && provider !== 'openrouter') {
+    console.error(`Error: unsupported provider "${provider}". Supported: openai, openrouter.`);
+    process.exit(1);
   }
+  return (id) =>
+    getModel({
+      providerId: provider,
+      modelId: id,
+      apiKey,
+      ...(baseURL ? { baseUrl: baseURL } : {}),
+    }).model;
 }
 
 /** Build a model from a triple of env vars (model / api key / base url).
@@ -185,7 +174,7 @@ function modelFromEnv(
   if (!raw) {
     if (required) {
       console.error(
-        `Error: ${modelVar} must be set. Example: ${modelVar}=google:gemini-3-flash-preview`,
+        `Error: ${modelVar} must be set. Example: ${modelVar}=openrouter:google/gemini-2.5-flash`,
       );
       process.exit(1);
     }

@@ -338,7 +338,7 @@ export const StationNode = forwardRef<
             onClick={() => ctx.onManageProviders?.(empty)}
             className="text-xs font-medium text-primary underline-offset-2 hover:underline"
           >
-            {t(empty === 'token-plan' ? 'settings.tokenPlan.nav' : `${MS}.empty.open`)}
+            {t(`${MS}.empty.open`)}
           </button>
         </div>
       )}

@@ -2,7 +2,6 @@
 
 import type { ProviderSettingsSection } from '@/lib/types/settings';
 import { useChatPickerProviders } from '../use-llm-picker-groups';
-import { isServerAccount } from '@/lib/model-settings/server-accounts';
 import { registryIdsFor, registryInfoFor } from '@/components/settings/service-display';
 
 import { useState } from 'react';
@@ -40,7 +39,6 @@ import {
 } from '@/lib/model-settings/edit';
 import {
   canAddService,
-  chatSetupSection,
   settingsSections,
   canResetToServerDefault,
   clearingRestoresDefault,
@@ -255,12 +253,9 @@ export function SlotPicker({
     slot.capability === 'chat' ? chatProviders : providersFor(view, slot.capability);
   const providerOnly = PROVIDER_ONLY_CAPABILITIES.includes(slot.capability);
   const chat = slot.capability === 'chat';
-  const manageSection =
-    chat && chatSetupSection(view) === 'token-plan'
-      ? 'token-plan'
-      : settingsSections(view).modelServices.length
-        ? 'model-services'
-        : undefined;
+  const manageSection = settingsSections(view).modelServices.length
+    ? ('model-services' as const)
+    : undefined;
   const text = lineText(view, slot, t);
   const description = slotDescription(t, slot.slot);
 
@@ -435,13 +430,7 @@ export function SlotPicker({
         )}
 
         {providers.length === 0 && keyless.length === 0 && (
-          <p className="px-2 py-2 text-xs text-muted-foreground">
-            {t(
-              manageSection === 'token-plan'
-                ? 'settings.noModelsAvailable'
-                : `${MS}.picker.noProviders`,
-            )}
-          </p>
+          <p className="px-2 py-2 text-xs text-muted-foreground">{t(`${MS}.picker.noProviders`)}</p>
         )}
 
         {providerOnly && providers.length > 0 && (
@@ -499,11 +488,9 @@ export function SlotPicker({
                     </Row>
                   );
                 })}
-                {chat &&
-                  models.length === 0 &&
-                  !isServerAccount(provider.capabilities.chat?.registryId ?? provider.preset) && (
-                    <TypedModel providerId={provider.id} onUse={pick} disabled={!!busy} t={t} />
-                  )}
+                {chat && models.length === 0 && (
+                  <TypedModel providerId={provider.id} onUse={pick} disabled={!!busy} t={t} />
+                )}
               </div>
             );
           })}
@@ -646,11 +633,7 @@ export function SlotPicker({
                 onClick={() => onManageProviders(manageSection)}
                 className="font-medium text-primary underline-offset-2 hover:underline"
               >
-                {t(
-                  manageSection === 'token-plan'
-                    ? 'settings.tokenPlan.nav'
-                    : `${MS}.picker.manageProviders`,
-                )}
+                {t(`${MS}.picker.manageProviders`)}
               </button>
             )}
           </span>

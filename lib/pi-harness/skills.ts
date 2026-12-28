@@ -267,8 +267,13 @@ async function loadSkillFromFile(
     return { skill: null, diagnostics };
   }
 
+  // Pi 1.12: a plain `.md` file is only a candidate. It is a skill when it
+  // declares a description; a parse failure or a missing description is a
+  // warning only for a declared `SKILL.md`.
+  const isDeclaredSkill = basenameEnvPath(filePath) === 'SKILL.md';
   const parsed = parseFrontmatter<SkillFrontmatter>(rawContent.value);
   if (!parsed.ok) {
+    if (!isDeclaredSkill) return { skill: null, diagnostics };
     diagnostics.push({
       type: 'warning',
       code: 'parse_failed',
@@ -283,6 +288,8 @@ async function loadSkillFromFile(
   const parentDirName = basenameEnvPath(skillDir);
   const description =
     typeof frontmatter.description === 'string' ? frontmatter.description : undefined;
+  const hasDescription = !!description && description.trim() !== '';
+  if (!isDeclaredSkill && !hasDescription) return { skill: null, diagnostics };
 
   for (const error of validateDescription(description)) {
     diagnostics.push({ type: 'warning', code: 'invalid_metadata', message: error, path: filePath });
@@ -290,30 +297,53 @@ async function loadSkillFromFile(
 
   const frontmatterName = typeof frontmatter.name === 'string' ? frontmatter.name : undefined;
   const name = frontmatterName || parentDirName;
-  for (const error of validateName(name, parentDirName)) {
+  for (const error of validateName(name)) {
     diagnostics.push({ type: 'warning', code: 'invalid_metadata', message: error, path: filePath });
   }
 
-  if (!description || description.trim() === '') {
+  if (!hasDescription) {
     return { skill: null, diagnostics };
   }
 
   return {
     skill: {
       name,
-      description,
+      description: description!,
       content: body,
       filePath,
+      baseDir: skillDir,
+      ...specFields(frontmatter),
       disableModelInvocation: frontmatter['disable-model-invocation'] === true,
     },
     diagnostics,
   };
 }
 
-function validateName(name: string, parentDirName: string): string[] {
+/**
+ * The optional Agent Skills fields a skill declares (agentskills.io): its
+ * license, its environment needs and free-form metadata. `allowed-tools` is
+ * parsed by the spec as experimental and, as in Pi 1.12, not read.
+ */
+function specFields(
+  frontmatter: SkillFrontmatter,
+): Pick<Skill, 'license' | 'compatibility' | 'metadata'> {
+  const fields: Pick<Skill, 'license' | 'compatibility' | 'metadata'> = {};
+  if (typeof frontmatter.license === 'string' && frontmatter.license.trim())
+    fields.license = frontmatter.license.trim();
+  if (typeof frontmatter.compatibility === 'string' && frontmatter.compatibility.trim())
+    fields.compatibility = frontmatter.compatibility.trim();
+  const metadata = frontmatter.metadata;
+  if (metadata && typeof metadata === 'object' && !Array.isArray(metadata))
+    fields.metadata = metadata as Record<string, unknown>;
+  return fields;
+}
+
+/**
+ * Validate a skill name per the Agent Skills spec. As in Pi 1.12 a name that
+ * differs from its directory is not a warning: the frontmatter name wins.
+ */
+function validateName(name: string): string[] {
   const errors: string[] = [];
-  if (name !== parentDirName)
-    errors.push(`name "${name}" does not match parent directory "${parentDirName}"`);
   if (name.length > MAX_NAME_LENGTH)
     errors.push(`name exceeds ${MAX_NAME_LENGTH} characters (${name.length})`);
   if (!/^[a-z0-9-]+$/.test(name)) {

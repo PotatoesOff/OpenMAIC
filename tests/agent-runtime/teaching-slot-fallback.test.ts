@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { MockLanguageModelV3, simulateReadableStream } from 'ai/test';
-import { APICallError } from 'ai';
+import { MockLanguageModelV3, simulateReadableStream } from '@/tests/helpers/mock-model';
+import { APICallError } from '@/lib/ai/core';
 
 vi.mock('server-only', () => ({}));
 const mocks = vi.hoisted(() => ({ lookupSlot: vi.fn(), slotLanguageModel: vi.fn() }));

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MockLanguageModelV3, convertArrayToReadableStream } from 'ai/test';
+import { MockLanguageModelV3, convertArrayToReadableStream } from '@/tests/helpers/mock-model';
 
 /**
  * #1003: the PBL v2 runtime reaches the model only through the shared entry

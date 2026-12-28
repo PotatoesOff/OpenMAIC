@@ -15,7 +15,7 @@
  * import this server transport themselves; every server caller injects it
  * through the config's `fetchImpl`.
  */
-import { APICallError } from 'ai';
+import { APICallError } from '@/lib/ai/core';
 import { isAbortError } from '@openmaic/generation';
 
 import {

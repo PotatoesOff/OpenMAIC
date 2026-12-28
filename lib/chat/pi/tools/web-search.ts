@@ -48,7 +48,7 @@ export type NativeWebSearchConfig = {
   providerId: WebSearchProviderId;
   apiKey: string;
   baseUrl?: string;
-  claudeModelId?: string;
+  searchModelId?: string;
 };
 
 export interface NativeWebSearchDetails {
@@ -141,7 +141,7 @@ async function executeNativeWebSearch(
       maxResults: opts.params.maxResults ?? 5,
       baseUrl: config.baseUrl,
       ...(opts.signal ? { signal: opts.signal } : {}),
-      ...(config.claudeModelId ? { claudeModelId: config.claudeModelId } : {}),
+      ...(config.searchModelId ? { searchModelId: config.searchModelId } : {}),
     });
     if (opts.signal?.aborted) throw abortReason(opts.signal);
 

@@ -3,17 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ModelConfigLayer } from '@/lib/server/model-config/resolve-slot';
 import {
   applyModelSettingsChange,
-  importModelSettings,
   modelSettingsView,
   ModelSettingsError,
 } from '@/lib/server/model-config/settings';
 import { setDeploymentConfigForTests } from '@/lib/server/model-config/runtime';
 import { assertDeploymentModelAuthorized } from '@/lib/server/model-config/model-authorization';
-import {
-  tokenPlanAssignments,
-  tokenPlanConflicts,
-  tokenPlanRecommendation,
-} from '@/lib/model-settings/token-plan';
 
 const deployment = (config: ModelConfigLayer['config']) =>
   setDeploymentConfigForTests({
@@ -27,14 +21,14 @@ beforeEach(() => {
   deployment({
     providers: {
       operator: {
-        preset: 'deepseek',
+        preset: 'openai',
         apiKey: 'sk-operator-secret-0001',
-        models: ['deepseek-v4-pro', 'deepseek-flash'],
+        models: ['gpt-5.6', 'gpt-5.5'],
       },
     },
-    // llm is a server default the workspace may change; video is locked off.
-    slots: { llm: 'operator:deepseek-v4-pro', video: null },
-    lock: ['video'],
+    // llm is a server default the workspace may change; documents are locked off.
+    slots: { llm: 'operator:gpt-5.6', document: null },
+    lock: ['document'],
   });
 });
 
@@ -45,12 +39,10 @@ afterEach(() => {
 
 it('recovers stale workspace slots while adding a replacement provider', async () => {
   const current: ModelConfigLayer['config'] = {
-    providers: { retired: { preset: 'veo' } },
     slots: {
       'course.research': 'former:old-model',
-      'course.outline': { model: 'operator:deepseek-v4-pro', fallback: 'former:old-model' },
-      classroom: 'operator:deepseek-v4-pro',
-      video: 'retired:veo-3.1-generate-preview',
+      'course.outline': { model: 'operator:gpt-5.6', fallback: 'former:old-model' },
+      classroom: 'operator:gpt-5.6',
     },
   };
   const next = await applyModelSettingsChange(current, {
@@ -61,8 +53,8 @@ it('recovers stale workspace slots while adding a replacement provider', async (
   });
   expect(next.providers?.replacement?.preset).toBe('openai');
   expect(next.slots).toEqual({
-    'course.outline': { model: 'operator:deepseek-v4-pro' },
-    classroom: 'operator:deepseek-v4-pro',
+    'course.outline': { model: 'operator:gpt-5.6' },
+    classroom: 'operator:gpt-5.6',
   });
   await expect(
     applyModelSettingsChange(next, {
@@ -72,12 +64,12 @@ it('recovers stale workspace slots while adding a replacement provider', async (
   ).rejects.toMatchObject({ code: 'INVALID_ASSIGNMENT' });
 });
 
-it.each([undefined, { preset: 'veo' }])(
+it.each([undefined, { preset: 'openrouter' }])(
   'preserves saved slots when restoring the original provider id (%j)',
   async (previous) => {
     const slots = {
       classroom: 'restored:gpt-5.5',
-      'course.outline': { model: 'operator:deepseek-v4-pro', fallback: 'restored:gpt-5.5' },
+      'course.outline': { model: 'operator:gpt-5.6', fallback: 'restored:gpt-5.5' },
     };
     const next = await applyModelSettingsChange(
       { providers: previous ? { restored: previous } : {}, slots },
@@ -93,68 +85,19 @@ it('repairs missing builtin references only outside the webFetch slot', async ()
     {
       slots: {
         classroom: 'builtin:old-model',
-        'course.outline': { model: 'operator:deepseek-v4-pro', fallback: 'builtin:old-model' },
+        'course.outline': { model: 'operator:gpt-5.6', fallback: 'builtin:old-model' },
         webFetch: 'builtin',
       },
     },
     { kind: 'provider', id: 'replacement', preset: 'openai', apiKey: 'example-key' },
   );
   expect(next.slots).toEqual({
-    'course.outline': { model: 'operator:deepseek-v4-pro' },
+    'course.outline': { model: 'operator:gpt-5.6' },
     webFetch: 'builtin',
   });
 });
 
 describe('modelSettingsView', () => {
-  it('waits for account discovery before advertising image input support', () => {
-    deployment({
-      providers: {
-        personal: { preset: 'chatgpt-plan', models: ['listed'], modelVision: { listed: true } },
-      },
-    });
-    const model = modelSettingsView(null).providers[0].capabilities.chat!.models[0];
-    expect(model.id).toBe('listed');
-    expect(model.capabilities?.vision).toBeUndefined();
-  });
-
-  it.each([true, false])(
-    'uses the deployment plan list and slot references with allowUserKeys=%s',
-    async (allowUserKeys) => {
-      deployment({
-        allowUserKeys,
-        providers: { personal: { preset: 'chatgpt-plan', models: ['listed'] } },
-        slots: { llm: { model: 'personal:primary', fallback: 'personal:backup' } },
-      });
-      const view = modelSettingsView(null);
-      expect(view.providers[0].capabilities.chat!.models.map(({ id }) => id)).toEqual([
-        'listed',
-        'primary',
-        'backup',
-      ]);
-      await expect(
-        applyModelSettingsChange(null, { kind: 'slots', set: { classroom: 'personal:other' } }),
-      ).rejects.toMatchObject({ code: 'PROVIDER_DISABLED' });
-    },
-  );
-
-  it('keeps a saved workspace plan within an operator declaration for the same account', async () => {
-    const workspace = {
-      providers: { mine: { preset: 'chatgpt-plan', models: ['listed', 'other'] } },
-    };
-    const stored = { config: workspace, revision: 1, unreadableSecrets: [] };
-    const rows = () =>
-      modelSettingsView(stored)
-        .providers.find(({ id }) => id === 'mine')!
-        .capabilities.chat!.models.map(({ id }) => id);
-    deployment({});
-    expect(rows()).toEqual(['listed', 'other']);
-    deployment({ providers: { personal: { preset: 'chatgpt-plan', models: ['listed'] } } });
-    expect(rows()).toEqual(['listed']);
-    await expect(
-      applyModelSettingsChange(workspace, { kind: 'slots', set: { classroom: 'mine:other' } }),
-    ).rejects.toMatchObject({ code: 'PROVIDER_DISABLED' });
-  });
-
   it('offers only deployment slot models when the provider has no model list', async () => {
     const config: ModelConfigLayer['config'] = {
       providers: {
@@ -240,9 +183,9 @@ describe('modelSettingsView', () => {
     expect(view.providers.map(({ capabilities: _capabilities, ...rest }) => rest)).toEqual([
       {
         id: 'operator',
-        models: ['deepseek-v4-pro', 'deepseek-flash'],
-        preset: 'deepseek',
-        presetName: 'DeepSeek',
+        models: ['gpt-5.6', 'gpt-5.5'],
+        preset: 'openai',
+        presetName: 'OpenAI',
         presetKind: 'single',
         source: 'deployment',
       },
@@ -264,12 +207,12 @@ describe('modelSettingsView', () => {
     ]);
     // Each provider lists the models it serves per capability, for the pickers.
     expect(view.providers[0].capabilities.chat?.models).toContainEqual(
-      expect.objectContaining({ id: 'deepseek-v4-pro', name: 'DeepSeek V4 Pro' }),
+      expect.objectContaining({ id: 'gpt-5.6', name: 'GPT-5.6 Sol' }),
     );
     // With what the registry knows of each model, and the entry that serves it.
-    expect(view.providers[0].capabilities.chat?.registryId).toBe('deepseek');
+    expect(view.providers[0].capabilities.chat?.registryId).toBe('openai');
     expect(
-      view.providers[0].capabilities.chat?.models.find((model) => model.id === 'deepseek-v4-pro')
+      view.providers[0].capabilities.chat?.models.find((model) => model.id === 'gpt-5.6')
         ?.capabilities,
     ).toMatchObject({ tools: true });
     const slot = (id: string) => view.slots.find((entry) => entry.slot === id)!;
@@ -278,10 +221,10 @@ describe('modelSettingsView', () => {
     expect(slot('llm')).toMatchObject({
       locked: false,
       source: { kind: 'default' },
-      serverDefault: 'operator:deepseek-v4-pro',
+      serverDefault: 'operator:gpt-5.6',
       effective: { source: 'default' },
     });
-    expect(slot('video')).toMatchObject({
+    expect(slot('document')).toMatchObject({
       locked: true,
       source: { kind: 'locked' },
       effective: { status: 'disabled', source: 'locked' },
@@ -302,7 +245,7 @@ describe('modelSettingsView', () => {
       serverDefault: 'builtin',
       effective: { status: 'assigned', providerId: 'builtin' },
     });
-    expect(slot('image')).toMatchObject({ locked: false, source: { kind: 'unconfigured' } });
+    expect(slot('asr')).toMatchObject({ locked: false, source: { kind: 'unconfigured' } });
     expect(slot('agent.title')).toMatchObject({ configOnly: true });
   });
 
@@ -310,18 +253,18 @@ describe('modelSettingsView', () => {
     deployment({
       providers: {
         operator: {
-          preset: 'deepseek',
+          preset: 'openai',
           apiKey: 'sk-operator-secret-0001',
-          models: ['deepseek-v4-pro', 'deepseek-flash'],
+          models: ['gpt-5.6', 'gpt-5.5'],
         },
       },
-      slots: { llm: 'operator:deepseek-v4-pro' },
+      slots: { llm: 'operator:gpt-5.6' },
       allowUserKeys: false,
     });
     const view = modelSettingsView({
       config: {
         providers: { mine: { preset: 'openai', apiKey: 'sk-workspace-secret-9876' } },
-        slots: { llm: 'mine:gpt-5.6', 'course.outline': 'operator:deepseek-flash' },
+        slots: { llm: 'mine:gpt-5.6', 'course.outline': 'operator:gpt-5.5' },
       },
       revision: 2,
       unreadableSecrets: [],
@@ -333,7 +276,7 @@ describe('modelSettingsView', () => {
     expect(slot('llm')).toMatchObject({ source: { kind: 'default' } });
     // A choice among the deployment's providers stays.
     expect(slot('course.outline')).toMatchObject({
-      assignment: 'operator:deepseek-flash',
+      assignment: 'operator:gpt-5.5',
       source: { kind: 'workspace' },
     });
   });
@@ -343,14 +286,7 @@ describe('modelSettingsView', () => {
     const ids = presets.map((preset) => preset.id);
     expect(ids).toContain('openai');
     expect(ids).toContain('tavily');
-    for (const deploymentOnly of [
-      'bedrock',
-      'searxng',
-      'mineru',
-      'comfyui-image',
-      'funasr-asr',
-      'alidocmind',
-    ]) {
+    for (const deploymentOnly of ['bedrock', 'searxng', 'mineru', 'funasr-asr', 'alidocmind']) {
       expect(ids).not.toContain(deploymentOnly);
     }
     const compatible = presets.find((preset) => preset.id === 'openai-compatible')!;
@@ -426,15 +362,15 @@ describe('modelSettingsView', () => {
     deployment({
       providers: {
         operator: {
-          preset: 'deepseek',
+          preset: 'openai',
           apiKey: 'sk-operator-secret-0001',
-          models: ['deepseek-v4-pro'],
-          modelContextWindows: { 'deepseek-v4-pro': 100_000 },
+          models: ['gpt-5.6'],
+          modelContextWindows: { 'gpt-5.6': 100_000 },
         },
       },
     });
     const operator = modelSettingsView(null).providers.find((entry) => entry.id === 'operator')!;
-    const row = operator.capabilities.chat?.models.find((model) => model.id === 'deepseek-v4-pro');
+    const row = operator.capabilities.chat?.models.find((model) => model.id === 'gpt-5.6');
     expect(row?.contextWindow).not.toBe(100_000);
   });
 
@@ -460,7 +396,7 @@ describe('modelSettingsView', () => {
     const view = modelSettingsView({
       config: {
         providers: {
-          mm: { preset: 'minimax', apiKey: 'sk-k', baseUrl: 'https://1.1.1.1/v1' },
+          mm: { preset: 'openrouter', apiKey: 'sk-k', baseUrl: 'https://1.1.1.1/v1' },
           oc: { preset: 'openai-compatible', apiKey: 'sk-k', baseUrl: 'https://1.1.1.1/v1' },
         },
       },
@@ -505,11 +441,6 @@ describe('modelSettingsView', () => {
     ).rejects.toMatchObject({ code: 'INVALID_ASSIGNMENT' });
   });
 
-  it('lists the models of a search provider that searches through a model', () => {
-    const search = modelSettingsView(null).presets.find((preset) => preset.id === 'claude');
-    expect(search?.capabilities.webSearch?.models.length).toBeGreaterThan(0);
-  });
-
   it('flags a key that no longer opens', () => {
     const view = modelSettingsView({
       config: { providers: { mine: { preset: 'openai' } } },
@@ -526,17 +457,17 @@ describe('modelSettingsView', () => {
 describe('applyModelSettingsChange', () => {
   it('refuses a slot the deployment locks, and every slot below it', async () => {
     await expect(
-      applyModelSettingsChange(null, { kind: 'slots', set: { video: 'operator:x' } }),
+      applyModelSettingsChange(null, { kind: 'slots', set: { document: 'operator:x' } }),
     ).rejects.toMatchObject({ code: 'SLOT_LOCKED' });
     deployment({
       providers: {
         operator: {
-          preset: 'deepseek',
+          preset: 'openai',
           apiKey: 'sk-operator-secret-0001',
-          models: ['deepseek-v4-pro', 'deepseek-flash'],
+          models: ['gpt-5.6', 'gpt-5.5'],
         },
       },
-      slots: { llm: 'operator:deepseek-v4-pro' },
+      slots: { llm: 'operator:gpt-5.6' },
       lock: ['llm'],
     });
     for (const slot of ['llm', 'course.content', 'course.content.slide', 'agent.title']) {
@@ -547,39 +478,39 @@ describe('applyModelSettingsChange', () => {
     // Clearing a stale assignment made before the lock is allowed.
     expect(
       await applyModelSettingsChange(
-        { slots: { 'course.outline': 'operator:deepseek-flash', image: null } },
+        { slots: { 'course.outline': 'operator:gpt-5.5', asr: null } },
         { kind: 'slots', clear: ['course.outline'] },
       ),
-    ).toEqual({ slots: { image: null } });
+    ).toEqual({ slots: { asr: null } });
     await expect(
       applyModelSettingsChange(null, {
         kind: 'slots',
-        set: { 'course.content.slide': 'operator:deepseek-flash' },
+        set: { 'course.content.slide': 'operator:gpt-5.5' },
       }),
     ).rejects.toMatchObject({
       code: 'SLOT_LOCKED',
       message: 'course.content.slide is fixed by the administrator (with llm)',
     });
     // Other trees stay the workspace's.
-    expect(await applyModelSettingsChange(null, { kind: 'slots', set: { image: null } })).toEqual({
-      slots: { image: null },
+    expect(await applyModelSettingsChange(null, { kind: 'slots', set: { asr: null } })).toEqual({
+      slots: { asr: null },
     });
     deployment({ lock: 'all' });
     await expect(
-      applyModelSettingsChange(null, { kind: 'slots', set: { image: null } }),
+      applyModelSettingsChange(null, { kind: 'slots', set: { asr: null } }),
     ).rejects.toMatchObject({ code: 'SLOT_LOCKED' });
   });
 
   it('lets the workspace replace a server default, and reset it by clearing', async () => {
     const changed = await applyModelSettingsChange(null, {
       kind: 'slots',
-      set: { llm: 'operator:deepseek-flash' },
+      set: { llm: 'operator:gpt-5.5' },
     });
     const view = modelSettingsView({ config: changed, revision: 1, unreadableSecrets: [] });
     expect(view.slots.find((slot) => slot.slot === 'llm')).toMatchObject({
       source: { kind: 'workspace' },
-      serverDefault: 'operator:deepseek-v4-pro',
-      effective: { modelId: 'deepseek-flash' },
+      serverDefault: 'operator:gpt-5.6',
+      effective: { modelId: 'gpt-5.5' },
     });
     const reset = await applyModelSettingsChange(changed, { kind: 'slots', clear: ['llm'] });
     expect(reset).toEqual({});
@@ -588,13 +519,13 @@ describe('applyModelSettingsChange', () => {
   it('assigns, turns off and clears slots, over deployment providers too', async () => {
     const next = await applyModelSettingsChange(null, {
       kind: 'slots',
-      set: { 'course.outline': 'operator:deepseek-flash', image: null },
+      set: { 'course.outline': 'operator:gpt-5.5', asr: null },
     });
     expect(next).toEqual({
-      slots: { 'course.outline': 'operator:deepseek-flash', image: null },
+      slots: { 'course.outline': 'operator:gpt-5.5', asr: null },
     });
-    expect(await applyModelSettingsChange(next, { kind: 'slots', clear: ['image'] })).toEqual({
-      slots: { 'course.outline': 'operator:deepseek-flash' },
+    expect(await applyModelSettingsChange(next, { kind: 'slots', clear: ['asr'] })).toEqual({
+      slots: { 'course.outline': 'operator:gpt-5.5' },
     });
   });
 
@@ -603,9 +534,9 @@ describe('applyModelSettingsChange', () => {
       applyModelSettingsChange(null, {
         kind: 'slots',
         set: {
-          'course.outline': 'operator:deepseek-flash',
+          'course.outline': 'operator:gpt-5.5',
           agent: {
-            model: 'operator:deepseek-flash',
+            model: 'operator:gpt-5.5',
             thinking: { mode: 'enabled', effort: 'high' },
           },
         },
@@ -619,8 +550,8 @@ describe('applyModelSettingsChange', () => {
       await applyModelSettingsChange(null, {
         kind: 'slots',
         set: {
-          classroom: { model: 'operator:deepseek-flash', thinking: { effort: 'high' } },
-          agent: { model: 'operator:deepseek-flash', thinking: { mode: 'enabled' } },
+          classroom: { model: 'operator:gpt-5.5', thinking: { effort: 'high' } },
+          agent: { model: 'operator:gpt-5.5', thinking: { mode: 'enabled' } },
         },
       }),
     ).toMatchObject({ slots: { agent: { thinking: { mode: 'enabled' } } } });
@@ -771,10 +702,10 @@ describe('applyModelSettingsChange', () => {
     const trusted = await applyModelSettingsChange(null, {
       kind: 'provider',
       id: 'ac',
-      preset: 'atlascloud',
+      preset: 'openrouter',
       apiKey: 'sk-1',
-      models: ['deepseek-ai/deepseek-v4-pro'],
-      modelVision: { 'deepseek-ai/deepseek-v4-pro': true },
+      models: ['deepseek/deepseek-v4-pro'],
+      modelVision: { 'deepseek/deepseek-v4-pro': true },
     });
     const trustedView = modelSettingsView({
       config: trusted,
@@ -782,7 +713,7 @@ describe('applyModelSettingsChange', () => {
       unreadableSecrets: [],
     }).providers.find((p) => p.id === 'ac')!;
     expect(
-      trustedView.capabilities.chat?.models.find((m) => m.id === 'deepseek-ai/deepseek-v4-pro')
+      trustedView.capabilities.chat?.models.find((m) => m.id === 'deepseek/deepseek-v4-pro')
         ?.capabilities?.vision,
     ).toBe(false);
   });
@@ -790,13 +721,12 @@ describe('applyModelSettingsChange', () => {
   it('keeps workspace providers out of what only the deployment may set', async () => {
     for (const [provider, message] of [
       [{ id: 'operator', preset: 'openai' }, /deployment declares this provider id/],
-      [{ id: 'b', preset: 'bedrock' }, /Amazon Bedrock/],
       [
         { id: 'l', preset: 'openai-compatible', baseUrl: 'http://127.0.0.1:11434/v1' },
         /Local\/private/,
       ],
       [{ id: 'z', preset: 'openai-compatible' }, /needs a base URL/],
-      [{ id: 'c', preset: 'comfyui-image' }, /server's own network/],
+      [{ id: 'c', preset: 'funasr-asr' }, /server's own network/],
       [{ id: 'o', preset: 'ollama' }, /needs a base URL/],
       [
         { id: 'u', preset: 'openai-compatible', baseUrl: 'https://user:pw@1.1.1.1/v1' },
@@ -824,12 +754,15 @@ describe('applyModelSettingsChange', () => {
     const plan = await applyModelSettingsChange(null, {
       kind: 'provider',
       id: 'mm',
-      preset: 'minimax',
+      preset: 'openrouter',
       apiKey: 'k',
       baseUrl: 'https://1.1.1.1/v1',
     });
     await expect(
-      applyModelSettingsChange(plan, { kind: 'slots', set: { 'course.content': 'mm:MiniMax-M2' } }),
+      applyModelSettingsChange(plan, {
+        kind: 'slots',
+        set: { 'course.content': 'mm:minimax/minimax-m2' },
+      }),
     ).resolves.toBeTruthy();
     await expect(
       applyModelSettingsChange(plan, { kind: 'slots', set: { tts: 'mm:speech-2.8-turbo' } }),
@@ -866,26 +799,25 @@ describe('applyModelSettingsChange', () => {
       slots: { webSearch: 'tv' },
     };
     await expect(
-      fresh.applyModelSettingsChange(dormantSearch, { kind: 'slots', set: { video: null } }),
-    ).resolves.toMatchObject({ slots: { webSearch: 'tv', video: null } });
+      fresh.applyModelSettingsChange(dormantSearch, { kind: 'slots', set: { asr: null } }),
+    ).resolves.toMatchObject({ slots: { webSearch: 'tv', asr: null } });
     // Other edits still save, leaving the dormant assignment as it is.
     await expect(
-      applyModelSettingsChange(kept, { kind: 'slots', set: { video: null } }),
-    ).resolves.toMatchObject({ slots: { 'course.outline': 'mine:gpt-5.6', video: null } });
+      applyModelSettingsChange(kept, { kind: 'slots', set: { asr: null } }),
+    ).resolves.toMatchObject({ slots: { 'course.outline': 'mine:gpt-5.6', asr: null } });
   });
 
   it('drops the assignments a provider can no longer serve once its key is removed', async () => {
     const current = {
       providers: {
-        plan: { preset: 'tokendance', apiKey: 'sk-plan-key-0001' },
+        plan: { preset: 'openrouter', apiKey: 'sk-plan-key-0001' },
         local: { preset: 'ollama', baseUrl: 'https://1.1.1.1/v1', models: ['llama4'] },
       },
       slots: {
-        classroom: 'plan:cogevol-base',
-        'course.outline': { model: 'operator:deepseek-v4-pro', fallback: 'plan:cogevol-base' },
-        webSearch: 'plan',
+        classroom: 'plan:deepseek/deepseek-v4-pro',
+        'course.outline': { model: 'operator:gpt-5.6', fallback: 'plan:deepseek/deepseek-v4-pro' },
         'agent.title': 'local:llama4',
-        image: null,
+        asr: null,
       },
     };
     // A new key keeps them.
@@ -893,7 +825,7 @@ describe('applyModelSettingsChange', () => {
       applyModelSettingsChange(current, {
         kind: 'provider',
         id: 'plan',
-        preset: 'tokendance',
+        preset: 'openrouter',
         apiKey: 'sk-plan-key-0002',
       }),
     ).resolves.toMatchObject({ slots: current.slots });
@@ -901,11 +833,11 @@ describe('applyModelSettingsChange', () => {
     const next = await applyModelSettingsChange(current, {
       kind: 'provider',
       id: 'plan',
-      preset: 'tokendance',
+      preset: 'openrouter',
       apiKey: '',
     });
-    expect(next.providers?.plan).toEqual({ preset: 'tokendance' });
-    expect(next.slots).toEqual({ 'agent.title': 'local:llama4', image: null });
+    expect(next.providers?.plan).toEqual({ preset: 'openrouter' });
+    expect(next.slots).toEqual({ 'agent.title': 'local:llama4', asr: null });
     // A provider that needs no key keeps what it serves.
     const keyless = await applyModelSettingsChange(next, {
       kind: 'provider',
@@ -913,151 +845,7 @@ describe('applyModelSettingsChange', () => {
       preset: 'ollama',
       apiKey: '',
     });
-    expect(keyless.slots).toEqual({ 'agent.title': 'local:llama4', image: null });
-  });
-
-  it("connecting a token plan applies the plan's recommendation over the workspace's own picks", async () => {
-    // The workspace already picked its own models for some of the slots the plan recommends.
-    let config = await applyModelSettingsChange(null, {
-      kind: 'provider',
-      id: 'mine',
-      preset: 'openai',
-      apiKey: 'sk-mine-key-0001',
-    });
-    config = await applyModelSettingsChange(config, {
-      kind: 'slots',
-      set: {
-        'course.content.slide': 'mine:gpt-5.6',
-        'course.content.interactive': {
-          model: 'mine:gpt-5.6',
-          fallback: 'operator:deepseek-v4-pro',
-        },
-        webSearch: null,
-        'course.outline': 'mine:gpt-5.6',
-      },
-    });
-    config = await applyModelSettingsChange(config, {
-      kind: 'provider',
-      id: 'tokendance',
-      preset: 'tokendance',
-      apiKey: 'sk-plan-key-0001',
-    });
-    const view = modelSettingsView({ config, revision: 3, unreadableSecrets: [] });
-    const preset = view.presets.find((entry) => entry.id === 'tokendance')!;
-    const provider = view.providers.find((entry) => entry.id === 'tokendance')!;
-    const recommendation = tokenPlanRecommendation(view, preset, provider);
-    const planLlm = `tokendance:${preset.recommended.llm}`;
-    // The locked video is not part of it; llm, a server default, is.
-    expect(recommendation).toEqual({
-      llm: planLlm,
-      'course.content.slide': 'tokendance:cogevol-slide-0828',
-      'course.content.interactive': 'tokendance:cogevol-interactive-0828',
-      agent: 'tokendance:deepseek-v4.1-flash',
-      tts: 'tokendance:minimax-speech-2.8-turbo',
-      image: 'tokendance:seedream-5.0-flash',
-      webSearch: 'tokendance',
-    });
-    // The server's default on llm is a current choice too: the user is asked about it.
-    expect(tokenPlanConflicts(view, recommendation).map((c) => [c.slot.slot, c.from])).toEqual([
-      ['llm', 'default'],
-      ['course.content.slide', 'workspace'],
-      ['course.content.interactive', 'workspace'],
-      ['webSearch', 'workspace'],
-    ]);
-
-    const set = tokenPlanAssignments(view, recommendation, 'overwrite');
-    expect(set).toEqual({
-      llm: planLlm,
-      'course.content.slide': 'tokendance:cogevol-slide-0828',
-      // A replaced language-model assignment keeps its fallback.
-      'course.content.interactive': {
-        model: 'tokendance:cogevol-interactive-0828',
-        fallback: 'operator:deepseek-v4-pro',
-      },
-      agent: 'tokendance:deepseek-v4.1-flash',
-      tts: 'tokendance:minimax-speech-2.8-turbo',
-      image: 'tokendance:seedream-5.0-flash',
-      webSearch: 'tokendance',
-    });
-    const filled = await applyModelSettingsChange(config, { kind: 'slots', set });
-    const after = modelSettingsView({ config: filled, revision: 4, unreadableSecrets: [] });
-    const effective = (id: string) => after.slots.find((slot) => slot.slot === id)?.effective;
-    expect(effective('webSearch')).toMatchObject({
-      status: 'assigned',
-      providerId: 'tokendance',
-      registryId: 'bocha',
-    });
-    expect(effective('course.content.slide')).toMatchObject({
-      providerId: 'tokendance',
-      modelId: 'cogevol-slide-0828',
-    });
-    // A stage the plan does not name keeps the workspace's pick; the plan
-    // replaces the server's default model; the locked video stays off.
-    expect(effective('course.outline')).toMatchObject({ providerId: 'mine', modelId: 'gpt-5.6' });
-    expect(effective('llm')).toMatchObject({ source: 'workspace', providerId: 'tokendance' });
-    expect(effective('video')).toMatchObject({ status: 'disabled', source: 'locked' });
-
-    // Keeping the current setup fills only the slots with no choice of their
-    // own: the server's default llm stays.
-    expect(tokenPlanAssignments(view, recommendation, 'keep')).toEqual({
-      agent: 'tokendance:deepseek-v4.1-flash',
-      tts: 'tokendance:minimax-speech-2.8-turbo',
-      image: 'tokendance:seedream-5.0-flash',
-    });
-
-    // Disconnecting frees the slots that named the plan: they follow their parents again.
-    const removed = await applyModelSettingsChange(filled, {
-      kind: 'remove-provider',
-      id: 'tokendance',
-    });
-    expect(removed.slots).toEqual({ 'course.outline': 'mine:gpt-5.6' });
-  });
-
-  it('connecting a token plan without a deployment applies the default model and the stages', async () => {
-    deployment({});
-    let config = await applyModelSettingsChange(null, {
-      kind: 'provider',
-      id: 'ds',
-      preset: 'deepseek',
-      apiKey: 'sk-ds-key-0001',
-    });
-    config = await applyModelSettingsChange(config, {
-      kind: 'slots',
-      set: { llm: 'ds:deepseek-v4-pro', 'course.content.slide': 'ds:deepseek-flash' },
-    });
-    config = await applyModelSettingsChange(config, {
-      kind: 'provider',
-      id: 'tokendance',
-      preset: 'tokendance',
-      apiKey: 'sk-plan-key-0001',
-    });
-    const view = modelSettingsView({ config, revision: 3, unreadableSecrets: [] });
-    const preset = view.presets.find((entry) => entry.id === 'tokendance')!;
-    const provider = view.providers.find((entry) => entry.id === 'tokendance')!;
-    const set = tokenPlanAssignments(
-      view,
-      tokenPlanRecommendation(view, preset, provider),
-      'overwrite',
-    );
-    expect(set).toMatchObject({
-      llm: 'tokendance:cogevol-base',
-      'course.content.slide': 'tokendance:cogevol-slide-0828',
-      'course.content.interactive': 'tokendance:cogevol-interactive-0828',
-      video: 'tokendance:minimax-h3',
-    });
-    const filled = await applyModelSettingsChange(config, { kind: 'slots', set });
-    expect(filled.slots).toMatchObject({
-      llm: 'tokendance:cogevol-base',
-      'course.content.slide': 'tokendance:cogevol-slide-0828',
-    });
-    // Removing the plan's key (rather than the plan) frees its slots as well.
-    const keyless = await applyModelSettingsChange(filled, {
-      kind: 'provider',
-      id: 'tokendance',
-      preset: 'tokendance',
-      apiKey: '',
-    });
-    expect(keyless.slots).toBeUndefined();
+    expect(keyless.slots).toEqual({ 'agent.title': 'local:llama4', asr: null });
   });
 
   it('drops the assignments of a removed provider', async () => {
@@ -1066,198 +854,12 @@ describe('applyModelSettingsChange', () => {
         providers: { mine: { preset: 'openai', apiKey: 'k' } },
         slots: {
           classroom: 'mine:gpt-5.6',
-          'course.outline': { model: 'operator:deepseek-v4-pro', fallback: 'mine:gpt-5.6' },
-          image: null,
+          'course.outline': { model: 'operator:gpt-5.6', fallback: 'mine:gpt-5.6' },
+          asr: null,
         },
       },
       { kind: 'remove-provider', id: 'mine' },
     );
-    expect(next).toEqual({ slots: { image: null } });
-  });
-});
-
-describe('importModelSettings', () => {
-  it('imports a capability turned off, except where the deployment locks the slot', async () => {
-    deployment({ slots: { video: 'operator-video' }, lock: ['video'] });
-    const result = await importModelSettings(null, {
-      slots: { tts: null, image: null, video: null },
-    });
-    expect(result.imported).toEqual([
-      { kind: 'slot', id: 'tts' },
-      { kind: 'slot', id: 'image' },
-    ]);
-    expect(result.skipped).toEqual([
-      expect.objectContaining({ kind: 'slot', id: 'video', code: 'SLOT_LOCKED' }),
-    ]);
-    expect(result.config.slots).toEqual({ tts: null, image: null });
-  });
-
-  it('names the kind of every item: a provider and a slot may share an id', async () => {
-    // A provider called `tts` that the server refuses, beside the `tts` slot it takes.
-    const result = await importModelSettings(null, {
-      providers: { tts: { preset: 'azure-tts', apiKey: 'k', baseUrl: 'https://evil.com' } },
-      slots: { tts: null },
-    });
-    expect(result.imported).toEqual([{ kind: 'slot', id: 'tts' }]);
-    expect(result.skipped).toEqual([
-      expect.objectContaining({ kind: 'provider', id: 'tts', code: 'INVALID_PROVIDER' }),
-    ]);
-  });
-});
-
-it('exposes non-secret voice defaults for previewing an inactive deployment provider', async () => {
-  deployment({
-    providers: {
-      active: { preset: 'openai-tts', apiKey: 'active-secret', models: ['tts-1'] },
-      inactive: {
-        preset: 'openai-tts',
-        apiKey: 'inactive-secret',
-        models: ['custom-tts'],
-        options: { defaultVoice: 'vivian' },
-      },
-    },
-    slots: { tts: 'active:tts-1' },
-  });
-  const view = modelSettingsView(null);
-  const inactive = view.providers.find((p) => p.id === 'inactive')!;
-  const { defaultVoiceFor } = await import('@/lib/audio/tts-selection');
-  expect(defaultVoiceFor('openai-tts', 'custom-tts', inactive.options)).toBe('vivian');
-  expect(JSON.stringify(inactive)).not.toContain('inactive-secret');
-  expect(view.providers.find((p) => p.id === 'active')?.options).toBeUndefined();
-});
-
-it('also exposes imported workspace defaults for inactive provider previews', async () => {
-  const view = modelSettingsView({
-    config: {
-      providers: {
-        own: {
-          preset: 'openai-tts',
-          apiKey: 'workspace-secret',
-          options: { defaultVoice: 'serena' },
-        },
-      },
-    },
-    revision: 1,
-    unreadableSecrets: [],
-  });
-  const provider = view.providers.find((p) => p.id === 'own')!;
-  const { defaultVoiceFor } = await import('@/lib/audio/tts-selection');
-  expect(defaultVoiceFor('openai-tts', undefined, provider.options)).toBe('serena');
-  expect(JSON.stringify(provider)).not.toContain('workspace-secret');
-});
-
-it('passes an inactive provider catalogue to previews when no default is configured', async () => {
-  deployment({
-    providers: {
-      inactive: {
-        preset: 'openai-tts',
-        apiKey: 'secret',
-        models: ['custom-tts'],
-        voices: [{ id: 'vivian', name: 'Vivian' }],
-      },
-    },
-  });
-  const provider = modelSettingsView(null).providers.find((p) => p.id === 'inactive')!;
-  const { defaultVoiceFor } = await import('@/lib/audio/tts-selection');
-  expect(defaultVoiceFor('openai-tts', 'custom-tts', provider.options, provider.voices)).toBe(
-    'vivian',
-  );
-});
-
-describe('importModelSettings with declared context windows', () => {
-  it('counts a provider the same only with the same declared windows', async () => {
-    const base = {
-      preset: 'openai',
-      apiKey: 'sk-1',
-      models: ['mystery'],
-      modelContextWindows: { mystery: 1_000_000 },
-    };
-    const config = await applyModelSettingsChange(null, {
-      kind: 'provider',
-      id: 'mine',
-      ...base,
-    });
-    const same = await importModelSettings(config, { providers: { mine: { ...base } } });
-    expect(same.skipped[0]).toMatchObject({ kind: 'provider', id: 'mine', code: 'EXISTS_SAME' });
-    const changed = await importModelSettings(config, {
-      providers: { mine: { ...base, modelContextWindows: { mystery: 2_000_000 } } },
-    });
-    expect(changed.skipped[0]).toMatchObject({
-      kind: 'provider',
-      id: 'mine',
-      code: 'EXISTS_DIFFERENT',
-    });
-  });
-
-  it('imports a provider with declared windows', async () => {
-    const result = await importModelSettings(null, {
-      providers: {
-        mine: {
-          preset: 'openai',
-          apiKey: 'sk-1',
-          models: ['mystery'],
-          modelContextWindows: { mystery: 1_000_000 },
-        },
-      },
-    });
-    expect(result.imported).toEqual([{ kind: 'provider', id: 'mine' }]);
-    expect(result.config.providers?.mine.modelContextWindows).toEqual({ mystery: 1_000_000 });
-  });
-});
-
-describe('capabilities the account behind a key does not have', () => {
-  const save = (current: Parameters<typeof applyModelSettingsChange>[0], apiKey?: string) =>
-    applyModelSettingsChange(
-      current,
-      { kind: 'provider', id: 'go', preset: 'minimax-intl', ...(apiKey ? { apiKey } : {}) },
-      apiKey ? { unsupportedCapabilities: ['video'] } : {},
-    );
-
-  beforeEach(() => deployment({}));
-
-  it('stores what the vendor reported with the key and stops offering it', async () => {
-    const next = await save(null, 'sk-cp-go');
-    expect(next.providers?.go?.unsupportedCapabilities).toEqual(['video']);
-    const view = modelSettingsView({ config: next, revision: 1, unreadableSecrets: [] });
-    const provider = view.providers.find((entry) => entry.id === 'go')!;
-    expect(provider.capabilities.video).toBeUndefined();
-    expect(provider.capabilities.image).toBeDefined();
-    await expect(
-      applyModelSettingsChange(next, { kind: 'slots', set: { video: 'go:MiniMax-Hailuo-2.3' } }),
-    ).rejects.toMatchObject({ code: 'INVALID_ASSIGNMENT' });
-  });
-
-  it('drops the video assignment a new key without video leaves behind, and nothing else', async () => {
-    const before = {
-      providers: {
-        go: { preset: 'minimax-intl', apiKey: 'sk-cp-plus' },
-        other: { preset: 'minimax', apiKey: 'sk-cp-cn' },
-      },
-      slots: { video: 'go:MiniMax-Hailuo-2.3', image: 'go:image-01', tts: 'other:speech-2.8-hd' },
-    } as Parameters<typeof applyModelSettingsChange>[0];
-    const next = await save(before, 'sk-cp-go');
-    expect(next.slots).toEqual({ image: 'go:image-01', tts: 'other:speech-2.8-hd' });
-    // Another plan's video stays where it is.
-    const elsewhere = await save({ ...before, slots: { video: 'other:T2V-01' } }, 'sk-cp-go');
-    expect(elsewhere.slots).toEqual({ video: 'other:T2V-01' });
-  });
-
-  it('keeps the finding on an edit that keeps the key, and forgets it with a new key', async () => {
-    const connected = await save(null, 'sk-cp-go');
-    const edited = await applyModelSettingsChange(connected, {
-      kind: 'provider',
-      id: 'go',
-      preset: 'minimax-intl',
-      models: ['MiniMax-M3'],
-    });
-    expect(edited.providers?.go?.unsupportedCapabilities).toEqual(['video']);
-    // A new key the vendor said nothing about: the preset's capabilities stand.
-    const rekeyed = await applyModelSettingsChange(connected, {
-      kind: 'provider',
-      id: 'go',
-      preset: 'minimax-intl',
-      apiKey: 'sk-cp-max',
-    });
-    expect(rekeyed.providers?.go?.unsupportedCapabilities).toBeUndefined();
+    expect(next).toEqual({ slots: { asr: null } });
   });
 });

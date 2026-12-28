@@ -1,5 +1,4 @@
 import { authorizeMediaModel } from '@/lib/server/model-config/media';
-import { TOKEN_PLAN_PRESETS } from '@/lib/config/token-plan-presets';
 import { resolveMediaSlot, type MediaConnection } from '@/lib/server/model-config/media';
 import { SlotDisabledError, SlotUnassignedError } from '@/lib/server/model-config/runtime';
 import type { searchWeb } from '@/lib/web-search';
@@ -24,35 +23,10 @@ const OFFICIAL_CLIENT_BASE_URLS: Partial<Record<WebSearchProviderId, string[]>> 
     'https://api.search.brave.com',
   ],
   baidu: ['https://qianfan.baidubce.com'],
-  // The bare root is accepted for convenience; the Claude adapter normalizes it
-  // to the /v1 root, since the AI SDK appends "/messages" to the base URL.
-  claude: ['https://api.anthropic.com', 'https://api.anthropic.com/v1'],
   kimi: [],
   deepseek: [],
-  minimax: [
-    'https://api.minimaxi.com',
-    'https://api.minimaxi.com/v1',
-    'https://api.minimaxi.com/v1/coding_plan',
-    'https://api.minimaxi.com/v1/coding_plan/search',
-    'https://api.minimax.io',
-    'https://api.minimax.io/v1',
-    'https://api.minimax.io/v1/coding_plan',
-    'https://api.minimax.io/v1/coding_plan/search',
-  ],
-  doubao: ['https://open.feedcoopapi.com', 'https://open.feedcoopapi.com/search_api/web_search'],
   searxng: [],
 };
-
-/**
- * Base URLs that a built-in token plan writes into client settings are curated
- * in-repo endpoints too, so applying a plan never produces a rejected config.
- */
-function tokenPlanClientBaseUrls(providerId: WebSearchProviderId): string[] {
-  return TOKEN_PLAN_PRESETS.flatMap((preset) => {
-    const target = preset.modalities.webSearch;
-    return target?.providerId === providerId ? [target.baseUrl] : [];
-  });
-}
 
 function normalizeBaseUrl(value: string): string {
   return value.replace(/\/+$/, '');
@@ -85,7 +59,6 @@ export function resolveSafeClientWebSearchBaseUrl(
   const allowed = [
     ...(OFFICIAL_CLIENT_BASE_URLS[providerId] ?? []),
     ...(WEB_SEARCH_PROVIDERS[providerId].officialBaseUrls ?? []),
-    ...tokenPlanClientBaseUrls(providerId),
   ].map(normalizeBaseUrl);
   if (!allowed.includes(normalized)) {
     throw new Error(`Unsupported ${WEB_SEARCH_PROVIDERS[providerId].name} base URL`);
@@ -153,7 +126,7 @@ export function webSearchConfigFromConnection(connection: MediaConnection): WebS
     providerId,
     apiKey,
     ...(baseUrl ? { baseUrl } : {}),
-    ...(model ? { claudeModelId: model } : {}),
+    ...(model ? { searchModelId: model } : {}),
   };
 }
 

@@ -19,17 +19,14 @@
 import type { ProviderSettingsSection } from '@/lib/types/settings';
 import type { SlotCapability } from '@/lib/config/model-slots';
 
-import type { ModelSettingsView, PresetView, SlotView } from './client';
+import type { ModelSettingsView, SlotView } from './client';
 import { sameAssignment } from './edit';
-import { isServerAccount, personalAccountPlan } from './server-accounts';
 
 export type SettingsShape = 'yourself' | 'choose' | 'admin';
 
 /** The capabilities Model Services has a tab for, in its order. */
 export const SERVICE_CAPABILITIES: readonly SlotCapability[] = [
   'chat',
-  'image',
-  'video',
   'tts',
   'asr',
   'document',
@@ -67,54 +64,13 @@ export function canAddService(view: ModelSettingsView, capability: SlotCapabilit
   return (
     view.allowUserKeys &&
     capabilityEditable(view, capability) &&
-    view.presets.some((preset) => !!preset.capabilities[capability] && !isServerAccount(preset.id))
+    view.presets.some((preset) => !!preset.capabilities[capability])
   );
-}
-
-/** The personal account that this workspace can connect or manage in Token Plan. */
-export function accountPlanEntry(view: ModelSettingsView) {
-  return personalAccountPlan(view, capabilityEditable(view, 'chat'));
 }
 
 /** Where this workspace can set up a chat service. */
 export function chatSetupSection(view: ModelSettingsView): ProviderSettingsSection | undefined {
   if (canAddService(view, 'chat')) return 'model-services';
-  if (accountPlanEntry(view)) return 'token-plan';
-}
-
-/**
- * The slots connecting a plan may fill: the ones it recommends, and `llm`
- * when it serves chat (connecting sets the default model at least).
- */
-function planSlots(preset: PresetView): string[] {
-  const slots = Object.keys(preset.recommended);
-  return preset.capabilities.chat && !slots.includes('llm') ? [...slots, 'llm'] : slots;
-}
-
-/**
- * Whether connecting a token plan can change anything: users may add keys and
- * at least one slot the plan would fill is not locked (connecting never
- * touches a locked one).
- */
-/**
- * Whether Token Plan lists a plan: connecting it can change something, or
- * the workspace connected it already (its key can still be replaced or the
- * plan disconnected, whatever is locked since).
- */
-export function tokenPlanListed(view: ModelSettingsView, preset: PresetView): boolean {
-  if (!view.allowUserKeys) return false;
-  return (
-    tokenPlanCanChange(view, preset) ||
-    view.providers.some(
-      (provider) => provider.source === 'workspace' && provider.preset === preset.id,
-    )
-  );
-}
-
-export function tokenPlanCanChange(view: ModelSettingsView, preset: PresetView): boolean {
-  if (!view.allowUserKeys) return false;
-  const slots = new Map<string, SlotView>(view.slots.map((slot) => [slot.slot, slot]));
-  return planSlots(preset).some((id) => slotEditable(slots.get(id)));
 }
 
 /** Narration services with voices a user manages in the settings (designed or cloned). */
@@ -138,11 +94,6 @@ export function settingsShape(view: ModelSettingsView): SettingsShape {
 export interface SettingsSections {
   shape: SettingsShape;
   /**
-   * Token Plan: some plan can still fill a slot, or one the workspace connected
-   * is there to manage. The personal owner can also manage a deployed account.
-   */
-  tokenPlan: boolean;
-  /**
    * Model Services, with the capabilities whose tab is shown: adding a service
    * there can change something, or (Text-to-Speech) the narration in use has
    * voices of the user's own to manage.
@@ -152,14 +103,10 @@ export interface SettingsSections {
 
 export function settingsSections(view: ModelSettingsView): SettingsSections {
   const shape = settingsShape(view);
-  const manageAccount = !!accountPlanEntry(view);
-  if (shape === 'admin') return { shape, tokenPlan: manageAccount, modelServices: [] };
+  if (shape === 'admin') return { shape, modelServices: [] };
   const yourself = shape === 'yourself';
   return {
     shape,
-    tokenPlan:
-      manageAccount ||
-      view.presets.some((preset) => preset.kind === 'token-plan' && tokenPlanListed(view, preset)),
     modelServices: SERVICE_CAPABILITIES.filter(
       (capability) =>
         (yourself && canAddService(view, capability)) ||

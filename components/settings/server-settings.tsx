@@ -16,7 +16,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { SlotCapability } from '@/lib/config/model-slots';
-import { isAccountPlanPreset } from '@/lib/config/token-plan-presets';
 import { useI18n } from '@/lib/hooks/use-i18n';
 import type {
   ApplyChange,
@@ -257,10 +256,6 @@ export function ApiKeyField({
     // Only a key the server took leaves the field; a refused one stays to fix.
     if (await onSave(trimmed)) setValue('');
   };
-
-  if (provider && isAccountPlanPreset(provider.preset)) {
-    return <p className="text-xs text-muted-foreground">{t('settings.planAccount.managed')}</p>;
-  }
 
   return (
     <div className="space-y-1.5">

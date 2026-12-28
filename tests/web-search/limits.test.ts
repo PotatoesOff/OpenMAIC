@@ -1,4 +1,3 @@
-import { APICallError } from 'ai';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ proxyFetch: vi.fn(), callLLM: vi.fn() }));
@@ -28,11 +27,8 @@ const PROVIDERS: WebSearchProviderId[] = [
   'searxng',
   'bocha',
   'baidu',
-  'minimax',
-  'doubao',
   'kimi',
   'deepseek',
-  'olive',
 ];
 
 describe('web_search when the provider refuses for a limit', () => {
@@ -57,30 +53,13 @@ describe('web_search when the provider refuses for a limit', () => {
   });
 
   it.each<[WebSearchProviderId, string, number, unknown]>([
-    ['minimax', 'rate limit', 200, { base_resp: { status_code: 1002, status_msg: 'rate limit' } }],
-    ['minimax', 'usage limit', 200, { base_resp: { status_code: 2056, status_msg: 'usage' } }],
     ['bocha', 'rate limit', 200, { code: '429', message: 'Too many requests' }],
     ['bocha', 'balance', 403, { code: '403', message: 'You do not have enough money' }],
-    ['doubao', 'rate limit', 200, { ResponseMetadata: { Error: { CodeN: 700429 } } }],
-    ['doubao', 'free quota', 200, { ResponseMetadata: { Error: { CodeN: 10406 } } }],
-    ['doubao', 'plan quota', 200, { ResponseMetadata: { Error: { CodeN: 10412 } } }],
     ['tavily', 'plan limit', 432, { detail: { error: 'plan limit' } }],
     ['tavily', 'pay-as-you-go limit', 433, { detail: { error: 'paygo limit' } }],
     ['exa', 'credit', 402, { tag: 'NO_MORE_CREDITS' }],
   ])('%s: its own way to report the %s', async (providerId, _limit, status, body) => {
     mocks.proxyFetch.mockImplementation(async () => Response.json(body, { status }));
     await expect(search(providerId)).rejects.toThrow(STOP);
-  });
-
-  it('claude: the status is on the error of the SDK', async () => {
-    mocks.callLLM.mockRejectedValue(
-      new APICallError({
-        message: 'This request would exceed your rate limit',
-        url: 'https://api.anthropic.com/v1/messages',
-        requestBodyValues: {},
-        statusCode: 429,
-      }),
-    );
-    await expect(search('claude')).rejects.toThrow(STOP);
   });
 });

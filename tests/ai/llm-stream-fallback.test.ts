@@ -1,13 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MockLanguageModelV3, simulateReadableStream } from 'ai/test';
+import { MockLanguageModelV3, simulateReadableStream } from '@/tests/helpers/mock-model';
 
 const usageMock = vi.hoisted(() => ({ recordUsage: vi.fn(async () => undefined) }));
 vi.mock('@/lib/server/usage-storage', () => usageMock);
 
-import { APICallError, stepCountIs, tool } from 'ai';
+import { APICallError, stepCountIs, tool } from '@/lib/ai/core';
 import { z } from 'zod';
 import { streamLLM } from '@/lib/ai/llm';
-import { PROVIDERS } from '@/lib/ai/providers';
 import { attachModelFallback } from '@/lib/ai/model-fallbacks';
 
 const usage = {
@@ -221,42 +220,6 @@ describe('streamLLM slot fallback', () => {
     ).rejects.toThrow('overloaded');
     expect(execute).toHaveBeenCalledTimes(1);
     expect(fallback.doStreamCalls).toHaveLength(0);
-  });
-
-  it('builds the thinking options for the fallback model, not the primary', async () => {
-    // A model of each provider whose catalogue entry takes a reasoning setting.
-    const thinkingModel = (providerId: 'openai' | 'anthropic') =>
-      (
-        PROVIDERS[providerId].models as {
-          id: string;
-          capabilities?: { thinking?: { control?: string; requestAdapter?: string } };
-        }[]
-      ).find(
-        (model) =>
-          model.capabilities?.thinking?.requestAdapter === providerId &&
-          model.capabilities.thinking.control !== 'none',
-      )!.id;
-    const primary = new MockLanguageModelV3({
-      provider: 'openai.chat',
-      modelId: thinkingModel('openai'),
-      doStream: async () => {
-        throw overloaded();
-      },
-    });
-    fallback = textModel(thinkingModel('anthropic'), 'from fallback');
-    Object.assign(fallback, { provider: 'anthropic.messages' });
-    attach(primary);
-    const result = streamLLM({ model: primary, prompt: 'hi', maxRetries: 0 } as never, 'test', {
-      mode: 'enabled',
-      enabled: true,
-      effort: 'high',
-      budgetTokens: 4096,
-    } as never);
-    for await (const _part of result.fullStream) void _part;
-    expect(primary.doStreamCalls[0]?.providerOptions).toHaveProperty('openai');
-    const fallbackOptions = fallback.doStreamCalls[0]?.providerOptions;
-    expect(fallbackOptions).toHaveProperty('anthropic');
-    expect(fallbackOptions).not.toHaveProperty('openai');
   });
 
   it('records usage against the model that served the stream', async () => {

@@ -3,39 +3,21 @@
  *
  * A provider is an account the server can call: `{ preset, apiKey, baseUrl }`.
  * Its preset says which capabilities that one account covers and which entry of
- * each capability's registry serves it. Presets come from two sources:
+ * each capability's registry serves it: one preset per built-in registry
+ * entry, and a few accounts known to cover several capabilities with one key.
+ * Chat goes to an OpenAI-compatible endpoint only.
  *
- * - Single-capability presets, one per built-in registry entry. Most vendors
- *   use separate keys (or separate services) per capability, so a preset only
- *   spans capabilities when one key is known to cover them.
- * - Token plan presets (`TOKEN_PLAN_PRESETS`), which cover several
- *   capabilities with one key and recommend assignments for the slots they
- *   cover.
- *
- * Preset ids are unique across both sources. Where a registry id collides with
- * another capability's registry id or a token plan id, the preset id is
- * spelled out in {@link PRESET_ID_OVERRIDES}.
+ * Preset ids are unique. Where a registry id collides with another
+ * capability's registry id, the preset id is spelled out in
+ * {@link PRESET_ID_OVERRIDES}.
  */
 import { WEB_FETCH_PROVIDERS } from '@/lib/web-fetch/registry';
 import { getModelInfo, PROVIDERS } from '@/lib/ai/providers';
 import { ASR_PROVIDERS, TTS_PROVIDERS } from '@/lib/audio/constants';
-import { IMAGE_PROVIDERS } from '@/lib/media/image-providers';
-import { VIDEO_PROVIDERS } from '@/lib/media/video-providers';
 import { PDF_PROVIDERS } from '@/lib/pdf/constants';
 import { WEB_SEARCH_PROVIDERS } from '@/lib/web-search/constants';
-import {
-  isAccountPlanService,
-  TOKEN_PLAN_PRESETS,
-  type TokenPlanModality,
-  type TokenPlanPreset,
-} from '@/lib/config/token-plan-presets';
-import {
-  OPENAI_COMPATIBLE_IMAGE_PRESET_ID,
-  presetIdFor,
-  tokenPlanPresetId,
-} from '@/lib/config/preset-ids';
-import { STAGE_SLOTS, type SlotCapability, type SlotId } from '@/lib/config/model-slots';
-import type { LlmStage } from '@/lib/server/model-routes';
+import { presetIdFor } from '@/lib/config/preset-ids';
+import { type SlotCapability, type SlotId } from '@/lib/config/model-slots';
 import { getCatalogThinkingCapability } from '@/lib/ai/model-metadata';
 import type { ProviderId, ThinkingCapability } from '@/lib/types/provider';
 
@@ -53,12 +35,11 @@ export interface PresetCapabilityTarget {
 export interface ProviderPreset {
   id: string;
   name: string;
-  kind: 'single' | 'token-plan';
+  kind: 'single';
   capabilities: Partial<Record<SlotCapability, PresetCapabilityTarget>>;
   /**
    * Assignments the preset recommends: the first-run wizard fills the slots
-   * still empty with them; connecting a token plan applies them over the
-   * slots (lib/model-settings/token-plan.ts).
+   * still empty with them.
    */
   recommended?: Partial<Record<SlotId, string>>;
   /** True when the preset needs a caller-supplied base URL. */
@@ -90,35 +71,20 @@ const REGISTRIES: Record<SlotCapability, Record<string, RegistryEntry>> = {
   chat: PROVIDERS,
   tts: TTS_PROVIDERS,
   asr: ASR_PROVIDERS,
-  image: IMAGE_PROVIDERS,
-  video: VIDEO_PROVIDERS,
   webSearch: WEB_SEARCH_PROVIDERS,
   document: PDF_PROVIDERS,
   webFetch: WEB_FETCH_PROVIDERS,
 };
 
-export { OPENAI_COMPATIBLE_IMAGE_PRESET_ID, PRESET_ID_OVERRIDES } from '@/lib/config/preset-ids';
+export { PRESET_ID_OVERRIDES } from '@/lib/config/preset-ids';
 
 /**
  * Registry entries with no usable default endpoint, besides those whose
- * registry entry already says `requiresBaseUrl` (SearXNG): an Azure OpenAI
- * resource has its own endpoint, and self-hosted MinerU runs wherever the
- * operator put it.
+ * registry entry already says `requiresBaseUrl` (SearXNG): self-hosted MinerU
+ * runs wherever the operator put it.
  */
 const REQUIRES_BASE_URL: Partial<Record<SlotCapability, readonly string[]>> = {
-  chat: ['azure'],
   document: ['mineru'],
-};
-
-const MODALITY_CAPABILITY: Record<TokenPlanModality, SlotCapability> = {
-  llm: 'chat',
-  image: 'image',
-  video: 'video',
-  tts: 'tts',
-  asr: 'asr',
-  document: 'document',
-  webSearch: 'webSearch',
-  webFetch: 'webFetch',
 };
 
 function singlePresets(): ProviderPreset[] {
@@ -128,7 +94,6 @@ function singlePresets(): ProviderPreset[] {
     Record<string, RegistryEntry>,
   ][]) {
     for (const [registryId, entry] of Object.entries(registry)) {
-      if (isAccountPlanService(registryId)) continue;
       const requiresBaseUrl =
         entry.requiresBaseUrl === true || !!REQUIRES_BASE_URL[capability]?.includes(registryId);
       if (capability === 'webFetch' && WEB_FETCH_PROVIDERS[registryId].credentialPresets?.length)
@@ -152,48 +117,7 @@ function singlePresets(): ProviderPreset[] {
     trustsModelCatalogue: false,
     apiKeyOptional: true,
   });
-  presets.push({
-    id: OPENAI_COMPATIBLE_IMAGE_PRESET_ID,
-    name: 'OpenAI-compatible image endpoint',
-    kind: 'single',
-    capabilities: { image: { registryId: 'openai-image' } },
-    requiresBaseUrl: true,
-    trustsModelCatalogue: false,
-    apiKeyOptional: true,
-  });
   return presets;
-}
-
-/** Converts a token plan into a preset: modality targets and recommendations. */
-export function tokenPlanToPreset(plan: TokenPlanPreset): ProviderPreset {
-  const id = tokenPlanPresetId(plan.id);
-  const capabilities: ProviderPreset['capabilities'] = {};
-  const recommended: Partial<Record<SlotId, string>> = {};
-  for (const [modality, target] of Object.entries(plan.modalities) as [
-    TokenPlanModality,
-    NonNullable<TokenPlanPreset['modalities'][TokenPlanModality]>,
-  ][]) {
-    const capability = MODALITY_CAPABILITY[modality];
-    const lead = target.defaultModelId ?? target.defaultModels?.[0];
-    capabilities[capability] = {
-      registryId: target.providerId,
-      baseUrl: target.baseUrl,
-      ...(target.defaultModels ? { models: target.defaultModels } : {}),
-      ...(lead ? { defaultModel: lead } : {}),
-    };
-    const root = capability === 'chat' ? 'llm' : capability;
-    if (lead) recommended[root as SlotId] = lead;
-    // A capability without models to pick (web search or fetch, a speech or
-    // OCR tool without a model parameter) is served by the provider alone:
-    // the recommendation names its registry entry, which becomes a
-    // provider-only assignment.
-    else if (!target.defaultModels?.length) recommended[root as SlotId] = target.providerId;
-    for (const [stage, model] of Object.entries(target.stageRoutes ?? {})) {
-      const slot = STAGE_SLOTS[stage as LlmStage];
-      if (slot) recommended[slot] = model;
-    }
-  }
-  return { id, name: plan.name, kind: 'token-plan', capabilities, recommended };
 }
 
 // These accounts share one key and base URL across capability registries.
@@ -202,7 +126,7 @@ const SHARED_ACCOUNT_PRESETS: ProviderPreset[] = [
     id: 'deepseek',
     name: 'DeepSeek',
     kind: 'single',
-    capabilities: { chat: { registryId: 'deepseek' }, webSearch: { registryId: 'deepseek' } },
+    capabilities: { webSearch: { registryId: 'deepseek' } },
   },
   {
     id: 'firecrawl',
@@ -220,17 +144,15 @@ const SHARED_ACCOUNT_PRESETS: ProviderPreset[] = [
     id: 'kimi',
     name: 'Kimi',
     kind: 'single',
-    capabilities: { chat: { registryId: 'kimi' }, webSearch: { registryId: 'kimi' } },
+    capabilities: { webSearch: { registryId: 'kimi' } },
     recommended: { webSearch: 'kimi' },
   },
 ];
 
 function buildPresets(): ProviderPreset[] {
-  const plans = TOKEN_PLAN_PRESETS.map(tokenPlanToPreset);
-  const combined = [...plans, ...SHARED_ACCOUNT_PRESETS];
+  const combined = SHARED_ACCOUNT_PRESETS;
   const combinedIds = new Set(combined.map((preset) => preset.id));
-  // A shared account or token plan that covers a chat provider's own endpoint (MiniMax,
-  // TokenDance) supersedes the single-capability preset of the same id.
+  // A shared account supersedes the single-capability preset of the same id.
   const singles = singlePresets().filter((preset) => !combinedIds.has(preset.id));
   const presets = [...combined, ...singles];
   for (const provider of Object.values(WEB_FETCH_PROVIDERS)) {

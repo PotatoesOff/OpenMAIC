@@ -51,10 +51,10 @@ describe('workspace media endpoints', () => {
 
   it("refuses a self-hosted preset whose default endpoint is on the server's network", async () => {
     workspaces.set('user:alice', {
-      providers: { cu: { preset: 'comfyui-image' }, fa: { preset: 'funasr-asr' } },
-      slots: { image: 'cu', asr: 'fa' },
+      providers: { fa: { preset: 'funasr-asr' } },
+      slots: { asr: 'fa' },
     });
-    for (const slot of ['image', 'asr'] as const) {
+    for (const slot of ['asr'] as const) {
       await expect(resolveMediaSlot(slot, { workspaceId: 'user:alice' })).rejects.toBeInstanceOf(
         WorkspaceEndpointError,
       );
@@ -88,76 +88,6 @@ describe('workspace media endpoints', () => {
     expect(await resolveMediaSlot('webSearch', { workspaceId: null })).toMatchObject({
       baseUrl: 'http://10.0.0.5',
       managed: true,
-    });
-  });
-
-  it('allows workspace openai-compatible-image with a public endpoint and marks userEndpoint', async () => {
-    workspaces.set('user:alice', {
-      providers: {
-        flux: {
-          preset: 'openai-compatible-image',
-          baseUrl: 'https://images.example.com/v1',
-          models: ['flux-schnell'],
-        },
-      },
-      slots: { image: 'flux:flux-schnell' },
-    });
-    const connection = await resolveMediaSlot('image', { workspaceId: 'user:alice' });
-    expect(connection).toMatchObject({
-      providerId: 'openai-image',
-      serviceId: 'flux',
-      baseUrl: 'https://images.example.com/v1',
-      modelId: 'flux-schnell',
-      managed: false,
-      userEndpoint: true,
-      apiKeyOptional: true,
-      trustsModelCatalogue: false,
-    });
-  });
-
-  it('refuses a local endpoint for workspace openai-compatible-image', async () => {
-    workspaces.set('user:alice', {
-      providers: {
-        'local-sd': {
-          preset: 'openai-compatible-image',
-          baseUrl: 'http://127.0.0.1:8080/v1',
-          models: ['sdxl'],
-        },
-      },
-      slots: { image: 'local-sd:sdxl' },
-    });
-    await expect(resolveMediaSlot('image', { workspaceId: 'user:alice' })).rejects.toBeInstanceOf(
-      WorkspaceEndpointError,
-    );
-  });
-
-  it('allows a local endpoint for deployment-configured openai-compatible-image', async () => {
-    runtime.setDeploymentConfigForTests({
-      layer: {
-        source: 'deployment',
-        config: {
-          providers: {
-            sdcpp: {
-              preset: 'openai-compatible-image',
-              baseUrl: 'http://127.0.0.1:8080/v1',
-              models: ['sdxl'],
-            },
-          },
-          slots: { image: 'sdcpp:sdxl' },
-        },
-      },
-      legacy: false,
-      notices: [],
-    });
-    const connection = await resolveMediaSlot('image', { workspaceId: null });
-    expect(connection).toMatchObject({
-      providerId: 'openai-image',
-      baseUrl: 'http://127.0.0.1:8080/v1',
-      modelId: 'sdxl',
-      managed: true,
-      userEndpoint: false,
-      apiKeyOptional: true,
-      trustsModelCatalogue: false,
     });
   });
 });
@@ -221,22 +151,17 @@ describe('slotTTSModel', () => {
 });
 
 describe('Kimi shared slot account', () => {
-  it.each(['kimi', 'kimi-coding-plan'])(
-    'resolves webSearch with the chat account key for %s',
-    async (preset) => {
-      workspaces.set('user:alice', {
-        providers: { shared: { preset, apiKey: 'kimi-shared-key' } },
-        slots: { llm: 'shared:kimi-for-coding', webSearch: 'shared' },
-      });
-      const connection = await resolveMediaSlot('webSearch', { workspaceId: 'user:alice' });
-      expect(connection).toMatchObject({
-        providerId: 'kimi',
-        apiKey: 'kimi-shared-key',
-        managed: false,
-      });
-      expect(connection.baseUrl).toBe(
-        preset === 'kimi-coding-plan' ? 'https://api.kimi.com/coding/v1' : undefined,
-      );
-    },
-  );
+  it.each(['kimi'])('resolves webSearch with the account key for %s', async (preset) => {
+    workspaces.set('user:alice', {
+      providers: { shared: { preset, apiKey: 'kimi-shared-key' } },
+      slots: { webSearch: 'shared' },
+    });
+    const connection = await resolveMediaSlot('webSearch', { workspaceId: 'user:alice' });
+    expect(connection).toMatchObject({
+      providerId: 'kimi',
+      apiKey: 'kimi-shared-key',
+      managed: false,
+    });
+    expect(connection.baseUrl).toBeUndefined();
+  });
 });

@@ -61,18 +61,18 @@ const SHIPPED: readonly (readonly [
     'e18d1e887fd0c900a9ed05f5f13ceec088be1b2bc8b9470bfb4cf988443e19bc',
   ],
   [
+    'stage-meta',
+    4,
+    'drop_legacy_import_bindings',
+    true,
+    '50793b48790c9c9bc943b80401629eec572ae7f4c90747a65c337a48e1b0dff9',
+  ],
+  [
     'owner-merges',
     1,
     'baseline',
     false,
     '48295bbd5b7a47515ef9df8677f451052111d4e6f8fd04ad36c5e536df1ff0bf',
-  ],
-  [
-    'legacy-import-bindings',
-    1,
-    'baseline',
-    false,
-    '604cdd8de13dc8cb8b5f70a97d2e37deba1bc7eb67b687d6d7b3b3d59c631c79',
   ],
   [
     'course-host-attributes',
@@ -570,20 +570,6 @@ const SHIPPED: readonly (readonly [
     'course_exports',
     true,
     '088ed3673a7581899bebb31b86c9cee4edd90e5dae9d21f3ccc4a3f25c7a3b0d',
-  ],
-  [
-    'chatgpt-plan',
-    1,
-    'baseline',
-    true,
-    '2da226996b0653223215f6f35d3195797709cada0bae94bec1a51a4a07b10c5b',
-  ],
-  [
-    'chatgpt-plan',
-    2,
-    'sign-in-outcomes',
-    true,
-    'd47e3610f9b09b887fbf0d11ed6cb39f9254df599fb8a51d9a1ec5cd4d90988e',
   ],
 ];
 

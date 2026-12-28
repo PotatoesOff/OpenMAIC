@@ -6,7 +6,7 @@ import type { InteractiveStateEvidence } from '@/lib/interactive/chat-observatio
  * support for QA, Discussion, and Lecture session types.
  */
 
-import type { UIMessage } from 'ai';
+import type { UIMessage } from '@/lib/ai/core';
 import type { CleanupSource } from '@/lib/playback/auto-resume';
 
 // Session Types

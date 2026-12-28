@@ -150,7 +150,6 @@ import { parseWithMinerUCloud } from './mineru-cloud';
 import { parseWithMiniCPMOCR } from './minicpm-ocr';
 import { parseWithAliDocMindClient } from './alidocmind-client';
 import { parseWithDeepSeekOCR } from './deepseek-ocr';
-import { parseWithOliveDocument } from './olive-document';
 import { parsePdfLocally } from '@/lib/document/local-parser/run';
 import { providerFetch, type ProviderFetchPolicy } from '@/lib/server/provider-fetch';
 import {
@@ -383,10 +382,6 @@ async function parseDocument(
 
     case 'deepseek-ocr':
       result = await parseWithDeepSeekOCR(config, pdfBuffer, options);
-      break;
-
-    case 'olive-document':
-      result = await parseWithOliveDocument(config, pdfBuffer, options);
       break;
 
     default:

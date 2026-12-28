@@ -29,7 +29,6 @@ import {
 } from './course-edit/media-byte-omission';
 import { COURSE_STAGE_ID_DESCRIPTION, courseUrl } from './course-stage';
 import { validateSlideCanvas } from './course-edit/element-schema';
-import { reconcileSettledSlideVideoPlaceholders } from './generate-video';
 import { interactiveRuntimeFeedback } from './interactive-runtime';
 import { getPendingMediaTask } from './pending-media';
 
@@ -1238,10 +1237,7 @@ export function buildDslCourseTools(deps: CourseToolDeps): AgentTool<never, neve
             true,
           );
         }
-        const reconciledCanvas = reconcileSettledSlideVideoPlaceholders(
-          loaded.stageId,
-          next.content.canvas,
-        );
+        const reconciledCanvas = next.content.canvas;
         const finalElements = invalidateStaleOverflow(
           resolved.scene.content.canvas,
           reconciledCanvas,

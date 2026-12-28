@@ -34,7 +34,6 @@ import {
   isIncompleteInteractiveContent,
   validationError,
 } from '../dsl-tools';
-import { reconcileSettledSlideVideoPlaceholders } from '../generate-video';
 import { interactiveRuntimeFeedback } from '../interactive-runtime';
 import {
   describeNarrationVoice,
@@ -274,10 +273,7 @@ function buildInsertedScene(
           error: `edit_deck insert rejected: ${canvasIssues.join('; ')}`,
         };
       }
-      const reconciledCanvas = reconcileSettledSlideVideoPlaceholders(
-        stageId,
-        candidateCanvas as SlideContent['canvas'],
-      );
+      const reconciledCanvas = candidateCanvas as SlideContent['canvas'];
       candidate.content = { type: 'slide', canvas: reconciledCanvas };
     } else {
       if (rawContent.type !== undefined && rawContent.type !== candidate.type) {

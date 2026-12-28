@@ -139,7 +139,7 @@
  * - Handle polling/async APIs with proper timeout and error checking
  *
  * API Call Patterns:
- * - Vercel AI SDK: Use createOpenAI + transcribe (OpenAI, compatible providers)
+ * - Multipart to /audio/transcriptions: OpenAI and compatible providers
  * - FormData: For providers expecting multipart/form-data (most providers)
  * - Base64: For providers expecting JSON with base64 audio (Qwen, DashScope)
  * - Upload + Poll: For async providers (AssemblyAI, Deepgram batch)
@@ -148,8 +148,6 @@
 import 'server-only';
 import { oggDurationSeconds } from '@/lib/media/ogg-duration';
 
-import { createOpenAI } from '@ai-sdk/openai';
-import { experimental_transcribe as transcribe } from 'ai';
 import type { ASRModelConfig } from './types';
 import { isCustomASRProvider } from './types';
 import { ASR_PROVIDERS } from './constants';
@@ -158,11 +156,7 @@ import {
   DEEPSEEK_TOOLS_DEFAULT_BASE_URL,
   deepseekToolsEndpoint,
 } from '@/lib/web-search/deepseek-endpoint';
-import {
-  audioEndpointPolicy,
-  audioProviderFetch,
-  createAudioProviderFetch,
-} from '@/lib/server/audio-provider-fetch';
+import { audioEndpointPolicy, audioProviderFetch } from '@/lib/server/audio-provider-fetch';
 import { runServiceCall } from '@/lib/server/service-calls/scope';
 
 /**
@@ -365,10 +359,9 @@ function getOptionalBearerAuthHeaders(apiKey?: string): Record<string, string> {
 /**
  * Custom OpenAI-compatible ASR transcription via raw fetch.
  *
- * Used by all `custom-asr-*` providers (e.g. SiliconFlow, LocalAI, etc.).
+ * Used by OpenAI Whisper and all `custom-asr-*` providers (e.g. SiliconFlow, LocalAI, etc.).
  *
- * Unlike `transcribeOpenAIWhisper`, this bypasses the Vercel AI SDK so that
- * provider responses with extra fields (e.g. SiliconFlow's `segments` array)
+ * It reads the answer itself, so provider responses with extra fields (e.g. SiliconFlow's `segments` array)
  * are NOT rejected by the SDK's strict response-schema validation.  Only
  * `data.text` is extracted, making it tolerant of any OpenAI-compatible
  * provider that returns additional fields beyond the standard spec.
@@ -447,7 +440,8 @@ async function transcribeCustomOpenAICompatibleASR(
 }
 
 /**
- * OpenAI Whisper implementation (using Vercel AI SDK)
+ * OpenAI Whisper and OpenAI-compatible transcription: one multipart request to
+ * `/audio/transcriptions`, asking for plain JSON.
  */
 async function transcribeOpenAIWhisper(
   config: ASRModelConfig,
@@ -455,59 +449,7 @@ async function transcribeOpenAIWhisper(
 ): Promise<ASRTranscriptionResult> {
   const modelId = config.modelId || ASR_PROVIDERS['openai-whisper'].defaultModelId;
   const baseUrl = config.baseUrl || ASR_PROVIDERS['openai-whisper'].defaultBaseUrl;
-  const isOfficialEndpoint =
-    baseUrl?.replace(/\/+$/, '') === ASR_PROVIDERS['openai-whisper'].defaultBaseUrl;
-  // Compatible endpoints may reject verbose_json even for whisper-1. Keep
-  // SDK behavior only for known models on the official OpenAI endpoint;
-  // otherwise reuse the JSON adapter and its guarded transport.
-  if (
-    !isOfficialEndpoint ||
-    !['whisper-1', 'gpt-4o-transcribe', 'gpt-4o-mini-transcribe'].includes(modelId)
-  ) {
-    return transcribeCustomOpenAICompatibleASR({ ...config, modelId, baseUrl }, audioBuffer);
-  }
-
-  const openai = createOpenAI({
-    apiKey: config.apiKey!,
-    baseURL: baseUrl,
-    // The AI SDK issues the multipart upload through this transport, so the
-    // provider request inherits the same redirect + pinned-DNS protection as
-    // the raw provider fetches.
-    fetch: createAudioProviderFetch(audioEndpointPolicy(config)) as typeof fetch,
-  });
-
-  // Convert to Buffer or Uint8Array (which is required by the AI SDK)
-  let audioData: Buffer | Uint8Array;
-  if (audioBuffer instanceof Buffer) {
-    audioData = audioBuffer;
-  } else if (audioBuffer instanceof Blob) {
-    const arrayBuffer = await audioBuffer.arrayBuffer();
-    audioData = new Uint8Array(arrayBuffer);
-  } else {
-    throw new Error('Invalid audio buffer type');
-  }
-
-  try {
-    const result = await transcribe({
-      model: openai.transcription(modelId),
-      audio: audioData,
-      abortSignal: asrFetchSignal.getStore(),
-      providerOptions: {
-        openai: {
-          language: config.language === 'auto' ? undefined : config.language,
-        },
-      },
-    });
-
-    return { text: result.text || '' };
-  } catch (error: unknown) {
-    // Short/silent audio may cause the SDK to throw — treat as empty transcription
-    const errMsg = error instanceof Error ? error.message : '';
-    if (errMsg.includes('empty') || errMsg.includes('too short')) {
-      return { text: '' };
-    }
-    throw error;
-  }
+  return transcribeCustomOpenAICompatibleASR({ ...config, modelId, baseUrl }, audioBuffer);
 }
 
 /**

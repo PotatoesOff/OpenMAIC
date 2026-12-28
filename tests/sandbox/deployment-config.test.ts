@@ -102,7 +102,7 @@ describe('sandbox deployment layer', () => {
     });
     writeFileSync(join(dir, 'openmaic.yml'), yaml);
     expect(loadDeploymentLayer().layer?.config.sandbox?.apiKey).toBe('deployment-secret');
-    writeFileSync(join(dir, 'openmaic.yml'), 'slots:\n  video: null\n');
+    writeFileSync(join(dir, 'openmaic.yml'), 'slots:\n  asr: null\n');
     expect(loadDeploymentLayer().layer?.config.sandbox).toBeUndefined();
   });
   it('fails startup on invalid legacy limits rather than accepting them until first use', () => {

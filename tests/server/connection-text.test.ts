@@ -1,4 +1,4 @@
-import { APICallError, RetryError } from 'ai';
+import { APICallError, RetryError } from '@/lib/ai/core';
 import { describe, expect, it } from 'vitest';
 
 import { connectionsOf, hidingConnections, withoutConnections } from '@/lib/server/connection-text';

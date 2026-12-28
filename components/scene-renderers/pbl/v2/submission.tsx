@@ -925,7 +925,7 @@ function SubmissionModal({
   // gating live.
   const modelSettings = useModelSettingsView();
   const classroomModel = effectiveTarget(modelSettings, 'classroom');
-  const hasVision = targetSupportsVision(classroomModel, modelSettings);
+  const hasVision = targetSupportsVision(classroomModel);
   const [mode, setMode] = useState<'paste' | 'file'>('paste');
   const [text, setText] = useState('');
   const [filename, setFilename] = useState('');

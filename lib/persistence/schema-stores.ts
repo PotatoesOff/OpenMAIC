@@ -19,11 +19,9 @@ import { USER_SKILL_PG_MIGRATIONS } from '@openmaic/storage/skill/pg';
 
 import { OWNER_AGENT_MIGRATIONS } from '@/lib/server/agents/store';
 
-import { CHATGPT_PLAN_MIGRATIONS } from './chatgpt-plan';
 import { COURSE_HOST_ATTRIBUTE_MIGRATIONS } from './course-host-attributes';
 import { GENERATION_RUN_MIGRATIONS } from './generation-runs';
 import { LEGACY_CLASSROOM_IMPORT_MIGRATIONS } from './legacy-classroom-imports';
-import { LEGACY_IMPORT_BINDING_MIGRATIONS } from './legacy-import-bindings';
 import { OWNER_MATERIAL_MIGRATIONS } from './owner-materials';
 import { OWNER_MERGE_MIGRATIONS } from './owner-merges';
 import { OWNER_PROFILE_MIGRATIONS } from './owner-profiles';
@@ -44,7 +42,6 @@ export const APP_SCHEMA_STORES: readonly SchemaMigrationSet[] = [
   DOCUMENT_PG_MIGRATIONS,
   STAGE_META_MIGRATIONS,
   OWNER_MERGE_MIGRATIONS,
-  LEGACY_IMPORT_BINDING_MIGRATIONS,
   COURSE_HOST_ATTRIBUTE_MIGRATIONS,
   RESOURCE_REVISION_MIGRATIONS,
   OWNER_MATERIAL_MIGRATIONS,
@@ -65,5 +62,4 @@ export const APP_SCHEMA_STORES: readonly SchemaMigrationSet[] = [
   PBL_PROJECT_MIGRATIONS,
   PBL_MIGRATIONS,
   RENDER_JOB_MIGRATIONS,
-  CHATGPT_PLAN_MIGRATIONS,
 ];

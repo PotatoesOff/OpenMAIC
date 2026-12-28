@@ -60,8 +60,6 @@ import {
   type CourseMaterialMessage,
 } from '@/lib/generation-run-client/use-course-materials';
 import { ModelPicker } from '@/components/settings/model-picker';
-import { getProvider } from '@/lib/ai/providers';
-import type { ProviderId } from '@/lib/types/provider';
 import { useLLMPickerGroups } from '@/components/settings/use-llm-picker-groups';
 
 import {
@@ -129,10 +127,6 @@ export function GenerationToolbar({
   const view = useModelSettingsView();
   const llmSlot = view ? findSlot(view, 'llm') : undefined;
   const llm = effectiveTarget(view, 'llm');
-  // A course model on a server account shows where its usage is reviewed.
-  const accountUsageUrl = llm
-    ? getProvider(llm.registryId as ProviderId)?.serverAdapter?.usageUrl
-    : undefined;
   const providerId = llm?.providerId ?? '';
   const modelId = llm?.modelId ?? '';
   const llmPickerGroups = useLLMPickerGroups(view);
@@ -143,10 +137,6 @@ export function GenerationToolbar({
   const setupSection: SettingsSection | undefined = view
     ? (chatSetupSection(view) ?? (slotEditable(llmSlot) ? 'course-models' : undefined))
     : undefined;
-  const needsPlanSetup =
-    !!onSettingsOpen &&
-    setupSection === 'token-plan' &&
-    !llmPickerGroups.some((group) => group.models.length);
   const applyChange = async (change: ModelSettingsChange | undefined) => {
     if (!change) return;
     const result = await modelSettingsClient.apply(change);
@@ -429,7 +419,7 @@ export function GenerationToolbar({
   return (
     <div className="flex items-center gap-1 flex-wrap">
       {/* ── Course model: pill (picker popover), or Set-up CTA (#580) ── */}
-      {llmEditable && !needsPlanSetup ? (
+      {llmEditable ? (
         // Editable: the picker, with nothing selected while `llm` resolves to
         // nothing (no default model); picking a model sets the llm slot, which
         // every slot that follows it (the course stages, the classroom, the
@@ -452,7 +442,7 @@ export function GenerationToolbar({
         />
       ) : (
         view &&
-        (needsPlanSetup || !courseGenerationUsable(modelCapabilities(view))) &&
+        !courseGenerationUsable(modelCapabilities(view)) &&
         onSettingsOpen &&
         setupSection && (
           <Tooltip>
@@ -473,23 +463,6 @@ export function GenerationToolbar({
           </Tooltip>
         )
       )}
-
-      {accountUsageUrl &&
-        llmPickerGroups.some(
-          (group) => group.id === providerId && group.models.some((model) => model.id === modelId),
-        ) && (
-          <span className="inline-flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
-            {t('toolbar.usingAccount', { provider: currentProviderName })}
-            <a
-              href={accountUsageUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline underline-offset-2"
-            >
-              {t('settings.modelServices.manageUsage')}
-            </a>
-          </span>
-        )}
 
       {materialView === 'entry' ? (
         materialTrigger

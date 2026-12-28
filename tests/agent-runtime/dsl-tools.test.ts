@@ -2186,12 +2186,16 @@ describe('DSL course-tool wiring', () => {
       'generate_actions',
       'duplicate_scene',
       'import_pptx',
-      'generate_image',
       'generate_tts',
       'edit_deck',
     ]) {
       expect(names).toContain(name);
       expect(buildCourseAllowlist()).toContain(name);
+    }
+    // AI image and video generation were removed.
+    for (const name of ['generate_image', 'generate_video']) {
+      expect(names).not.toContain(name);
+      expect(buildCourseAllowlist()).not.toContain(name);
     }
     for (const name of [
       'read_scene',
@@ -2216,7 +2220,6 @@ describe('DSL course-tool wiring', () => {
         'generate_actions',
         'duplicate_scene',
         'import_pptx',
-        'generate_image',
         'generate_tts',
         'edit_deck',
         'read_stage',

@@ -1,4 +1,4 @@
-import type { LanguageModelUsage } from 'ai';
+import type { LanguageModelUsage } from '@/lib/ai/core';
 
 /**
  * Normalized token usage in the four billable classes plus reasoning tokens.

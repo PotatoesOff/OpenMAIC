@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { APICallError } from 'ai';
+import { APICallError } from '@/lib/ai/core';
 import type { NextRequest } from 'next/server';
 import type { StatelessChatRequest, StatelessEvent } from '@/lib/types/chat';
 import type { AgentConfig } from '@/lib/orchestration/registry/types';
@@ -19,10 +19,6 @@ import {
   type ToolEventObserver,
 } from '@/lib/agent/runtime/tool-observer';
 import { ProviderActionRequiredError } from '@/lib/server/provider-action';
-import {
-  buildChildActionTools,
-  createPiWhiteboardRuntimeState,
-} from '@/lib/chat/pi/tools/classroom-actions';
 const teacher: AgentConfig = {
   id: 'teacher-1',
   name: 'Teacher',
@@ -96,7 +92,6 @@ function deferred() {
 async function run(
   events: StatelessEvent[],
   controller = new AbortController(),
-  mode: 'native' | 'legacy' = 'legacy',
   onToolEvent?: ToolEventObserver,
   lifecycle?: Pick<Parameters<typeof runPiDirectorLoop>[0], 'onLifecycleEvent' | 'createRunId'>,
 ) {
@@ -111,8 +106,6 @@ async function run(
     thinkingConfig: { mode: 'disabled', enabled: false },
     abortSignal: controller.signal,
     signal: controller.signal,
-    enableWhiteboardTools: true,
-    childRuntimeMode: mode,
     onToolEvent,
     ...lifecycle,
     nativeWebSearchConfig: {
@@ -122,12 +115,7 @@ async function run(
     },
   });
 }
-async function runRoute(
-  events: StatelessEvent[],
-  mode: 'native' | 'legacy' = 'legacy',
-  agents = [teacher],
-) {
-  vi.stubEnv('OPENMAIC_ENABLE_PI_NATIVE_CHILD_RUNTIME', String(mode === 'native'));
+async function runRoute(events: StatelessEvent[], agents = [teacher]) {
   mocks.resolveModel.mockResolvedValue({
     model,
     apiKey: 'offline',
@@ -199,32 +187,28 @@ describe('Pi Director completion and request cancellation', () => {
     vi.clearAllMocks();
     mocks.streamLLM.mockReset();
     mocks.searchWeb.mockReset();
-    vi.stubEnv('OPENMAIC_ENABLE_PI_NATIVE_CHILD_RUNTIME', 'false');
   });
   afterEach(() => vi.unstubAllEnvs());
-  it.each(['legacy', 'native'] as const)(
-    'lets the route complete eight %s delegations under default settings',
-    async (mode) => {
-      let directorCalls = 0;
-      let childCalls = 0;
-      mocks.streamLLM.mockImplementation((_p, source) => {
-        if (source !== 'pi-chat-director') {
-          childCalls++;
-          return speech();
-        }
-        directorCalls++;
-        return result([
-          directorCalls <= 8 ? invoke('d' + directorCalls) : call('cue_user', 'cue', {}),
-          finish('tool-calls'),
-        ]);
-      });
-      const events: StatelessEvent[] = [];
-      await runRoute(events, mode);
-      expect(childCalls).toBe(8);
-      expect(done(events).totalAgents).toBe(8);
-      expect(done(events).cueUserReceived).toBe(true);
-    },
-  );
+  it('lets the route complete eight Native delegations under default settings', async () => {
+    let directorCalls = 0;
+    let childCalls = 0;
+    mocks.streamLLM.mockImplementation((_p, source) => {
+      if (source !== 'pi-chat-director') {
+        childCalls++;
+        return speech();
+      }
+      directorCalls++;
+      return result([
+        directorCalls <= 8 ? invoke('d' + directorCalls) : call('cue_user', 'cue', {}),
+        finish('tool-calls'),
+      ]);
+    });
+    const events: StatelessEvent[] = [];
+    await runRoute(events);
+    expect(childCalls).toBe(8);
+    expect(done(events).totalAgents).toBe(8);
+    expect(done(events).cueUserReceived).toBe(true);
+  });
   it('hands back after eight successful Native delegations even when the Director keeps calling', async () => {
     let children = 0;
     let directors = 0;
@@ -237,7 +221,7 @@ describe('Pi Director completion and request cancellation', () => {
       return result([invoke('repeat-' + directors), finish('tool-calls')]);
     });
     const events: StatelessEvent[] = [];
-    await run(events, new AbortController(), 'native');
+    await run(events, new AbortController());
     expect(children).toBe(8);
     expect(directors).toBe(8);
     expect(done(events)).toMatchObject({
@@ -260,7 +244,7 @@ describe('Pi Director completion and request cancellation', () => {
       ]);
     });
     const events: StatelessEvent[] = [];
-    await run(events, new AbortController(), 'native');
+    await run(events, new AbortController());
     expect(children).toBe(8);
     expect(done(events).endReason).toBe('delegation_limit');
     expect(events.filter((e) => e.type === 'cue_user')).toHaveLength(1);
@@ -382,41 +366,9 @@ describe('Pi Director completion and request cancellation', () => {
     expect(done(events).directorToolTrace).toHaveLength(20);
     expect(done(events).totalAgents).toBe(0);
   });
-  it('delivers nine valid Legacy actions and subsequent speech through the route under default settings', async () => {
-    let n = 0;
-    const actions = [
-      { type: 'action', name: 'wb_open', params: {} },
-      ...Array.from({ length: 8 }, (_, i) => ({
-        type: 'action',
-        name: 'wb_draw_text',
-        params: { content: 'item ' + i, x: 20, y: 40 + i * 40 },
-      })),
-      { type: 'text', content: 'All steps explained' },
-    ];
-    mocks.streamLLM.mockImplementation((_p, source) =>
-      source === 'pi-chat-director'
-        ? result([++n === 1 ? invoke('d1') : call('cue_user', 'cue', {}), finish('tool-calls')])
-        : speech(JSON.stringify(actions)),
-    );
-    const events: StatelessEvent[] = [];
-    await runRoute(events);
-    expect(events.filter((e) => e.type === 'action')).toHaveLength(9);
-    expect(done(events).totalActions).toBe(9);
-    expect(
-      events
-        .filter((e) => e.type === 'text_delta')
-        .map((e) => e.data.content)
-        .join(''),
-    ).toContain('All steps explained');
-  });
-  it.each([
-    ['legacy', false],
-    ['native', false],
-    ['legacy', true],
-    ['native', true],
-  ] as const)(
-    'surfaces a %s teaching provider refusal and stops the turn (partial answer: %s)',
-    async (mode, partial) => {
+  it.each([false, true] as const)(
+    'surfaces a teaching provider refusal and stops the turn (partial answer: %s)',
+    async (partial) => {
       let turn = 0;
       const error = new Error('Reconnect in settings', {
         cause: new ProviderActionRequiredError('Reconnect in settings', {
@@ -434,7 +386,7 @@ describe('Pi Director completion and request cancellation', () => {
         return ++turn === 1 ? result([invoke('d1'), finish('tool-calls')]) : speech('done');
       });
       const events: StatelessEvent[] = [];
-      await runRoute(events, mode);
+      await runRoute(events);
       expect(
         events.some((e) => e.type === 'text_delta' && e.data.content === 'One example is'),
       ).toBe(partial);
@@ -449,70 +401,62 @@ describe('Pi Director completion and request cancellation', () => {
       expect(turn).toBe(1);
     },
   );
-  it.each(['legacy', 'native'] as const)(
-    'surfaces a %s student refusal after the teacher has spoken',
-    async (mode) => {
-      const student: AgentConfig = {
-        ...teacher,
-        role: 'student',
-        id: 'student-1',
-        name: 'Student',
-      };
-      const failure = new Error('Shorten the request.', {
-        cause: new ProviderActionRequiredError('Shorten the request.', {
-          statusCode: 413,
-          reason: 'request-too-large',
-          messageKey: 'settings.chatgptPlan.requestTooLarge',
-        }),
-      });
-      let directors = 0;
-      let children = 0;
-      mocks.streamLLM.mockImplementation((_p, source) => {
-        if (source !== 'pi-chat-director')
-          return ++children === 1
-            ? speech('Teacher example')
-            : result([{ type: 'error', error: failure }]);
-        directors++;
-        if (directors === 1) return result([invoke('t'), finish('tool-calls')]);
-        if (directors === 2)
-          return result([
-            call('call_agent', 's', { agentId: student.id, instruction: 'Give it a try.' }),
-            finish('tool-calls'),
-          ]);
-        return speech('Done');
-      });
-      const events: StatelessEvent[] = [];
-      await runRoute(events, mode, [teacher, student]);
-      expect(
-        events.some((e) => e.type === 'text_delta' && e.data.content === 'Teacher example'),
-      ).toBe(true);
-      expect(events).toContainEqual({
-        type: 'error',
-        data: expect.objectContaining({ messageKey: 'settings.chatgptPlan.requestTooLarge' }),
-      });
-      expect(events.some((e) => e.type === 'done')).toBe(false);
-      expect(directors).toBe(2);
-    },
-  );
-  it.each(['legacy', 'native'] as const)(
-    'reports %s provider errors without exposing diagnostics and still emits done',
-    async (mode) => {
-      let turn = 0;
-      mocks.streamLLM.mockImplementation((_p, source) => {
-        if (source !== 'pi-chat-director') throw new Error('private gateway credential');
-        return ++turn === 1 ? result([invoke('d1'), finish('tool-calls')]) : speech('done');
-      });
-      const events: StatelessEvent[] = [];
-      await run(events, new AbortController(), mode);
-      const trace = done(events).directorToolTrace?.find(
-        (entry) => entry.toolName === 'call_agent',
-      );
-      expect(trace?.isError).toBe(true);
-      expect(trace?.resultPreview).toContain('provider or child execution error');
-      expect(trace?.resultPreview).not.toContain('private gateway');
-      expect(done(events).directorState).toBeDefined();
-    },
-  );
+  it('surfaces a Native student refusal after the teacher has spoken', async () => {
+    const student: AgentConfig = {
+      ...teacher,
+      role: 'student',
+      id: 'student-1',
+      name: 'Student',
+    };
+    const failure = new Error('Shorten the request.', {
+      cause: new ProviderActionRequiredError('Shorten the request.', {
+        statusCode: 413,
+        reason: 'request-too-large',
+        messageKey: 'settings.chatgptPlan.requestTooLarge',
+      }),
+    });
+    let directors = 0;
+    let children = 0;
+    mocks.streamLLM.mockImplementation((_p, source) => {
+      if (source !== 'pi-chat-director')
+        return ++children === 1
+          ? speech('Teacher example')
+          : result([{ type: 'error', error: failure }]);
+      directors++;
+      if (directors === 1) return result([invoke('t'), finish('tool-calls')]);
+      if (directors === 2)
+        return result([
+          call('call_agent', 's', { agentId: student.id, instruction: 'Give it a try.' }),
+          finish('tool-calls'),
+        ]);
+      return speech('Done');
+    });
+    const events: StatelessEvent[] = [];
+    await runRoute(events, [teacher, student]);
+    expect(
+      events.some((e) => e.type === 'text_delta' && e.data.content === 'Teacher example'),
+    ).toBe(true);
+    expect(events).toContainEqual({
+      type: 'error',
+      data: expect.objectContaining({ messageKey: 'settings.chatgptPlan.requestTooLarge' }),
+    });
+    expect(events.some((e) => e.type === 'done')).toBe(false);
+    expect(directors).toBe(2);
+  });
+  it('reports Native provider errors without exposing diagnostics and still emits done', async () => {
+    let turn = 0;
+    mocks.streamLLM.mockImplementation((_p, source) => {
+      if (source !== 'pi-chat-director') throw new Error('private gateway credential');
+      return ++turn === 1 ? result([invoke('d1'), finish('tool-calls')]) : speech('done');
+    });
+    const events: StatelessEvent[] = [];
+    await run(events, new AbortController());
+    const trace = done(events).directorToolTrace?.find((entry) => entry.toolName === 'call_agent');
+    expect(trace?.isError).toBe(true);
+    expect(trace?.resultPreview).toContain('provider or child execution error');
+    expect(trace?.resultPreview).not.toContain('private gateway');
+    expect(done(events).directorState).toBeDefined();
+  });
   it.each(['error', 'empty', 'timeout', 'partial'] as const)(
     'injects Native %s in the eval without using the child provider',
     async (scenario) => {
@@ -525,7 +469,6 @@ describe('Pi Director completion and request cancellation', () => {
         body(),
         { model: model as never, modelInfo: null },
         scenario,
-        'native',
         { providerCalls: 30, childCalls: 10, timeoutMs: 2000, toolTimeoutMs: 25 },
       );
       expect(report.capped).toBe(false);
@@ -545,92 +488,64 @@ describe('Pi Director completion and request cancellation', () => {
       if (scenario === 'partial') expect(report.childResults[0]?.text).toContain('first part');
     },
   );
-  it.each(['error', 'empty', 'timeout', 'partial'] as const)(
-    'injects Legacy %s',
-    async (scenario) => {
-      let turn = 0;
-      mocks.streamLLM.mockImplementation((_p, source) => {
-        expect(source).toBe('pi-chat-director');
-        return ++turn === 1 ? result([invoke('d1'), finish('tool-calls')]) : speech('done');
-      });
-      const report = await runChildFailureEval(
-        body(),
-        { model: model as never, modelInfo: null },
-        scenario,
-        'legacy',
-        { providerCalls: 30, childCalls: 10, timeoutMs: 2000, toolTimeoutMs: 25 },
-      );
-      expect(report.error).toBeUndefined();
-      expect(report.done).toBeDefined();
-      expect(report.childResults[0]?.isError).toBe(scenario !== 'empty');
-    },
-  );
-  it.each(['legacy', 'native'] as const)(
-    'lets another %s child answer after teacher failure',
-    async (mode) => {
-      const request = body();
-      const assistant = { ...teacher, id: 'assistant-1', name: 'Assistant', role: 'assistant' };
-      request.config.agentConfigs = [teacher, assistant];
-      request.config.agentIds = [teacher.id, assistant.id];
-      let turn = 0;
-      mocks.streamLLM.mockImplementation((_p, source) => {
-        if (source !== 'pi-chat-director') return speech('Useful assistant answer');
-        turn++;
-        if (turn === 1) return result([invoke('d1'), finish('tool-calls')]);
-        if (turn === 2)
-          return result([
-            call('call_agent', 'd2', { agentId: assistant.id, instruction: 'Please answer' }),
-            finish('tool-calls'),
-          ]);
-        return speech('done');
-      });
-      const report = await runChildFailureEval(
-        request,
-        { model: model as never, modelInfo: null },
-        'teacher-error',
-        mode,
-      );
-      expect(report.error).toBeUndefined();
-      expect(report.ending).toBe('auto_cue');
-      expect(report.covered).toBe(true);
-      expect(report.childCalls).toBe(2);
-      expect(report.injectedTransports).toBe(1);
-      expect(report.providerCalls).toBe(4);
-    },
-  );
-  it.each(['legacy', 'native'] as const)(
-    'reports an explicit %s cue after teacher failure and a student reply',
-    async (mode) => {
-      const request = body();
-      const student = { ...teacher, id: 'student-1', name: 'Student', role: 'student' };
-      request.config.agentConfigs = [teacher, student];
-      request.config.agentIds = [teacher.id, student.id];
-      let turn = 0;
-      mocks.streamLLM.mockImplementation((_p, source) => {
-        if (source !== 'pi-chat-director') return speech('A student reaction');
-        turn++;
-        if (turn === 1) return result([invoke('d1'), finish('tool-calls')]);
-        if (turn === 2)
-          return result([
-            call('call_agent', 'd2', { agentId: student.id, instruction: 'React briefly' }),
-            finish('tool-calls'),
-          ]);
-        if (turn === 3) return result([call('cue_user', 'cue', {}), finish('tool-calls')]);
-        return speech('done');
-      });
-      const report = await runChildFailureEval(
-        request,
-        { model: model as never, modelInfo: null },
-        'teacher-error-student',
-        mode,
-      );
-      expect(report.error).toBeUndefined();
-      expect(report.ending).toBe('explicit_cue');
-      expect(report.covered).toBe(true);
-      expect(report.teachingAgentFailedOrEmpty).toBe(true);
-      expect(report.perAgent).toEqual({ [teacher.id]: 1, [student.id]: 1 });
-    },
-  );
+  it('lets another Native child answer after teacher failure', async () => {
+    const request = body();
+    const assistant = { ...teacher, id: 'assistant-1', name: 'Assistant', role: 'assistant' };
+    request.config.agentConfigs = [teacher, assistant];
+    request.config.agentIds = [teacher.id, assistant.id];
+    let turn = 0;
+    mocks.streamLLM.mockImplementation((_p, source) => {
+      if (source !== 'pi-chat-director') return speech('Useful assistant answer');
+      turn++;
+      if (turn === 1) return result([invoke('d1'), finish('tool-calls')]);
+      if (turn === 2)
+        return result([
+          call('call_agent', 'd2', { agentId: assistant.id, instruction: 'Please answer' }),
+          finish('tool-calls'),
+        ]);
+      return speech('done');
+    });
+    const report = await runChildFailureEval(
+      request,
+      { model: model as never, modelInfo: null },
+      'teacher-error',
+    );
+    expect(report.error).toBeUndefined();
+    expect(report.ending).toBe('auto_cue');
+    expect(report.covered).toBe(true);
+    expect(report.childCalls).toBe(2);
+    expect(report.injectedTransports).toBe(1);
+    expect(report.providerCalls).toBe(4);
+  });
+  it('reports an explicit Native cue after teacher failure and a student reply', async () => {
+    const request = body();
+    const student = { ...teacher, id: 'student-1', name: 'Student', role: 'student' };
+    request.config.agentConfigs = [teacher, student];
+    request.config.agentIds = [teacher.id, student.id];
+    let turn = 0;
+    mocks.streamLLM.mockImplementation((_p, source) => {
+      if (source !== 'pi-chat-director') return speech('A student reaction');
+      turn++;
+      if (turn === 1) return result([invoke('d1'), finish('tool-calls')]);
+      if (turn === 2)
+        return result([
+          call('call_agent', 'd2', { agentId: student.id, instruction: 'React briefly' }),
+          finish('tool-calls'),
+        ]);
+      if (turn === 3) return result([call('cue_user', 'cue', {}), finish('tool-calls')]);
+      return speech('done');
+    });
+    const report = await runChildFailureEval(
+      request,
+      { model: model as never, modelInfo: null },
+      'teacher-error-student',
+    );
+    expect(report.error).toBeUndefined();
+    expect(report.ending).toBe('explicit_cue');
+    expect(report.covered).toBe(true);
+    expect(report.teachingAgentFailedOrEmpty).toBe(true);
+    expect(report.perAgent).toEqual({ [teacher.id]: 1, [student.id]: 1 });
+  });
   it('reports an eval cap as no_done, retaining repeated child-call counts', async () => {
     let turn = 0;
     mocks.streamLLM.mockImplementation(() => result([invoke('d' + ++turn), finish('tool-calls')]));
@@ -638,7 +553,6 @@ describe('Pi Director completion and request cancellation', () => {
       body(),
       { model: model as never, modelInfo: null },
       'empty',
-      'legacy',
       {
         providerCalls: 10,
         childCalls: 2,
@@ -651,21 +565,6 @@ describe('Pi Director completion and request cancellation', () => {
     expect(report.childCalls).toBe(2);
     expect(report.repeatedCalls).toBe(1);
     expect(report.done).toBeUndefined();
-  });
-  it('allows a third delegation after two empty Legacy results', async () => {
-    let n = 0;
-    let child = 0;
-    mocks.streamLLM.mockImplementation((_p, source) => {
-      if (source !== 'pi-chat-director') {
-        child++;
-        return result([finish()]);
-      }
-      return ++n <= 3 ? result([invoke('d' + n), finish('tool-calls')]) : speech('done');
-    });
-    const events: StatelessEvent[] = [];
-    await run(events);
-    expect(child).toBe(3);
-    expect(done(events).totalAgents).toBe(3);
   });
   it('allows a third Native delegation after two partial token-limited responses', async () => {
     let n = 0;
@@ -681,7 +580,7 @@ describe('Pi Director completion and request cancellation', () => {
       return ++n <= 3 ? result([invoke('d' + n), finish('tool-calls')]) : speech('done');
     });
     const events: StatelessEvent[] = [];
-    await run(events, new AbortController(), 'native');
+    await run(events, new AbortController());
     expect(child).toBe(3);
     expect(
       events
@@ -691,7 +590,7 @@ describe('Pi Director completion and request cancellation', () => {
     ).toContain('Partial visible explanation');
     expect(done(events).totalAgents).toBe(3);
   });
-  it.each(['director', 'legacy', 'native'] as const)(
+  it.each(['director', 'native'] as const)(
     'cancels while %s provider is pending without a done event',
     async (phase) => {
       const controller = new AbortController();
@@ -705,7 +604,7 @@ describe('Pi Director completion and request cancellation', () => {
         return new Promise(() => {});
       });
       const events: StatelessEvent[] = [];
-      const running = run(events, controller, phase === 'native' ? 'native' : 'legacy');
+      const running = run(events, controller);
       await started.promise;
       controller.abort();
       await running;
@@ -724,7 +623,7 @@ describe('Pi Director completion and request cancellation', () => {
       .mockReturnValueOnce('director-run')
       .mockReturnValueOnce('child-run');
 
-    await run([], new AbortController(), 'native', undefined, { onLifecycleEvent, createRunId });
+    await run([], new AbortController(), undefined, { onLifecycleEvent, createRunId });
 
     const parentAttempt = {
       runId: 'director-run',
@@ -771,7 +670,7 @@ describe('Pi Director completion and request cancellation', () => {
     });
     const events: StatelessEvent[] = [];
     const observe = vi.fn<ToolEventObserver>();
-    const running = run(events, controller, 'native', observe);
+    const running = run(events, controller, observe);
     await started.promise;
     controller.abort();
     await running;
@@ -796,28 +695,6 @@ describe('Pi Director completion and request cancellation', () => {
       },
     ]);
   });
-  it('finalizes a timed-out Legacy child without counting a completed agent turn', async () => {
-    vi.stubEnv('OPENMAIC_AGENT_TOOL_TIMEOUT_MS', '25');
-    let n = 0;
-    mocks.streamLLM.mockImplementation((_p, source) => {
-      if (source !== 'pi-chat-director') return new Promise(() => {});
-      return ++n === 1
-        ? result([invoke('d1'), finish('tool-calls')])
-        : speech('Tool failed, ending naturally');
-    });
-    const events: StatelessEvent[] = [];
-    await run(events);
-    expect(n).toBe(2);
-    expect(events.filter((event) => event.type === 'agent_end')).toHaveLength(1);
-    expect(done(events).totalAgents).toBe(0);
-    expect(done(events).directorState?.agentResponses).toEqual([
-      expect.objectContaining({ agentId: teacher.id, contentPreview: '', actionCount: 0 }),
-    ]);
-    expect(done(events).directorToolTrace?.[0]).toMatchObject({
-      isError: true,
-      resultPreview: expect.stringContaining('execution budget'),
-    });
-  });
   it('retains a timed-out Native child partial response without counting it complete', async () => {
     vi.stubEnv('OPENMAIC_AGENT_TOOL_TIMEOUT_MS', '50');
     let directorCalls = 0;
@@ -836,7 +713,7 @@ describe('Pi Director completion and request cancellation', () => {
         : speech('Recovered answer');
     });
     const events: StatelessEvent[] = [];
-    await run(events, new AbortController(), 'native');
+    await run(events, new AbortController());
 
     expect(childCalls).toBe(2);
     expect(events.filter((event) => event.type === 'agent_start')).toHaveLength(2);
@@ -882,234 +759,44 @@ describe('Pi Director completion and request cancellation', () => {
     expect(controller.signal.aborted).toBe(true);
     expect(mocks.streamLLM).not.toHaveBeenCalled();
   });
-  it.each(['request cancellation', 'tool timeout'])(
-    'stops a parsed Legacy action batch on %s while delivery is pending',
-    async (reason) => {
-      if (reason === 'tool timeout') vi.stubEnv('OPENMAIC_AGENT_TOOL_TIMEOUT_MS', '50');
-      let directorCalls = 0;
-      const controller = new AbortController();
-      const started = deferred();
-      const release = deferred();
-      const events: StatelessEvent[] = [];
-      const payload = JSON.stringify([
-        { type: 'action', name: 'wb_open', params: {} },
-        { type: 'action', name: 'wb_draw_text', params: { content: 'late', x: 20, y: 40 } },
-        { type: 'text', content: 'late speech' },
-      ]);
-      mocks.streamLLM.mockImplementation((_p, source) =>
-        source === 'pi-chat-director'
-          ? ++directorCalls === 1
-            ? result([invoke('d1'), finish('tool-calls')])
-            : speech('Tool failed, ending naturally')
-          : speech(payload),
-      );
-      const b = body();
-      let settled = false;
-      const running = runPiDirectorLoop({
-        body: b,
-        agentConfigs: [teacher],
-        send: async (e) => {
-          events.push(e);
-          if (e.type === 'action' && e.data.actionName === 'wb_open') {
-            started.resolve();
-            await release.promise;
-          }
-        },
-        languageModel: model as never,
-        thinkingConfig: { mode: 'disabled', enabled: false },
-        abortSignal: controller.signal,
-        signal: controller.signal,
-        enableWhiteboardTools: true,
-        childRuntimeMode: 'legacy',
-      }).finally(() => {
-        settled = true;
-      });
-      await started.promise;
-      if (reason === 'request cancellation') controller.abort();
-      try {
-        await vi.waitFor(() => expect(settled).toBe(true), { timeout: 250 });
-      } finally {
-        release.resolve();
-        await running;
-      }
-      await new Promise<void>((resolve) => setImmediate(resolve));
-      expect(events.filter((e) => e.type === 'action').map((e) => e.data.actionName)).toEqual([
-        'wb_open',
-      ]);
-      if (reason === 'request cancellation') {
-        expect(events.some((e) => e.type === 'agent_end' || e.type === 'text_delta')).toBe(false);
-        expect(events.some((e) => e.type === 'done')).toBe(false);
-      } else {
-        expect(events.filter((e) => e.type === 'agent_end')).toHaveLength(1);
-        expect(events.some((e) => e.type === 'text_delta')).toBe(false);
-        expect(done(events).totalAgents).toBe(0);
-        expect(done(events).totalActions).toBe(1);
-        expect(done(events).directorState?.agentResponses).toEqual([
-          expect.objectContaining({ agentId: teacher.id, contentPreview: '', actionCount: 1 }),
-        ]);
-        expect(done(events).directorState?.whiteboardLedger).toEqual([
-          expect.objectContaining({ actionName: 'wb_open' }),
-        ]);
-        expect(done(events).directorToolTrace?.[0]).toMatchObject({ isError: true });
-        expect(directorCalls).toBe(2);
-      }
-    },
-  );
-  it.each(['before next child', 'after next child starts'])(
-    'retains a timed-out dispatched draw for the next child when delivery resumes %s',
-    async (releaseWhen) => {
-      vi.stubEnv('OPENMAIC_AGENT_TOOL_TIMEOUT_MS', '50');
-      const release = deferred();
-      const events: StatelessEvent[] = [];
-      let directorCalls = 0;
-      let childCalls = 0;
-      let secondChildPrompt = '';
-      mocks.streamLLM.mockImplementation((params, source) => {
-        if (source === 'pi-chat-director') {
-          directorCalls++;
-          if (directorCalls === 2 && releaseWhen === 'before next child') release.resolve();
-          return result([
-            directorCalls <= 2 ? invoke('d' + directorCalls) : call('cue_user', 'cue', {}),
-            finish('tool-calls'),
-          ]);
+  it('cancels Native while agent_start delivery is pending', async () => {
+    const controller = new AbortController();
+    const started = deferred();
+    const release = deferred();
+    const events: StatelessEvent[] = [];
+    mocks.streamLLM.mockImplementation((_p, source) =>
+      source === 'pi-chat-director' ? result([invoke('d1'), finish('tool-calls')]) : speech(),
+    );
+    const b = body();
+    let settled = false;
+    const running = runPiDirectorLoop({
+      body: b,
+      agentConfigs: [teacher],
+      send: async (e) => {
+        events.push(e);
+        if (e.type === 'agent_start') {
+          started.resolve();
+          await release.promise;
         }
-        childCalls++;
-        if (childCalls === 2) {
-          secondChildPrompt = JSON.stringify(params);
-          if (releaseWhen === 'after next child starts') release.resolve();
-        }
-        return speech(
-          JSON.stringify(
-            childCalls === 1
-              ? [
-                  {
-                    type: 'action',
-                    name: 'wb_draw_text',
-                    params: { elementId: 'el-1', content: 'drawn before timeout', x: 20, y: 40 },
-                  },
-                  { type: 'action', name: 'wb_clear', params: {} },
-                  { type: 'text', content: 'must not be delivered' },
-                ]
-              : [
-                  { type: 'action', name: 'wb_delete', params: { elementId: 'el-1' } },
-                  { type: 'text', content: 'Removed it' },
-                ],
-          ),
-        );
-      });
-      const controller = new AbortController();
-      try {
-        await runPiDirectorLoop({
-          body: body(),
-          agentConfigs: [{ ...teacher, allowedActions: ['wb_draw_text', 'wb_clear', 'wb_delete'] }],
-          send: async (event) => {
-            events.push(event);
-            if (event.type === 'action' && event.data.actionName === 'wb_draw_text')
-              await release.promise;
-          },
-          languageModel: model as never,
-          thinkingConfig: { mode: 'disabled', enabled: false },
-          abortSignal: controller.signal,
-          signal: controller.signal,
-          enableWhiteboardTools: true,
-          childRuntimeMode: 'legacy',
-        });
-      } finally {
-        release.resolve();
-      }
-      expect(events.filter((e) => e.type === 'action').map((e) => e.data.actionName)).toEqual([
-        'wb_draw_text',
-        'wb_delete',
-      ]);
-      expect(secondChildPrompt).toContain('el-1');
-      expect(done(events).totalActions).toBe(2);
-      expect(done(events).totalAgents).toBe(1);
-      expect(
-        done(events).directorState?.whiteboardLedger?.map((action) => action.actionName),
-      ).toEqual(['wb_draw_text', 'wb_delete']);
-      expect(done(events).directorToolTrace?.[0]).toMatchObject({ isError: true });
-      expect(events.filter((e) => e.type === 'agent_end')).toHaveLength(2);
-      expect(
-        events.some(
-          (e) => e.type === 'text_delta' && e.data.content.includes('must not be delivered'),
-        ),
-      ).toBe(false);
-    },
-  );
-  it.each(['pre-aborted', 'synchronous failure', 'asynchronous failure'])(
-    'does not bookkeep an action on %s before accepted delivery',
-    async (failure) => {
-      const controller = new AbortController();
-      if (failure === 'pre-aborted') controller.abort();
-      const send = vi.fn(() => {
-        if (failure === 'synchronous failure') throw new Error('send failed');
-        return Promise.reject(new Error('send failed'));
-      });
-      const request = body();
-      const state = createPiWhiteboardRuntimeState(request);
-      const onActionDone = vi.fn();
-      const tool = buildChildActionTools({
-        body: request,
-        agent: teacher,
-        messageId: 'message-1',
-        send,
-        onActionDone,
-        abortSignal: controller.signal,
-        enableWhiteboardTools: true,
-        whiteboardState: state,
-      }).find((tool) => tool.name === 'wb_draw_text')!;
-      await expect(
-        tool.execute('action-1', { elementId: 'el-1', content: 'text', x: 20, y: 40 }),
-      ).rejects.toBeDefined();
-      expect(send).toHaveBeenCalledTimes(failure === 'pre-aborted' ? 0 : 1);
-      expect(onActionDone).not.toHaveBeenCalled();
-      expect(state.visibleElementCount).toBe(0);
-      expect(state.knownElementIds.size).toBe(0);
-    },
-  );
-  it.each(['legacy', 'native'] as const)(
-    'cancels %s while agent_start delivery is pending',
-    async (mode) => {
-      const controller = new AbortController();
-      const started = deferred();
-      const release = deferred();
-      const events: StatelessEvent[] = [];
-      mocks.streamLLM.mockImplementation((_p, source) =>
-        source === 'pi-chat-director' ? result([invoke('d1'), finish('tool-calls')]) : speech(),
-      );
-      const b = body();
-      let settled = false;
-      const running = runPiDirectorLoop({
-        body: b,
-        agentConfigs: [teacher],
-        send: async (e) => {
-          events.push(e);
-          if (e.type === 'agent_start') {
-            started.resolve();
-            await release.promise;
-          }
-        },
-        languageModel: model as never,
-        thinkingConfig: { mode: 'disabled', enabled: false },
-        abortSignal: controller.signal,
-        signal: controller.signal,
-        enableWhiteboardTools: true,
-        childRuntimeMode: mode,
-      }).finally(() => {
-        settled = true;
-      });
-      await started.promise;
-      controller.abort();
-      try {
-        await vi.waitFor(() => expect(settled).toBe(true), { timeout: 250 });
-      } finally {
-        release.resolve();
-        await running;
-      }
-      await new Promise<void>((resolve) => setImmediate(resolve));
-      expect(mocks.streamLLM).toHaveBeenCalledTimes(1);
-    },
-  );
+      },
+      languageModel: model as never,
+      thinkingConfig: { mode: 'disabled', enabled: false },
+      abortSignal: controller.signal,
+      signal: controller.signal,
+    }).finally(() => {
+      settled = true;
+    });
+    await started.promise;
+    controller.abort();
+    try {
+      await vi.waitFor(() => expect(settled).toBe(true), { timeout: 250 });
+    } finally {
+      release.resolve();
+      await running;
+    }
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(mocks.streamLLM).toHaveBeenCalledTimes(1);
+  });
   it('cancels fallback cue delivery without emitting done', async () => {
     let calls = 0;
     const controller = new AbortController();
@@ -1139,8 +826,6 @@ describe('Pi Director completion and request cancellation', () => {
       thinkingConfig: { mode: 'disabled', enabled: false },
       abortSignal: controller.signal,
       signal: controller.signal,
-      enableWhiteboardTools: true,
-      childRuntimeMode: 'legacy',
     }).finally(() => {
       settled = true;
     });
@@ -1162,7 +847,7 @@ describe('Pi Director after a failed teaching call', () => {
   const student: AgentConfig = { ...teacher, id: 'student-1', name: 'Student', role: 'student' };
   const askStudent = (id: string) =>
     call('call_agent', id, { agentId: student.id, instruction: 'React briefly' });
-  async function runWith(agents: AgentConfig[], mode: 'native' | 'legacy') {
+  async function runWith(agents: AgentConfig[]) {
     const events: StatelessEvent[] = [];
     const b = body();
     b.config.agentConfigs = agents;
@@ -1177,95 +862,82 @@ describe('Pi Director after a failed teaching call', () => {
       thinkingConfig: { mode: 'disabled', enabled: false },
       abortSignal: new AbortController().signal,
       signal: new AbortController().signal,
-      enableWhiteboardTools: false,
-      childRuntimeMode: mode,
     });
     return events;
   }
   const cueTrace = (events: StatelessEvent[]) =>
     done(events).directorToolTrace?.find((entry) => entry.toolName === 'cue_user');
 
-  it.each(['legacy', 'native'] as const)(
-    'lets the %s Director cue the user after the teacher fails and a student speaks',
-    async (mode) => {
+  it('lets the Native Director cue the user after the teacher fails and a student speaks', async () => {
+    let turn = 0;
+    mocks.streamLLM.mockImplementation((p, source) => {
+      if (source !== 'pi-chat-director') {
+        if (JSON.stringify(p).includes('Student')) return speech('A student reaction');
+        throw new Error('provider down');
+      }
+      turn++;
+      if (turn === 1) return result([invoke('d1'), finish('tool-calls')]);
+      if (turn === 2) return result([askStudent('d2'), finish('tool-calls')]);
+      if (turn === 3) return result([call('cue_user', 'cue', {}), finish('tool-calls')]);
+      return speech('done');
+    });
+    const events = await runWith([teacher, student]);
+    expect(cueTrace(events)?.details).toMatchObject({ emitted: true });
+    expect(done(events)).toMatchObject({
+      cueUserReceived: true,
+      agentHadContent: true,
+      teachingAgentFailedOrEmpty: true,
+    });
+  });
+
+  it('still rejects a Native cue when only a student was called', async () => {
+    let turn = 0;
+    mocks.streamLLM.mockImplementation((_p, source) => {
+      if (source !== 'pi-chat-director') throw new Error('provider down');
+      turn++;
+      if (turn === 1) return result([askStudent('d1'), finish('tool-calls')]);
+      if (turn === 2) return result([call('cue_user', 'cue', {}), finish('tool-calls')]);
+      return speech('done');
+    });
+    const events = await runWith([teacher, student]);
+    expect(cueTrace(events)?.details).toMatchObject({
+      emitted: false,
+      reason: 'no_substantive_teaching_turn',
+    });
+    expect(done(events)).toMatchObject({
+      agentHadContent: false,
+      teachingAgentFailedOrEmpty: false,
+    });
+  });
+
+  it.each(['empty', 'token limit'] as const)(
+    'flags a Native teacher %s result',
+    async (failure) => {
       let turn = 0;
-      mocks.streamLLM.mockImplementation((p, source) => {
+      mocks.streamLLM.mockImplementation((_p, source) => {
         if (source !== 'pi-chat-director') {
-          if (JSON.stringify(p).includes('Student')) return speech('A student reaction');
-          throw new Error('provider down');
+          return failure === 'empty'
+            ? result([finish()])
+            : result([{ type: 'text-delta', text: 'Partial answer' }, finish('length')]);
         }
-        turn++;
-        if (turn === 1) return result([invoke('d1'), finish('tool-calls')]);
-        if (turn === 2) return result([askStudent('d2'), finish('tool-calls')]);
-        if (turn === 3) return result([call('cue_user', 'cue', {}), finish('tool-calls')]);
-        return speech('done');
+        return ++turn === 1 ? result([invoke('d1'), finish('tool-calls')]) : speech('done');
       });
-      const events = await runWith([teacher, student], mode);
-      expect(cueTrace(events)?.details).toMatchObject({ emitted: true });
+      const events = await runWith([teacher]);
       expect(done(events)).toMatchObject({
-        cueUserReceived: true,
-        agentHadContent: true,
+        totalAgents: 1,
+        agentHadContent: failure !== 'empty',
         teachingAgentFailedOrEmpty: true,
       });
     },
   );
 
-  it.each(['legacy', 'native'] as const)(
-    'still rejects a %s cue when only a student was called',
-    async (mode) => {
-      let turn = 0;
-      mocks.streamLLM.mockImplementation((_p, source) => {
-        if (source !== 'pi-chat-director') throw new Error('provider down');
-        turn++;
-        if (turn === 1) return result([askStudent('d1'), finish('tool-calls')]);
-        if (turn === 2) return result([call('cue_user', 'cue', {}), finish('tool-calls')]);
-        return speech('done');
-      });
-      const events = await runWith([teacher, student], mode);
-      expect(cueTrace(events)?.details).toMatchObject({
-        emitted: false,
-        reason: 'no_substantive_teaching_turn',
-      });
-      expect(done(events)).toMatchObject({
-        agentHadContent: false,
-        teachingAgentFailedOrEmpty: false,
-      });
-    },
-  );
-
-  it.each([
-    ['legacy', 'empty'],
-    ['native', 'empty'],
-    ['legacy', 'token limit'],
-    ['native', 'token limit'],
-  ] as const)('flags a %s teacher %s result', async (mode, failure) => {
+  it('does not flag a normal Native teacher answer', async () => {
     let turn = 0;
     mocks.streamLLM.mockImplementation((_p, source) => {
-      if (source !== 'pi-chat-director') {
-        return failure === 'empty'
-          ? result([finish()])
-          : result([{ type: 'text-delta', text: 'Partial answer' }, finish('length')]);
-      }
+      if (source !== 'pi-chat-director') return speech('A full answer');
       return ++turn === 1 ? result([invoke('d1'), finish('tool-calls')]) : speech('done');
     });
-    const events = await runWith([teacher], mode);
-    expect(done(events)).toMatchObject({
-      totalAgents: 1,
-      agentHadContent: failure !== 'empty',
-      teachingAgentFailedOrEmpty: true,
-    });
+    const events = await runWith([teacher]);
+    expect(done(events).teachingAgentFailedOrEmpty).toBe(false);
   });
-
-  it.each(['legacy', 'native'] as const)(
-    'does not flag a normal %s teacher answer',
-    async (mode) => {
-      let turn = 0;
-      mocks.streamLLM.mockImplementation((_p, source) => {
-        if (source !== 'pi-chat-director') return speech('A full answer');
-        return ++turn === 1 ? result([invoke('d1'), finish('tool-calls')]) : speech('done');
-      });
-      const events = await runWith([teacher], mode);
-      expect(done(events).teachingAgentFailedOrEmpty).toBe(false);
-    },
-  );
 });

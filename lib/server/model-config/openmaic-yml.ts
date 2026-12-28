@@ -17,17 +17,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import yaml from 'js-yaml';
 import { z } from 'zod';
+import { chatCompatSchema } from '@/lib/ai/pi/compat-schema';
 import { sandboxConfigurationSchema } from '@/lib/sandbox/config-schema';
 import {
   getSlot,
   isSlotId,
   slotRefusesThinkingEffort,
-  type SlotCapability,
   type SlotId,
 } from '@/lib/config/model-slots';
 import { getProviderPreset } from '@/lib/config/provider-presets';
 import { deploymentAuthorizedModels } from './model-authorization';
-import { retiredPresetReason } from '@/lib/config/preset-ids';
 import { VALID_LEVELS, VALID_MODES } from '@/lib/server/model-routes';
 import { THINKING_EFFORTS } from '@/lib/types/provider';
 
@@ -121,17 +120,6 @@ export const providerOptionsSchema = z.record(
 
 export type ProviderOptions = z.infer<typeof providerOptionsSchema>;
 
-const SLOT_CAPABILITIES = [
-  'chat',
-  'tts',
-  'asr',
-  'image',
-  'video',
-  'webSearch',
-  'webFetch',
-  'document',
-] as const satisfies readonly SlotCapability[];
-
 const providerVoicesSchema = z
   .array(
     z
@@ -191,6 +179,13 @@ const rawProviderSchema = z
      * Also populated from `{ id, vision }` entries in `models`.
      */
     modelVision: z.record(z.string().trim().min(1), z.boolean()).optional(),
+    /**
+     * How an OpenAI-compatible chat server differs from OpenAI's API, as
+     * pi-ai's `openai-completions` compat settings (for example
+     * `supportsUsageInStreaming: false` or `thinkingFormat: qwen`). Used where
+     * pi-ai serves the chat: OpenRouter, `openai-compatible`, Ollama, Lemonade.
+     */
+    compat: chatCompatSchema.optional(),
     /** HTTP proxy for this provider's requests. */
     proxy: z.url().optional(),
     /** Multi-part credentials for vendors that do not use a single key. */
@@ -202,12 +197,6 @@ const rawProviderSchema = z
      */
     options: providerOptionsSchema.optional(),
     voices: providerVoicesSchema.optional(),
-    /**
-     * Capabilities of its preset the account behind the key does not have,
-     * as the plan's vendor reported when the key was saved (a token plan tier
-     * without video, for example). The provider does not offer them.
-     */
-    unsupportedCapabilities: z.array(z.enum(SLOT_CAPABILITIES)).min(1).optional(),
   })
   .strict();
 
@@ -412,11 +401,7 @@ function crossCheck(
     const at = `providers.${id}.preset`;
     const preset = getProviderPreset(provider.preset);
     if (!preset) {
-      // A retired preset does not stop the server: the deployment layer
-      // leaves the provider unused and says so (deployment-layer.ts).
-      if (!retiredPresetReason(provider.preset)) {
-        issues.push(`${at}: unknown preset ${shown(provider.preset, at)}`);
-      }
+      issues.push(`${at}: unknown preset ${shown(provider.preset, at)}`);
       continue;
     }
     if (provider.voices && !preset.capabilities.tts) {
@@ -499,10 +484,6 @@ function crossCheck(
     if (preset && !preset.capabilities[capability]) {
       issues.push(
         `${at}: provider ${shown(providerId, at)} (preset "${preset.id}") does not offer ${capability}`,
-      );
-    } else if (provider.unsupportedCapabilities?.includes(capability)) {
-      issues.push(
-        `${at}: provider ${shown(providerId, at)} does not offer ${capability} on its account's plan`,
       );
     }
   };

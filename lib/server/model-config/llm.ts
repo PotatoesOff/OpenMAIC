@@ -19,7 +19,6 @@ import { validateClientBaseUrl } from '@/lib/server/ssrf-guard';
 import type { ProviderId, ThinkingConfig } from '@/lib/types/provider';
 
 import { isPiGeminiCompatibleRoute, PiGeminiNativeRequiredError } from './pi-gemini-route';
-import { serverAdapterModel, serverLanguageModelAdapter } from './server-adapters';
 import { checkRequirement, type ResolvedModelTarget, type SlotResolution } from './resolve-slot';
 import { lookupStage, SlotDisabledError, SlotUnassignedError } from './runtime';
 
@@ -66,26 +65,10 @@ export async function languageModelFor(
       `The ${target.presetId} preset has no chat adapter`,
     );
   }
-  const adapter = serverLanguageModelAdapter(registryId);
-  if (adapter) {
-    return serverAdapterModel(adapter, {
-      registryId,
-      modelId,
-      thinkingConfig,
-      contextWindow: target.declaredContextWindow,
-    });
-  }
   const userEndpoint = target.providerSource === 'workspace';
   if (userEndpoint) {
-    // Bedrock signs with the server's AWS credential chain when it has no key
-    // of its own, and a proxy would route around the transport below: neither
-    // is something a workspace may set.
-    if (registered.type === 'bedrock') {
-      throw new ModelConfigurationError(
-        'MODEL_CONFIG_INVALID',
-        'Amazon Bedrock can only be configured by the deployment (openmaic.yml)',
-      );
-    }
+    // A proxy would route around the transport below: it is not something a
+    // workspace may set.
     if (target.proxy) {
       throw new ModelConfigurationError(
         'MODEL_CONFIG_INVALID',
@@ -118,6 +101,7 @@ export async function languageModelFor(
     ...(keyOptional ? { requiresApiKey: false } : {}),
     baseUrl: target.baseUrl,
     proxy: target.proxy,
+    ...(target.compat ? { compat: target.compat } : {}),
     // A user's endpoint is reached through the provider transport, which passes
     // the host's service call hook itself.
     ...(userEndpoint
@@ -203,9 +187,6 @@ export async function slotLanguageModel(
     throw new PiGeminiNativeRequiredError();
   }
   const resolved = await languageModelFor(resolution, resolution.thinking);
-  // A subscription authorizes calls on the connected account. Automatically
-  // switching to another provider would change who pays for the request.
-  if (serverLanguageModelAdapter(resolution.registryId)) return { ...resolved, resolution };
   // Retries go to the slot's fallback and nowhere else: none attached means none.
   const { fallback } = resolution;
   const fallbackUnmet =

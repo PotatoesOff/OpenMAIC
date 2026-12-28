@@ -29,7 +29,6 @@
  * |   500 | `user-skills`     | `agent_user_skill`                                     |
  * |   600 | `runtime`         | `runtime_sessions` (records follow their session)      |
  * |   700 | `assets`          | `asset_entries.principal`                              |
- * |   800 | `legacy-import-bindings` | `legacy_import_bindings` (which owner a browser's pre-server data belongs to) |
  * |   900 | `workspace-model-config` | `workspace_model_config` (moved unless the account has its own) |
  * |   950 | `custom-agents`   | `owner_agents` (an id the account already uses keeps the account's) |
  * |   960 | `plan-account-sign-ins` | `plan_account_sign_ins` (a sign-in under way finishes for the account) |
@@ -92,7 +91,6 @@ import { isStorableOwnerId } from '@/lib/server/identity/types';
 import { principalFromStoredOwner } from '@/lib/server/identity/stored-owner';
 
 import { assetPrincipalForOwner } from './owner-assets';
-import { rekeyLegacyImportBindings } from './legacy-import-bindings';
 import { isLockContention, isOwnerBusyError, lockOwnerIdentities } from './owner-merges';
 import { resolveClaimLockWaitMs } from './owner-lock-waits';
 import { ownerMaterialQuotaLockKey, reassignMaterialFolders } from './owner-materials';
@@ -141,7 +139,6 @@ export const CORE_CLAIM_PARTICIPANTS = [
   'user-skills',
   'runtime',
   'assets',
-  'legacy-import-bindings',
   'workspace-model-config',
   'custom-agents',
   'plan-account-sign-ins',
@@ -345,13 +342,6 @@ function coreParticipants(provider: ServerPersistenceProvider): ClaimParticipant
         provider
           .assetStoreIn(tx)
           .reassignPrincipal(assetPrincipalForOwner(from).key, assetPrincipalForOwner(to).key),
-    },
-    {
-      // The account the visitor signs in to holds the browser afterwards, so
-      // the one-way import of pre-server browser data finishes there.
-      name: 'legacy-import-bindings',
-      order: 800,
-      rekey: async (tx, from, to) => rekeyLegacyImportBindings(tx, from, to),
     },
     {
       // Model settings: the account keeps its own when it has them.

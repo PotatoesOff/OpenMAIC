@@ -30,7 +30,8 @@ describe('modelCapabilities', () => {
     expect(capabilities.known).toBe(false);
     expect(courseGenerationUsable(capabilities)).toBe(true);
     expect(classroomChatUsable(capabilities)).toBe(true);
-    expect(mediaGenerationDisabled(capabilities, 'image')).toBe(false);
+    // AI image and video generation were removed: always off.
+    expect(mediaGenerationDisabled()).toBe(true);
   });
 
   it("keeps the browser's own speech recognition while the asr slot is unassigned", () => {
@@ -54,7 +55,6 @@ describe('modelCapabilities', () => {
   it('reads the target each root resolves to', () => {
     const view = modelSettingsViewFor({
       llm: { registryId: 'openai', providerId: 'my-openai', modelId: 'gpt-5' },
-      image: { registryId: 'seedream', modelId: 'seedream-5' },
     });
     const capabilities = modelCapabilities(view);
     expect(capabilities.known).toBe(true);
@@ -64,10 +64,8 @@ describe('modelCapabilities', () => {
       modelId: 'gpt-5',
     });
     expect(capabilities.llm).not.toHaveProperty('status');
-    expect(capabilities.image?.registryId).toBe('seedream');
-    expect(capabilities.video).toBeNull();
-    expect(mediaGenerationDisabled(capabilities, 'image')).toBe(false);
-    expect(mediaGenerationDisabled(capabilities, 'video')).toBe(true);
+    expect(capabilities).not.toHaveProperty('image');
+    expect(capabilities).not.toHaveProperty('video');
     expect(slotsUsable(capabilities, ['llm'])).toBe(true);
   });
 
@@ -287,32 +285,6 @@ describe('targetSupportsVision', () => {
     registryId: 'openai',
   };
 
-  it.each([
-    { vision: true, declaredVision: undefined },
-    { vision: false, declaredVision: true },
-  ])('uses the signed-in account model’s vision=$vision', ({ vision, declaredVision }) => {
-    const target = {
-      ...base,
-      presetId: 'chatgpt-plan',
-      registryId: 'chatgpt-plan',
-      modelId: 'account-model',
-      declaredVision,
-    };
-    const view = modelSettingsViewFor({ classroom: target });
-    view.providers.push({
-      id: target.providerId,
-      preset: target.presetId,
-      presetName: 'ChatGPT plan',
-      presetKind: 'single',
-      source: target.providerSource,
-      accountPlan: 'chatgpt-plan',
-      capabilities: {
-        chat: { models: [{ id: target.modelId, name: 'Account model', capabilities: { vision } }] },
-      },
-    });
-    expect(targetSupportsVision(target, view)).toBe(vision);
-  });
-
   it('uses declaredVision for catalogue-less models and stays false when unset', () => {
     expect(
       targetSupportsVision({
@@ -341,9 +313,9 @@ describe('targetSupportsVision', () => {
     expect(
       targetSupportsVision({
         ...base,
-        presetId: 'atlascloud',
-        registryId: 'atlascloud',
-        modelId: 'deepseek-ai/deepseek-v4-pro',
+        presetId: 'openrouter',
+        registryId: 'openrouter',
+        modelId: 'deepseek/deepseek-v4-pro',
         declaredVision: true,
       }),
     ).toBe(false);

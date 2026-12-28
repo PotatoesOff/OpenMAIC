@@ -1,14 +1,12 @@
 import { AudioProviderError } from '@/lib/audio/provider-error';
 import { QwenVoiceCloneError } from '@/lib/audio/qwen-voice-clone';
-import { APICallError, RetryError } from 'ai';
+import { APICallError, RetryError } from '@/lib/ai/core';
 import { describe, expect, it } from 'vitest';
 
 import {
   isActionableNarrationFailure,
   runFailureCode,
 } from '@/lib/server/generation/run/failure-code';
-import { hideConnections, type CallConnection } from '@/lib/server/connection-text';
-import { OLIVE_API_BASE_URL } from '@/lib/config/olive';
 import { StepTimeoutError } from '@/lib/server/generation/run/deadline';
 import { StepRefusal } from '@/lib/server/generation/steps/context';
 import { ModelConfigurationError } from '@/lib/server/model-config/llm';
@@ -200,34 +198,6 @@ describe('run failure codes', () => {
       errorCode: 'MISSING_API_KEY',
     });
     expect(runFailureCode(new Error('socket hang up'))).toEqual({ errorCode: 'INTERNAL_ERROR' });
-  });
-
-  it('tells the expired connection of a plan from a refused key', () => {
-    const plan = { apiKey: 'account-token', baseUrl: OLIVE_API_BASE_URL };
-    const other = { apiKey: 'other-key', baseUrl: 'https://provider.example/v1' };
-    const refused = (url: string, statusCode = 401) =>
-      new APICallError({ message: 'refused', url, requestBodyValues: {}, statusCode });
-    const codeOf = (error: Error, connections: CallConnection[]) =>
-      runFailureCode(new Error('step failed', { cause: hideConnections(error, connections) }))
-        .errorCode;
-
-    expect(codeOf(refused(`${plan.baseUrl}/chat/completions`), [plan])).toBe(
-      'PLAN_CONNECTION_EXPIRED',
-    );
-    expect(codeOf(refused(`${plan.baseUrl}/chat/completions`), [plan, other])).toBe(
-      'PLAN_CONNECTION_EXPIRED',
-    );
-    // An image, a video and a search carry the status only.
-    expect(codeOf(Object.assign(new Error('refused'), { statusCode: 401 }), [plan])).toBe(
-      'PLAN_CONNECTION_EXPIRED',
-    );
-    // The fallback refused its own key; the account may lack a right (403).
-    expect(codeOf(refused(`${other.baseUrl}/chat/completions`), [plan, other])).toBe(
-      'PROVIDER_AUTH_FAILED',
-    );
-    expect(codeOf(refused(`${plan.baseUrl}/chat/completions`, 403), [plan])).toBe(
-      'PROVIDER_AUTH_FAILED',
-    );
   });
 
   it('tells a model service that never answered from one that answered with an error', () => {

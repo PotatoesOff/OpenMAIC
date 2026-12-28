@@ -49,10 +49,7 @@ import {
 import { withAssetUrl } from '@/lib/media/use-asset-url';
 import { mayNameAPoolAsset } from '@/lib/media/media-placeholder';
 import { captureVideoFirstFrame } from '@/lib/media/video-first-frame';
-import {
-  currentModelCapabilities,
-  mediaGenerationDisabled,
-} from '@/lib/model-settings/capabilities';
+import { mediaGenerationDisabled } from '@/lib/model-settings/capabilities';
 import {
   beginStageDeletionCascade,
   isStageDeleted,
@@ -382,10 +379,7 @@ export function writeStageChangesForUnload(
 }
 
 /** Read a course, and take what was read as the server's copy its saves are compared with. */
-export async function loadStageData(
-  stageId: string,
-  nativeChat = false,
-): Promise<StageStoreData | null> {
+export async function loadStageData(stageId: string): Promise<StageStoreData | null> {
   try {
     // Read chats alongside the document. A chat outage must not block the course.
     let chatSnapshot: ChatStorageSnapshot = { stageId, sessions: [], restoreMarker: undefined };
@@ -410,7 +404,7 @@ export async function loadStageData(
     // Retry once before mounting, so the UI and the deletion baseline see
     // the same history. Never adopt another learner during a history retry.
     let chats = await chatsLoad;
-    if (chats === null && (nativeChat || !chatSnapshot.learnerKey)) {
+    if (chats === null) {
       const first = chatSnapshot;
       chats = await readChats();
       if (first.learnerKey && first.learnerKey !== chatSnapshot.learnerKey) {
@@ -419,7 +413,9 @@ export async function loadStageData(
       }
     }
     chats ??= [];
-    if (nativeChat) chatSnapshot.managedTypes = ['qa', 'discussion'];
+    // Static lectures stay in memory during playback; only Q&A and discussion
+    // sessions are saved as chat.
+    chatSnapshot.managedTypes = ['qa', 'discussion'];
 
     log.info(`Loaded stage: ${stageId}, scenes: ${document.scenes.length}, chats: ${chats.length}`);
 
@@ -852,9 +848,8 @@ async function slideCoverFromDocument(
   const backgroundSlot = mediaSlots.find((slot) => slot.kind === 'background-image');
   const backgroundRef = backgroundSlot?.read();
   if (mediaElements.size > 0 || (backgroundRef && isResolvableThumbnailMediaRef(backgroundRef))) {
-    const capabilities = currentModelCapabilities();
-    const imageDisabled = mediaGenerationDisabled(capabilities, 'image');
-    const videoDisabled = mediaGenerationDisabled(capabilities, 'video');
+    const imageDisabled = mediaGenerationDisabled();
+    const videoDisabled = mediaGenerationDisabled();
     const mediaRecords = await db.mediaFiles.where('stageId').equals(stageId).toArray();
     const mediaMap = new Map(
       mediaRecords.map((record) => [getMediaRecordElementId(record.id), record] as const),

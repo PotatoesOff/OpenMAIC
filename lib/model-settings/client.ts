@@ -18,7 +18,6 @@ import {
   type ModelSettings,
   type ModelSettingsChange as RuntimeModelSettingsChange,
 } from '@/runtime/contract/generated/sdk';
-import { loadAccountModelDetails } from './account-models';
 import type {
   ModelSettingsChange,
   ModelSettingsView,
@@ -126,15 +125,6 @@ export function createModelSettingsClient(fetchImpl: Fetch) {
 
   function showView(next: ModelSettingsState) {
     setState(next);
-    const view = next.view;
-    if (next.phase !== 'ready' || !view?.providers?.some((provider) => provider.accountPlan))
-      return;
-    // A slow provider cannot hold up the settings or replace a newer workspace/view.
-    const started = sequence;
-    void loadAccountModelDetails(view, fetchImpl).then((enriched) => {
-      if (enriched && started === sequence && state.view === view)
-        setState({ ...state, view: enriched });
-    });
   }
 
   async function fetchView(): Promise<ModelSettingsState> {

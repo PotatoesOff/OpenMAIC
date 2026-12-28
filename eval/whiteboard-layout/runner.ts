@@ -272,11 +272,11 @@ export async function runScenario(
             }
 
             case 'whiteboard':
-              // Only the native child runtime emits these; its board lives in the
-              // server RuntimeStore, which this harness cannot observe. Not seeing
-              // one does not prove the server runs the legacy child.
+              // The classroom children draw on the server whiteboard (RuntimeStore),
+              // which this harness does not read yet. It scored the browser-applied
+              // actions of the removed JSON-action children.
               throw new Error(
-                'Server emitted a native whiteboard event; run the eval against a server with the legacy child runtime',
+                'The server drew on its own whiteboard; this eval does not read the server board yet',
               );
 
             case 'done':

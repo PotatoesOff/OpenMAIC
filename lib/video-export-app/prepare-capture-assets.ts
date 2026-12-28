@@ -7,7 +7,7 @@ import {
   type SourcePatch,
 } from '@/lib/export/html-asset-inventory';
 import { toDataUri, type FetchAsset } from '@/lib/export/inline-assets-shared';
-import { randomBrowserId, sha256BytesHex } from '@/lib/legacy-browser-import/digest';
+import { randomBrowserId, sha256BytesHex } from '@/lib/utils/sha256';
 
 // Pyodide's core WebAssembly alone can exceed the regular 8 MiB asset limit.
 export const MAX_VIDEO_CAPTURE_ASSET_BYTES = 12 * 1024 * 1024;

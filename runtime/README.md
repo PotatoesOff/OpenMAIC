@@ -23,7 +23,7 @@ runtime/
 │   ├── local-owner.ts  Who the local token acts as
 │   ├── config.ts    Listen address, port, connection file
 │   └── connection-file.ts
-├── handlers/        One module per resource (capabilities, generations, courses, folders, sessions, materials, imports, exports, model settings, sandbox settings, skills, agents, usage, plans, notifications, profile and preferences)
+├── handlers/        One module per resource (capabilities, generations, courses, folders, sessions, materials, imports, exports, model settings, sandbox settings, skills, agents, usage, notifications, profile and preferences)
 └── contract/        The public contract: TypeBox schemas → OpenAPI + TypeScript SDK
     ├── schema/      One module per area
     ├── routes.ts    Every operation: method, path, parameters, body, answer
@@ -61,8 +61,7 @@ What the forwarder does:
   cookie the resolution mints or renews is on every answer.
 - It passes the contract's operations only, with their own parameters and
   headers (`accept`, `idempotency-key`, `last-event-id`), and the body up to the
-  operation's limit. A `POST` from another site's page is refused (`403`),
-  and so is reading a plan or its shop, which spends the owner's credential.
+  operation's limit. A `POST` from another site's page is refused (`403`).
 - For a start, a confirmed outline and a Retry it also passes the browser's other headers, which a host's
   `authorizeStart` hook reads, except `authorization`, `proxy-authorization`,
   `x-openmaic-principal`, hop-by-hop headers and what
@@ -574,45 +573,10 @@ no `Idempotency-Key`, no `seq` and no notification.
 - **The log** has neither texts nor recordings: a service's error is cut where it
   repeats what it was sent.
 
-### Plans in the contract
-
-The `plans` resource is the sign-in to the account of a plan and what can be
-bought from it (`lib/server/chatgpt-plan/`, `lib/server/plan-accounts/`).
-
-- **Whose plan it is.** The ChatGPT plan is one connection of the installation:
-  every operation on it answers `403 PROVIDER_DISABLED` to anyone but the owner of a
-  personal installation. Any other plan is connected per owner, as a provider in
-  their model settings, where it is also read and disconnected: its connection,
-  models, notice, registration and `disconnect` answer `404` here.
-- **Where the browser returns to** follows from the `origin` in the body. Only an
-  `http` page on this machine (`localhost`, `127.0.0.1`, `[::1]`) is returned to,
-  always at `127.0.0.1` and its port. For any other origin, or none, the user
-  pastes the address (ChatGPT) or enters a code (other plans).
-- **The callback pages** (`/auth/callback`, `/oauth/{plan}/callback`) belong to the
-  web app. They pass the address they were opened with to `complete-sign-in`
-  without `attemptId`: its single-use `state` says whose sign-in it is, not the
-  caller. With `attemptId` the sign-in must also be the caller's.
-- **How a sign-in ends** is an `outcome` in a `200`, also when it did not connect.
-- **None of them is a command.** An answer may hold an address to sign in or to pay
-  at, so nothing of it is recorded, and nothing secret is logged.
-
 ### Generation runs in the contract
 
-**Media only.** `POST /v1/generations/media` (`StartMediaGenerationBody`:
-`{ courseId, elementIds }`) generates images and videos that an existing course
-of the caller is still waiting for, when no generation of it can retry them: a
-course generated in the browser by an older version, or a copy with failed media.
-
-- The requests come from the course's stored outline. Nothing else of the course
-  changes: it stays editable and finished, and keeps its name.
-- An element that a generation of the course is working on is left to it, and one
-  that failed there is retried there. The receipt then names that generation;
-  otherwise a new one, under the limits and the admission of any start.
-- An element that is already in the course, or was removed from it, is left out.
-  When none is left, or the outline does not ask for one, the answer is
-  `409 RUN_STATE_CONFLICT`. A course the caller does not own is a `404`.
-- The new generation is `completed` from the start, with its `media` pending, as a
-  generation is while one of its images is retried. It is followed and retried
-  like any other (`…/{id}/snapshot`, `…/{id}/events`, `…/{id}/retry`).
-- `GET /v1/generations?courseId=` lists the media-only generations of a course
-  that still have an element to generate or to retry, the oldest first.
+**No media generation.** AI image and video generation were removed in contract
+0.36.0: `POST /v1/generations/media` is gone, `…/{id}/retry` takes no `media`, and
+a generation never plans images or videos. A generation an earlier version
+started still reports the `media` it reached; what it left unanswered is
+reported as skipped (`disabled`).

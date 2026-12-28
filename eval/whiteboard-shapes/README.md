@@ -68,8 +68,6 @@ stroke. Existing worker tests bound malformed historical rendering.
 | Entry | Behavior |
 | --- | --- |
 | Native tool | Requires path/viewBox and persists full shape elements. Rejects the removed `shape` discriminator, Legacy `elementId`, or a model-supplied `expectedLastSeq`. |
-| Legacy child action tool (`classroom-actions.ts`) | Preset-only schema with `additionalProperties: false`; execution also explicitly rejects Native fields before emitting an action. |
-| Legacy JSON action parser (`call-agent.ts`) | Rejects custom mode, rotation, path/viewBox, stroke and Native sequence fields, returning an action warning. |
 | ActionEngine (including persisted playback/eval actions) | Rejects unsupported shape extensions and unknown shape names **before opening/creating a board**. Keeps supported preset playback unchanged. |
 | SDK/current whiteboard rendering | Reads existing shape fields, so no new storage schema is required. |
 

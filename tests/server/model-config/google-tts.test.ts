@@ -20,31 +20,9 @@ const { applyModelSettingsChange, modelSettingsView } =
   await import('@/lib/server/model-config/settings');
 const { resolveMediaSlot, WorkspaceEndpointError } =
   await import('@/lib/server/model-config/media');
-const { translateLegacyConfig } = await import('@/lib/server/model-config/legacy-config');
 
 type Config = import('@/lib/server/model-config/openmaic-yml').ModelConfigFile;
-type ServerConfig = import('@/lib/server/provider-config').ServerConfig;
-
 const workspaces = new Map<string, Config>();
-
-function server(tts: ServerConfig['tts'], disabledTts: string[] = []): ServerConfig {
-  return {
-    providers: {},
-    tts,
-    asr: {},
-    pdf: {},
-    image: {},
-    video: {},
-    webSearch: {},
-    disabled: {
-      tts: new Set(disabledTts),
-      asr: new Set(),
-      image: new Set(),
-      video: new Set(),
-      webSearch: new Set(),
-    },
-  };
-}
 
 beforeEach(() => {
   vi.stubEnv('DATABASE_URL', 'postgres://test');
@@ -85,9 +63,8 @@ describe('google-tts preset', () => {
     ]);
   });
 
-  it('does not take the chat google preset id', () => {
-    expect(getProviderPreset('google')?.capabilities.tts).toBeUndefined();
-    expect(getProviderPreset('google')?.capabilities.chat?.registryId).toBe('google');
+  it('is not the retired chat google preset', () => {
+    expect(getProviderPreset('google')).toBeUndefined();
   });
 });
 
@@ -216,46 +193,13 @@ describe('tts slot resolution', () => {
   });
 });
 
-describe('legacy TTS_GOOGLE_* configuration', () => {
-  it('becomes a google-tts deployment provider and the default tts assignment', () => {
-    const { config, notices } = translateLegacyConfig(
-      server({
-        'google-tts': {
-          apiKey: 'env-gemini-key',
-          baseUrl: 'https://gemini-proxy.example/v1beta',
-          models: ['gemini-2.5-pro-preview-tts'],
-        },
-      }),
-    );
-    expect(notices).toEqual([]);
-    expect(config.providers).toEqual({
-      'google-tts': {
-        preset: 'google-tts',
-        apiKey: 'env-gemini-key',
-        baseUrl: 'https://gemini-proxy.example/v1beta',
-        models: ['gemini-2.5-pro-preview-tts'],
-      },
-    });
-    expect(config.slots).toEqual({ tts: 'google-tts:gemini-2.5-pro-preview-tts' });
-  });
-
-  it('leaves out a Gemini TTS provider the operator switched off', () => {
-    const { config, notices } = translateLegacyConfig(
-      server({ 'google-tts': { apiKey: 'env-gemini-key' } }, ['google-tts']),
-    );
-    expect(config.providers).toBeUndefined();
-    expect(notices).toEqual([
-      'tts.google-tts is switched off by the operator; openmaic.yml has no such switch, so leave it out or set its slot to null',
-    ]);
-  });
-
-  it('warns about old Google TTS settings without assigning a slot', async () => {
+describe('old TTS_GOOGLE_* variables', () => {
+  it('are not read, and nothing is said about them', async () => {
     vi.stubEnv('TTS_GOOGLE_API_KEY', 'env-gemini-key');
     vi.stubEnv('TTS_GOOGLE_BASE_URL', 'https://gemini-proxy.example/v1beta');
     const { loadDeploymentLayer } = await import('@/lib/server/model-config/deployment-layer');
     const { layer, notices } = loadDeploymentLayer();
     expect(layer?.config.slots?.tts).toBeUndefined();
-    expect(notices.join(' ')).toContain('TTS_GOOGLE_API_KEY, TTS_GOOGLE_BASE_URL');
-    expect(notices.join(' ')).not.toContain('env-gemini-key');
+    expect(notices).toEqual([]);
   });
 });

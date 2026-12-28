@@ -1,4 +1,4 @@
-import type { UserModelMessage } from 'ai';
+import type { UserModelMessage } from '@/lib/ai/core';
 
 export const HOST_STATE_START = '<openmaic-host-state>';
 export const HOST_STATE_END = '</openmaic-host-state>';

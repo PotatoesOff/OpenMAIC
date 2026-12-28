@@ -116,18 +116,6 @@ export const STATIONS: readonly StationDef[] = [
     lines: [{ slot: 'tts', toggle: true }],
   },
   {
-    id: 'media',
-    kind: 'station',
-    row: 2,
-    x: col2(1),
-    y: ROW_2,
-    labelKey: 'media',
-    lines: [
-      { slot: 'image', labelKey: 'image', toggle: true },
-      { slot: 'video', labelKey: 'video', toggle: true },
-    ],
-  },
-  {
     id: 'classroom',
     kind: 'station',
     row: 2,
@@ -146,12 +134,11 @@ export const FLOW = [
   'content',
   'actions',
   'tts',
-  'media',
   'classroom',
 ] as const;
 
 /** Stations generated once per page: drawn inside one band. */
-export const PER_PAGE = ['content', 'actions', 'tts', 'media'] as const;
+export const PER_PAGE = ['content', 'actions', 'tts'] as const;
 
 export interface PlacedStation extends Omit<StationDef, 'lines'> {
   lines: (StationLine & { view: SlotView })[];

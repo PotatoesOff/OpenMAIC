@@ -1,11 +1,7 @@
 import { withoutImportedSizing } from '@/lib/edit/imported-slide';
 import { DSL_VERSION, migrate } from '@openmaic/dsl';
 
-import type {
-  SceneRecord,
-  StageOutlinesRecord,
-  StageRecord,
-} from '@/lib/legacy-browser-storage/schema';
+import type { SceneRecord, StageOutlinesRecord, StageRecord } from '@/lib/types/legacy-records';
 
 import {
   canonicalizeLegacyOutline,

@@ -18,8 +18,8 @@
  * incremental.
  */
 
-import type { LanguageModel, StepResult, StopCondition, ToolSet } from 'ai';
-import { tool, stepCountIs } from 'ai';
+import type { LanguageModel, StepResult, StopCondition, ToolSet } from '@/lib/ai/core';
+import { tool, stepCountIs } from '@/lib/ai/core';
 import { z } from 'zod';
 
 import { createLogger } from '@/lib/logger';

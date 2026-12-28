@@ -40,7 +40,6 @@ import {
   type SlotRequirement,
 } from '@/lib/config/model-slots';
 import { getProviderPreset } from '@/lib/config/provider-presets';
-import { retiredPresetReason } from '@/lib/config/preset-ids';
 import type { ThinkingConfig } from '@/lib/types/provider';
 import {
   parseModelRef,
@@ -102,6 +101,8 @@ export interface ResolvedModelTarget {
    * still wins when the catalogue knows the model; unknown stays unsupported.
    */
   declaredVision?: boolean;
+  /** The provider's `compat` settings, for a chat server pi-ai serves. */
+  compat?: Record<string, unknown>;
 }
 
 export interface RequirementCheck {
@@ -225,17 +226,8 @@ function resolveTarget(
   if (!found) throw new SlotResolutionError(`${at}: the provider is not declared`);
   const { provider } = found;
   const preset = getProviderPreset(provider.preset);
-  if (!preset) {
-    const retired = retiredPresetReason(provider.preset);
-    throw new SlotResolutionError(
-      retired
-        ? `${at}: the provider can no longer be used: ${retired}`
-        : `${at}: the provider has an unknown preset`,
-    );
-  }
-  const target = provider.unsupportedCapabilities?.includes(capability)
-    ? undefined
-    : preset.capabilities[capability];
+  if (!preset) throw new SlotResolutionError(`${at}: the provider has an unknown preset`);
+  const target = preset.capabilities[capability];
   if (!target) {
     throw new SlotResolutionError(
       `${at}: the provider (preset "${preset.id}") does not offer ${capability}`,
@@ -278,6 +270,9 @@ function resolveTarget(
       ? { voices: provider.voices.map((voice) => ({ ...voice })) }
       : {}),
     ...(provider.options !== undefined ? { options: { ...provider.options } } : {}),
+    ...(capability === 'chat' && provider.compat !== undefined
+      ? { compat: { ...provider.compat } }
+      : {}),
     // A provider-only reference means the preset's own default (a token
     // plan's), else the registry's, which the adapter applies.
     ...(effectiveModel !== undefined ? { modelId: effectiveModel } : {}),
@@ -310,23 +305,6 @@ export function checkRequirement(
   const model = getModelInfo(target.registryId as ProviderId, target.modelId);
   const tools = model?.capabilities?.tools;
   return { requirement, status: tools === true ? 'met' : tools === false ? 'unmet' : 'unknown' };
-}
-
-/**
- * The providers whose preset this build retired (RETIRED_PRESETS), as the
- * layers resolve them: an id the deployment declares is the deployment's.
- */
-export function retiredProviderIds(layers: readonly (ModelConfigLayer | null)[]): Set<string> {
-  const seen = new Set<string>();
-  const retired = new Set<string>();
-  for (const layer of inPrecedence(layers.filter((entry): entry is ModelConfigLayer => !!entry))) {
-    for (const [id, provider] of Object.entries(layer.config.providers ?? {})) {
-      if (seen.has(id)) continue;
-      seen.add(id);
-      if (retiredPresetReason(provider.preset)) retired.add(id);
-    }
-  }
-  return retired;
 }
 
 /**

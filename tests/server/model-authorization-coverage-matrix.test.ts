@@ -42,28 +42,6 @@ vi.mock('@/lib/pbl/v2/api/sse', () => ({
   },
 }));
 vi.mock('@/lib/pbl/v2/api/locale', () => ({ applyRequestLocaleToProject: () => {} }));
-vi.mock('@/lib/server/media/image-registry', async (original) => ({
-  ...(await original<typeof import('@/lib/server/media/image-registry')>()),
-  generateImage: async () => {
-    mocks.upstream();
-    return { url: 'https://cdn.example/image.png', width: 1024, height: 1024 };
-  },
-  testImageConnectivity: async () => {
-    mocks.upstream();
-    return { success: true, message: 'OK' };
-  },
-}));
-vi.mock('@/lib/server/media/video-registry', async (original) => ({
-  ...(await original<typeof import('@/lib/server/media/video-registry')>()),
-  generateVideo: async () => {
-    mocks.upstream();
-    return { url: 'https://cdn.example/video.mp4', duration: 5 };
-  },
-  testVideoConnectivity: async () => {
-    mocks.upstream();
-    return { success: true, message: 'OK' };
-  },
-}));
 vi.mock('@/lib/audio/tts-providers', async (original) => ({
   ...(await original<typeof import('@/lib/audio/tts-providers')>()),
   generateTTS: async () => {
@@ -151,11 +129,9 @@ const { resolveSlot } = await import('@/lib/server/model-config/resolve-slot');
 const { createGenerationAiCallFactory } =
   await import('@/lib/server/agent-runtime/generation-ai-call');
 const { resolveAgentDriverModel } = await import('@/lib/server/agent-runtime/agent-driver-model');
-const { resolveWebSearchConnection } = await import('@/lib/server/web-search-config');
 const { runFailureCode } = await import('@/lib/server/generation/run/failure-code');
 const { ModelAuthorizationError, deploymentAuthorizedModels } =
   await import('@/lib/server/model-config/model-authorization');
-const { translateLegacyConfig } = await import('@/lib/server/model-config/legacy-config');
 
 const providers: NonNullable<ModelConfigFile['providers']> = {
   openai: { preset: 'openai', apiKey: 'server', models: ['allowed'] },
@@ -163,7 +139,6 @@ const providers: NonNullable<ModelConfigFile['providers']> = {
   seedance: { preset: 'seedance', apiKey: 'server', models: ['allowed'] },
   'openai-tts': { preset: 'openai-tts', apiKey: 'server', models: ['allowed'] },
   'openai-whisper': { preset: 'openai-whisper', apiKey: 'server', models: ['allowed'] },
-  claude: { preset: 'claude', apiKey: 'server', models: ['allowed'] },
 };
 const refusal = {
   success: false,
@@ -174,11 +149,8 @@ const contractRefusal = { error: { code: refusal.errorCode, message: refusal.err
 const SLOT_PROVIDERS = {
   llm: 'openai',
   agent: 'openai',
-  image: 'seedream',
-  video: 'seedance',
   tts: 'openai-tts',
   asr: 'openai-whisper',
-  webSearch: 'claude',
 };
 
 function request(
@@ -288,13 +260,7 @@ const ROUTES: RouteCase[] = [
 ];
 
 /** The checks of a provider, which the Runtime serves to the settings. */
-const CHECKS: RouteCase[] = (
-  [
-    ['chat', 'openai'],
-    ['image', 'seedream'],
-    ['video', 'seedance'],
-  ] as const
-).map(([capability, provider]) => ({
+const CHECKS: RouteCase[] = ([['chat', 'openai']] as const).map(([capability, provider]) => ({
   path: `the ${capability} check of a provider`,
   contract: true,
   invoke: (model) => check(provider, capability, model),
@@ -358,7 +324,7 @@ describe('server model authorization coverage matrix', () => {
       expect(admission ? mocks.admitted : mocks.upstream).toHaveBeenCalled();
     },
   );
-  it.each(['image', 'video', 'tts', 'asr', 'webSearch', 'llm'] as const)(
+  it.each(['tts', 'asr', 'llm'] as const)(
     'workspace %s assignments cannot expand a deployment list',
     (slot) => {
       const providerId = SLOT_PROVIDERS[slot];
@@ -390,13 +356,6 @@ describe('server model authorization coverage matrix', () => {
         mocks.upstream();
       },
     ],
-    [
-      'web-search model',
-      async () => {
-        await resolveWebSearchConnection('test-owner');
-        mocks.upstream();
-      },
-    ],
   ] as const)('%s refuses before any upstream call', async (_name, invoke) => {
     mocks.model = 'unlisted';
     const error = await invoke().catch((error) => error);
@@ -409,23 +368,20 @@ describe('server model authorization coverage matrix', () => {
     expect(mocks.upstream).toHaveBeenCalled();
   });
 
-  it.each(['image', 'video', 'tts', 'asr', 'webSearch'] as const)(
-    '%s BYOK keeps arbitrary model ids usable',
-    (slot) => {
-      const preset = SLOT_PROVIDERS[slot];
-      expect(
-        resolveSlot(slot, [
-          {
-            source: 'workspace',
-            config: {
-              providers: { mine: { preset, apiKey: 'own-key' } },
-              slots: { [slot]: 'mine:arbitrary' },
-            },
+  it.each(['tts', 'asr'] as const)('%s BYOK keeps arbitrary model ids usable', (slot) => {
+    const preset = SLOT_PROVIDERS[slot];
+    expect(
+      resolveSlot(slot, [
+        {
+          source: 'workspace',
+          config: {
+            providers: { mine: { preset, apiKey: 'own-key' } },
+            slots: { [slot]: 'mine:arbitrary' },
           },
-        ]),
-      ).toMatchObject({ providerSource: 'workspace', modelId: 'arbitrary', apiKey: 'own-key' });
-    },
-  );
+        },
+      ]),
+    ).toMatchObject({ providerSource: 'workspace', modelId: 'arbitrary', apiKey: 'own-key' });
+  });
   it.each(['speech', 'transcriptions'] as const)(
     '%s saved-provider preview uses the same authorization',
     async (path) => {
@@ -447,24 +403,6 @@ describe('server model authorization coverage matrix', () => {
       expect(mocks.upstream).toHaveBeenCalled();
     },
   );
-  it('chat/pi refuses an unauthorized search model before starting the LLM stream', async () => {
-    vi.stubEnv('OPENMAIC_ENABLE_PI_NATIVE_CHILD_RUNTIME', 'true');
-    mocks.model = 'allowed';
-    runtime.setWorkspaceLayerLoaderForTests(async () => ({
-      source: 'workspace',
-      config: { slots: { llm: 'openai:allowed', webSearch: 'claude:unlisted' } },
-    }));
-    const response = await (
-      await import('@/app/api/chat/pi/route')
-    ).POST(
-      request('/api/chat/pi', {
-        ...chatBody('allowed'),
-      }),
-    );
-    expect(response.status).toBe(403);
-    expect(await response.json()).toEqual(refusal);
-    expect(mocks.upstream).not.toHaveBeenCalled();
-  });
   it('deployment references grant only models for the matching capability', () => {
     const config: ModelConfigFile = {
       providers: { plan: { preset: 'minimax', apiKey: 'server' } },
@@ -472,29 +410,6 @@ describe('server model authorization coverage matrix', () => {
     };
     expect(deploymentAuthorizedModels(config, 'plan', 'chat')).toEqual(['chat-default']);
     expect(deploymentAuthorizedModels(config, 'plan', 'tts')).toEqual(['speech-default']);
-  });
-  it('a legacy MODEL_FALLBACK authorizes its model even without DEFAULT_MODEL', () => {
-    const { config } = translateLegacyConfig(
-      {
-        providers: { openai: { apiKey: 'server' } },
-        tts: {},
-        asr: {},
-        pdf: {},
-        image: {},
-        video: {},
-        webSearch: {},
-        disabled: {
-          tts: new Set(),
-          asr: new Set(),
-          image: new Set(),
-          video: new Set(),
-          webSearch: new Set(),
-        },
-      },
-      { globalFallback: 'openai:backup' },
-    );
-    expect(deploymentAuthorizedModels(config, 'openai')).toEqual(['backup']);
-    expect(config.slots?.llm).toBeUndefined();
   });
   it.each(ROUTES.filter((row) => row.contract))(
     '$endpoint admits a workspace narration on the model a provider-only deployment slot sends',

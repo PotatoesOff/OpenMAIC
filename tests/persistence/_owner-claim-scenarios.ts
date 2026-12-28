@@ -29,7 +29,6 @@ import {
   resetClaimParticipantsForTests,
 } from '@/lib/persistence/owner-claims';
 import { guideCourseIdFor } from '@/lib/persistence/guide-course-id';
-import { bindLegacyImport } from '@/lib/persistence/legacy-import-bindings';
 import { reassignMaterialFolders } from '@/lib/persistence/owner-materials';
 import {
   canonicalizeOwner,
@@ -234,9 +233,6 @@ export async function seedAnonymousWork(h: ClaimHarness, owner = ANON): Promise<
     createdAt: ISO_NOW,
     updatedAt: ISO_NOW,
   });
-  // The browser this owner used before signing in, bound to it for the
-  // one-way import of pre-server browser data.
-  await bindLegacyImport(h.pool, '0123456789abcdef0123456789abcdef', owner);
   // Custom agents: one of its own, and one whose id the account also uses.
   const agent = (id: string, name: string) => ({
     id,
@@ -291,7 +287,6 @@ export async function rowsUnder(pool: ClaimScenarioPool, owner: string) {
     skills: await count('agent_user_skill WHERE owner_id = $1'),
     runtime: await count('runtime_sessions WHERE learner_key = $1'),
     assets: await count('asset_entries WHERE principal = $1', assetPrincipalForOwner(owner).key),
-    legacyImportBindings: await count('legacy_import_bindings WHERE owner_id = $1'),
     workspaceModelConfig: await count('workspace_model_config WHERE owner_id = $1'),
     customAgents: await count('owner_agents WHERE owner_id = $1'),
     planAccountSignIns: await count('plan_account_sign_ins WHERE owner_id = $1'),
@@ -329,7 +324,6 @@ const NOTHING = {
   skills: 0,
   runtime: 0,
   assets: 0,
-  legacyImportBindings: 0,
   workspaceModelConfig: 0,
   customAgents: 0,
   planAccountSignIns: 0,
@@ -359,7 +353,7 @@ export async function fullClaimScenario(h: ClaimHarness): Promise<void> {
   // Model settings made while anonymous; the account has none, so they move.
   await h.pool.query(
     `INSERT INTO workspace_model_config (owner_id, config, revision)
-     VALUES ($1, '{"slots":{"video":null}}'::jsonb, 1)`,
+     VALUES ($1, '{"slots":{"asr":null}}'::jsonb, 1)`,
     [ANON],
   );
   // A runtime session written by a newer version: it no longer validates here,
@@ -402,7 +396,6 @@ export async function fullClaimScenario(h: ClaimHarness): Promise<void> {
       'user-skills': 2,
       runtime: 2,
       assets: 1,
-      'legacy-import-bindings': 1,
       'workspace-model-config': 1,
       // The account kept its own "study-buddy".
       'custom-agents': 1,

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { APICallError, RetryError } from 'ai';
+import { APICallError, RetryError } from '@/lib/ai/core';
 import { errors as undiciErrors } from 'undici';
 import {
   isRetryableLlmError,

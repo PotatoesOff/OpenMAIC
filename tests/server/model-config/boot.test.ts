@@ -108,28 +108,10 @@ describe('model configuration at boot', () => {
     expect(startAssetCollectorSchedule).toHaveBeenCalledOnce();
   });
 
-  it('reports MODEL_ROUTES at error level and completes startup without a config file', async () => {
+  it('boots without a word about old provider settings or a server-providers.yml', async () => {
     vi.stubEnv('OPENMAIC_CONFIG', '');
     vi.spyOn(process, 'cwd').mockReturnValue(dir);
     vi.stubEnv('MODEL_ROUTES', '{"scene-content":"openai:gpt-5.6"}');
-    const { registerNode } = await import('@/lib/server/instrumentation-node');
-
-    vi.stubEnv('LOG_LEVEL', 'error');
-    const logError = vi.spyOn(console, 'error').mockImplementation(() => {});
-    await expect(registerNode('standalone')).resolves.toBeUndefined();
-
-    expect(exit).not.toHaveBeenCalled();
-    expect(logError.mock.calls.flat().join(' ')).toContain(
-      'Deprecated provider settings detected: MODEL_ROUTES',
-    );
-    expect(startAssetCollectorSchedule).toHaveBeenCalledOnce();
-  });
-
-  it('reports an un-migrated server-providers.yml force-off entry at error level and completes startup', async () => {
-    vi.stubEnv('OPENMAIC_CONFIG', '');
-    vi.stubEnv('TTS_AZURE_ENABLED', '');
-    vi.spyOn(process, 'cwd').mockReturnValue(dir);
-    // The retired file is looked up in the working directory, not via OPENMAIC_CONFIG.
     fs.writeFileSync(
       path.join(dir, 'server-providers.yml'),
       'tts:\n  azure-tts: { enabled: false }\n',
@@ -142,16 +124,14 @@ describe('model configuration at boot', () => {
 
     expect(exit).not.toHaveBeenCalled();
     const logged = logError.mock.calls.flat().join(' ');
-    expect(logged).toContain(
-      'Deprecated provider settings detected: server-providers.yml tts.azure-tts.enabled: false.',
-    );
-    expect(logged).toContain('Set TTS_AZURE_ENABLED=false instead');
+    expect(logged).not.toContain('MODEL_ROUTES');
+    expect(logged).not.toContain('server-providers.yml');
     expect(startAssetCollectorSchedule).toHaveBeenCalledOnce();
   });
 
   it('boots with MODEL_ROUTES left over next to a configuration file', async () => {
     vi.stubEnv('MODEL_ROUTES', '{"scene-content":"openai:gpt-5.6"}');
-    vi.stubEnv('OPENMAIC_CONFIG', configFile('slots:\n  video: null\n'));
+    vi.stubEnv('OPENMAIC_CONFIG', configFile('slots:\n  asr: null\n'));
     const { registerNode } = await import('@/lib/server/instrumentation-node');
 
     await expect(registerNode('standalone')).resolves.toBeUndefined();
@@ -164,7 +144,7 @@ describe('model configuration at boot', () => {
     vi.stubEnv(
       'OPENMAIC_CONFIG',
       configFile(
-        'providers:\n  minimax:\n    preset: minimax\n    apiKey: ${MINIMAX_API_KEY}\nslots:\n  llm: minimax:MiniMax-M3\n',
+        'providers:\n  minimax:\n    preset: openrouter\n    apiKey: ${MINIMAX_API_KEY}\nslots:\n  llm: minimax:MiniMax-M3\n',
       ),
     );
     const { registerNode } = await import('@/lib/server/instrumentation-node');

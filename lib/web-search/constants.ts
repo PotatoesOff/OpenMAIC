@@ -2,7 +2,6 @@
  * Web Search Provider Constants
  */
 
-import { OLIVE_API_BASE_URL } from '@/lib/config/olive';
 import { FIRECRAWL_DEFAULT_BASE_URL, FIRECRAWL_OFFICIAL_BASE_URLS } from './firecrawl-endpoint';
 import { JINA_OFFICIAL_BASE_URLS, JINA_SEARCH_DEFAULT_BASE_URL } from './jina-endpoint';
 import type { WebSearchProviderId, WebSearchProviderConfig } from './types';
@@ -10,13 +9,6 @@ import type { WebSearchProviderId, WebSearchProviderConfig } from './types';
 /** The provider a search that names none means when the server configures none. */
 
 /** Curated model list offered in the Claude web-search settings. */
-export const CLAUDE_WEB_SEARCH_MODELS: ReadonlyArray<{ id: string; name: string }> = [
-  { id: 'claude-opus-5', name: 'Claude Opus 5' },
-  { id: 'claude-sonnet-5', name: 'Claude Sonnet 5' },
-  { id: 'claude-opus-4-6', name: 'Claude Opus 4.6' },
-  { id: 'claude-sonnet-4-6', name: 'Claude Sonnet 4.6' },
-  { id: 'claude-haiku-4-5', name: 'Claude Haiku 4.5' },
-];
 
 /**
  * Web Search Provider Registry
@@ -81,19 +73,10 @@ export const WEB_SEARCH_PROVIDERS: Record<WebSearchProviderId, WebSearchProvider
     endpointPath: '/v2/ai_search/web_search',
     icon: '/logos/baidu.png',
   },
-  claude: {
-    id: 'claude',
-    name: 'Claude',
-    requiresApiKey: true,
-    defaultBaseUrl: 'https://api.anthropic.com/v1',
-    endpointPath: '/messages',
-    icon: '/logos/claude.svg',
-    models: CLAUDE_WEB_SEARCH_MODELS,
-  },
+
   kimi: {
     id: 'kimi',
     name: 'Kimi',
-    sharedChatProviderId: 'kimi',
     enableEnvVar: 'WEB_SEARCH_KIMI_ENABLED',
     officialBaseUrls: [
       'https://api.moonshot.cn/v1',
@@ -106,24 +89,7 @@ export const WEB_SEARCH_PROVIDERS: Record<WebSearchProviderId, WebSearchProvider
     endpointPath: '/tools/search_pro',
     icon: '/logos/kimi.png',
   },
-  minimax: {
-    id: 'minimax',
-    name: 'MiniMax',
-    requiresApiKey: true,
-    defaultBaseUrl: 'https://api.minimaxi.com',
-    endpointPath: '/v1/coding_plan/search',
-    icon: '/logos/minimax.svg',
-  },
-  doubao: {
-    id: 'doubao',
-    name: 'Doubao',
-    requiresApiKey: true,
-    // 豆包搜索 Custom 版: the Agent Plan key authenticates directly here
-    // (verified). The MCP/Skill path wraps this same REST endpoint.
-    defaultBaseUrl: 'https://open.feedcoopapi.com',
-    endpointPath: '/search_api/web_search',
-    icon: '/logos/doubao.svg',
-  },
+
   searxng: {
     id: 'searxng',
     name: 'SearXNG',
@@ -134,7 +100,6 @@ export const WEB_SEARCH_PROVIDERS: Record<WebSearchProviderId, WebSearchProvider
   deepseek: {
     id: 'deepseek',
     name: 'DeepSeek',
-    sharedChatProviderId: 'deepseek',
     enableEnvVar: 'WEB_SEARCH_DEEPSEEK_ENABLED',
     officialBaseUrls: ['https://api.deepseek.com', 'https://api.deepseek.com/v1'],
     requiresApiKey: true,
@@ -142,18 +107,7 @@ export const WEB_SEARCH_PROVIDERS: Record<WebSearchProviderId, WebSearchProvider
     endpointPath: '/tools/search',
     icon: '/logos/deepseek.svg',
   },
-  olive: {
-    id: 'olive',
-    name: 'Olive',
-    requiresApiKey: true,
-    defaultBaseUrl: OLIVE_API_BASE_URL,
-    endpointPath: '/tools/search',
-    icon: '/logos/olive.svg',
-  },
 };
-
-/** Default model for Claude web search (Sonnet tier: balanced speed/cost for search + summarize). */
-export const CLAUDE_WEB_SEARCH_DEFAULT_MODEL = 'claude-sonnet-5';
 
 export function isWebSearchProviderConfigured(
   provider: WebSearchProviderConfig,

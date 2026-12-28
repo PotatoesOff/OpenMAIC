@@ -1,7 +1,7 @@
 /**
  * Tests for the promoted stream-fn adapter — `toModelMessages` conversion.
  */
-import { MockLanguageModelV3 } from 'ai/test';
+import { MockLanguageModelV3 } from '@/tests/helpers/mock-model';
 import { describe, it, expect } from 'vitest';
 import {
   toModelMessages,
@@ -247,7 +247,7 @@ describe('toModelMessages', () => {
 
     expect(result).toHaveLength(1);
     expect(result[0].role).toBe('assistant');
-    const parts = (result[0] as { content: Array<Record<string, unknown>> }).content;
+    const parts = (result[0] as unknown as { content: Array<Record<string, unknown>> }).content;
     expect(parts).toHaveLength(1);
     expect(parts[0].type).toBe('tool-call');
     expect(parts[0].toolCallId).toBe('call-1');
@@ -271,7 +271,7 @@ describe('toModelMessages', () => {
 
     expect(result).toHaveLength(1);
     expect(result[0].role).toBe('tool');
-    const content = (result[0] as { content: Array<Record<string, unknown>> }).content;
+    const content = (result[0] as unknown as { content: Array<Record<string, unknown>> }).content;
     expect(content).toHaveLength(1);
     expect(content[0].type).toBe('tool-result');
     expect(content[0].toolCallId).toBe('call-1');
@@ -292,7 +292,7 @@ describe('toModelMessages', () => {
     ];
 
     const result = toModelMessages(messages);
-    const content = (result[0] as { content: Array<Record<string, unknown>> }).content;
+    const content = (result[0] as unknown as { content: Array<Record<string, unknown>> }).content;
 
     expect(content[0].output).toEqual({ type: 'error-text', value: 'failure detail' });
   });
@@ -334,7 +334,11 @@ describe('createCallLlmStreamFn — reasoning round-trip on the driver wire', ()
         timestamp: 0,
       },
       {
+        // Produced by the same model, so pi-ai keeps its thinking for replay.
         ...emptyPartial(),
+        api: 'openai-completions',
+        provider: 'openai-compatible',
+        model: 'deepseek-v4-pro',
         content: [
           { type: 'thinking', thinking: 'use the lookup tool' },
           { type: 'toolCall', id: 'call-1', name: 'lookup', arguments: {} },
@@ -388,10 +392,14 @@ describe('createCallLlmStreamFn — reasoning round-trip on the driver wire', ()
     }) as typeof globalThis.fetch;
 
     try {
+      // DeepSeek's own API, as an OpenAI-compatible endpoint whose compat
+      // settings say it wants the reasoning replayed.
       const { model } = getModel({
-        providerId: 'deepseek',
+        providerId: 'openai',
         modelId: 'deepseek-v4-pro',
         apiKey: 'sk-test',
+        baseUrl: 'https://api.deepseek.com/v1',
+        compat: { requiresReasoningContentOnAssistantMessages: true },
       });
       const streamFn = createCallLlmStreamFn({
         languageModel: model,

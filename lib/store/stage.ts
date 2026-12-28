@@ -719,11 +719,7 @@ interface StageState {
 
   // Storage
   saveToStorage: () => Promise<boolean>;
-  loadFromStorage: (
-    stageId: string,
-    loadToken?: StageSceneLoadToken,
-    nativeChat?: boolean,
-  ) => Promise<void>;
+  loadFromStorage: (stageId: string, loadToken?: StageSceneLoadToken) => Promise<void>;
   clearStore: () => void;
 }
 
@@ -1316,7 +1312,7 @@ const useStageStoreBase = create<StageState>()((set, get) => ({
     return stageId ? trackWholeDocumentSave(stageId, run()) : run();
   },
 
-  loadFromStorage: async (stageId, loadToken, nativeChat = false) => {
+  loadFromStorage: async (stageId, loadToken) => {
     try {
       const token = loadToken ?? claimStageSceneLoadToken();
       // Deletion handling keys on stage IDENTITY alone, deliberately BEFORE
@@ -1411,7 +1407,7 @@ const useStageStoreBase = create<StageState>()((set, get) => ({
       }
 
       const { loadStageData } = await loadStageStorageModule();
-      const data = await loadStageData(stageId, nativeChat);
+      const data = await loadStageData(stageId);
 
       const outlinesRecord = data?.outline;
       const outlines = outlinesRecord?.outlines || [];

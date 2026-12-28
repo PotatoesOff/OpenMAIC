@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RuntimeSessionStatus } from '@openmaic/dsl';
-import type { UIMessage } from 'ai';
+import type { UIMessage } from '@/lib/ai/core';
 
 import type { ChatMessageMetadata, ChatSession } from '@/lib/types/chat';
 import {

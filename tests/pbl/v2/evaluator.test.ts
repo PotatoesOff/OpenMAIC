@@ -18,7 +18,7 @@
  */
 import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MockLanguageModelV3, convertArrayToReadableStream } from 'ai/test';
+import { MockLanguageModelV3, convertArrayToReadableStream } from '@/tests/helpers/mock-model';
 import {
   runFinalEvaluation,
   runMilestoneEvaluation,

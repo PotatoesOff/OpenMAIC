@@ -4,7 +4,7 @@
  * model builds and its requests carry no Authorization header. OpenAI itself
  * still needs a key.
  */
-import { generateText } from 'ai';
+import { generateText } from '@/lib/ai/core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { getModel, withoutEmptyBearer } from '@/lib/ai/providers';

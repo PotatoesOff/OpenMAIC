@@ -17,7 +17,6 @@ import { toast } from 'sonner';
 
 import { hasLearnerSceneChange, setServerGeneratingStage, useStageStore } from '@/lib/store/stage';
 import { courseSaver } from '@/lib/course-saving/savers';
-import { useModelCapabilities } from '@/lib/model-settings/use-model-settings';
 import { useClassroomHref } from '@/lib/workbench/shell-extensions';
 import { fetchScenesByIds, fetchStageManifest } from '@/lib/workbench/stage-freshness';
 import { createLogger } from '@/lib/logger';
@@ -25,8 +24,8 @@ import { getClientTranslation } from '@/lib/i18n';
 import type { SceneOutline } from '@/lib/types/generation';
 
 import { RunApiError, runErrorText } from './api';
-import { retryPausedRun, retryRunMedia } from './commands';
-import { applyRunMedia, registerRunMediaRetry, type RunMediaSlots } from './run-media';
+import { retryPausedRun } from './commands';
+import { applyRunMedia, type RunMediaSlots } from './run-media';
 import { courseFenced, mergeServerScenes, RunCourseSceneSync } from './run-course';
 import { isFinishedRunState, type RunView } from './types';
 import { useGenerationRun } from './use-generation-run';
@@ -139,7 +138,6 @@ export function useRunCourse(input: { classroomId: string; ready: boolean }): {
   // card says so, in place of generating on.
   const signedOut = status === 'signed-out';
   const nextOutlineId = useStageStore((s) => s.generatingOutlines[0]?.id ?? null);
-  const capabilities = useModelCapabilities();
   const viewRef = useRef<RunView | null>(null);
   useEffect(() => {
     viewRef.current = view;
@@ -230,7 +228,8 @@ export function useRunCourse(input: { classroomId: string; ready: boolean }): {
 
   // Media: the run's states in the media store; a placed image or video
   // rewrote its scene, which is read again.
-  const slots = { image: !!capabilities.image, video: !!capabilities.video };
+  // AI image and video generation were removed: no media slot is on.
+  const slots = { image: false, video: false };
   const lastMedia = useRef<Record<string, string>>({});
   useEffect(() => {
     if (!view) return;
@@ -253,22 +252,7 @@ export function useRunCourse(input: { classroomId: string; ready: boolean }): {
     });
   }, [view?.state, view?.error, view?.skippedScenes, view?.outline, signedOut]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Media Retry is the run's command while this classroom follows the run.
-  useEffect(() => {
-    if (!runId) return;
-    return registerRunMediaRetry(input.classroomId, async (elementId) => {
-      const current = viewRef.current;
-      if (!current) throw new Error('The generation run is not loaded');
-      try {
-        await retryRunMedia(current, elementId);
-      } catch (error) {
-        toast.error(runErrorText(error, getClientTranslation, 'generation.mediaGenerationFailed'));
-        throw error;
-      }
-      // Follow the run again for the retried item.
-      await refresh();
-    });
-  }, [runId, input.classroomId, refresh]);
+  // AI image and video generation were removed: a run's media has no Retry.
 
   const retryOutline = useCallback(
     async (outlineId: string) => {

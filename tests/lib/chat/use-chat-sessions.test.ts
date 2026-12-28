@@ -25,7 +25,7 @@ import {
 import { useCanvasStore } from '@/lib/store/canvas';
 import { useStageStore } from '@/lib/store/stage';
 import type { ChatRequestTemplate } from '@/components/chat/use-chat-sessions';
-import type { UIMessage } from 'ai';
+import type { UIMessage } from '@/lib/ai/core';
 import type { ChatMessageMetadata } from '@/lib/types/chat';
 import type { StatelessEvent } from '@/lib/types/chat';
 import { toast } from 'sonner';

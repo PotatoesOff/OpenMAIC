@@ -1,6 +1,6 @@
 /**
- * The outline step plans image and video only when the workspace's slots
- * offer them: a caller can only opt out.
+ * The outline step never plans generated images or videos: AI image and video
+ * generation were removed, whatever the slots or the caller say.
  */
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -76,24 +76,12 @@ beforeEach(() => {
 });
 
 describe('outline media planning', () => {
-  test('follows the image and video slots when the caller says nothing', async () => {
-    mocks.capabilities.mockResolvedValue({ imageGeneration: true, videoGeneration: false });
-    expect(await planned()).toEqual({ image: true, video: false });
-  });
-
-  test('never turns on what the slots do not offer', async () => {
-    mocks.capabilities.mockResolvedValue({ imageGeneration: false, videoGeneration: false });
+  test('plans no generated media, whatever the slots or the caller say', async () => {
+    mocks.capabilities.mockResolvedValue({ imageGeneration: true, videoGeneration: true });
     expect(await planned({ allowImageGeneration: true, allowVideoGeneration: true })).toEqual({
       image: false,
       video: false,
     });
-  });
-
-  test('lets a caller opt out explicitly', async () => {
-    mocks.capabilities.mockResolvedValue({ imageGeneration: true, videoGeneration: true });
-    expect(await planned({ allowImageGeneration: false })).toEqual({
-      image: false,
-      video: true,
-    });
+    expect(await planned()).toEqual({ image: false, video: false });
   });
 });

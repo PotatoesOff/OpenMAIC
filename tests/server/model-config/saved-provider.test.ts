@@ -8,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { check, listModels } from '@/tests/helpers/model-settings-handlers';
 
 const mocks = vi.hoisted(() => ({
-  testImageConnectivity: vi.fn(),
   callLLM: vi.fn(),
   fetchModels: vi.fn(),
   getModel: vi.fn(),
@@ -20,10 +19,6 @@ vi.mock('@/lib/persistence/server-provider', () => ({
 vi.mock('@/lib/persistence/owner-merges', () => ({
   isOwnerRetired: async () => false,
   canonicalizeStoredOwner: async (ownerId: string) => ownerId,
-}));
-vi.mock('@/lib/server/media/image-registry', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/server/media/image-registry')>()),
-  testImageConnectivity: mocks.testImageConnectivity,
 }));
 vi.mock('@/lib/ai/providers', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/ai/providers')>();
@@ -56,7 +51,6 @@ const workspaces = new Map<string, Config>();
 beforeEach(() => {
   vi.stubEnv('DATABASE_URL', 'postgres://test');
   workspaces.clear();
-  mocks.testImageConnectivity.mockReset();
   mocks.callLLM.mockReset();
   mocks.getModel.mockClear();
   mocks.fetchModels.mockReset();
@@ -110,7 +104,7 @@ describe('savedProviderTarget', () => {
       runtime.savedProviderTarget('nobody:gpt-5', 'chat', 'user:alice'),
     ).rejects.toBeInstanceOf(SlotResolutionError);
     await expect(
-      runtime.savedProviderTarget('operator', 'image', 'user:alice'),
+      runtime.savedProviderTarget('operator', 'tts', 'user:alice'),
     ).rejects.toBeInstanceOf(SlotResolutionError);
   });
 
@@ -140,32 +134,19 @@ describe('saved provider requests', () => {
   });
 
   it('keeps the media rules: a self-hosted preset is not a workspace provider', async () => {
-    workspaces.set('user:alice', { providers: { cu: { preset: 'comfyui-image' } } });
-    await expect(savedMediaConnection('user:alice', 'image', 'cu')).rejects.toBeInstanceOf(
+    workspaces.set('user:alice', { providers: { fa: { preset: 'funasr-asr' } } });
+    await expect(savedMediaConnection('user:alice', 'asr', 'fa')).rejects.toBeInstanceOf(
       WorkspaceEndpointError,
     );
   });
 
-  it('tests an image provider with its stored key', async () => {
-    workspaces.set('user:alice', {
-      providers: { seed: { preset: 'seedream', apiKey: 'sk-image' } },
-    });
-    mocks.testImageConnectivity.mockResolvedValue({ success: true, message: 'ok' });
-    const response = await check('seed', 'image');
-    expect(response.status).toBe(200);
-    expect(mocks.testImageConnectivity).toHaveBeenCalledWith(
-      expect.objectContaining({ providerId: 'seedream', apiKey: 'sk-image' }),
-    );
-  });
-
-  it('answers 400 for an image provider the workspace does not have', async () => {
-    const response = await check('missing', 'image');
+  it('answers 400 for a document provider the workspace does not have', async () => {
+    const response = await check('missing', 'document');
     expect(response.status).toBe(400);
     expect((await response.json()).error).toEqual({
       code: 'MISSING_PROVIDER',
-      message: 'No such image provider is configured',
+      message: 'No such document provider is configured',
     });
-    expect(mocks.testImageConnectivity).not.toHaveBeenCalled();
   });
 
   it('verifies a saved chat model through the configured provider', async () => {

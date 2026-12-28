@@ -20,7 +20,6 @@ import { ProviderCheckError } from '@/lib/server/model-config/provider-check-err
 import {
   checkSavedProvider,
   listSavedProviderModels,
-  savedProviderQuota,
 } from '@/lib/server/model-config/provider-checks';
 import { SavedProviderError } from '@/lib/server/model-config/saved-provider';
 import {
@@ -81,10 +80,7 @@ export const getModelSettings: OperationHandler<'getModelSettings'> = async ({
   forWorkspace(principal, async () => {
     const { pool } = await getServerPersistenceProvider(process.env.DATABASE_URL ?? '');
     const stored = await readWorkspaceModelConfig(pool, principal.ownerId);
-    const { revision, providers, webFetchProviders, ...view } = modelSettingsView(
-      stored,
-      principal,
-    );
+    const { revision, providers, webFetchProviders, ...view } = modelSettingsView(stored);
     return json(200, {
       ...view,
       seq: revision ?? 0,
@@ -138,9 +134,4 @@ export const checkProvider: OperationHandler<'checkProvider'> = async ({
     forWorkspace(caller.principal, async (workspaceId) =>
       json(200, await checkSavedProvider(workspaceId, params.id!, body as CheckProviderBody)),
     ),
-  );
-
-export const getProviderQuota: OperationHandler<'getProviderQuota'> = async ({ caller, params }) =>
-  forWorkspace(caller.principal, async (workspaceId) =>
-    json(200, await savedProviderQuota(workspaceId, params.id!)),
   );

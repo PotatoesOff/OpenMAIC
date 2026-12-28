@@ -1,6 +1,6 @@
 /**
  * The `model-settings` resource: the providers an owner can use and which one
- * serves which slot (language model, speech, images and so on). One per owner.
+ * serves which slot (language model, speech, search and so on). One per owner.
  * A key goes in and never comes out.
  */
 import { Type, type Static } from 'typebox';
@@ -11,8 +11,6 @@ export const ProviderCapability = Type.Union([
   Type.Literal('chat'),
   Type.Literal('tts'),
   Type.Literal('asr'),
-  Type.Literal('image'),
-  Type.Literal('video'),
   Type.Literal('webSearch'),
   Type.Literal('webFetch'),
   Type.Literal('document'),
@@ -67,7 +65,7 @@ const CapabilityModels = Type.Record(
   { description: 'What it offers, by capability, with the models to pick from.' },
 );
 
-const PresetKind = Type.Union([Type.Literal('single'), Type.Literal('token-plan')]);
+const PresetKind = Type.Literal('single');
 const Source = Type.Union([Type.Literal('deployment'), Type.Literal('workspace')], {
   description: 'Who declares it. A provider of the deployment is read-only.',
 });
@@ -99,9 +97,6 @@ export const ConfiguredProvider = Type.Object({
   presetName: Type.String(),
   presetKind: PresetKind,
   source: Source,
-  accountPlan: Type.Optional(
-    Type.String({ description: 'The plan whose models `listPlanModels` answers.' }),
-  ),
   baseUrl: Type.Optional(Type.String()),
   models: Type.Optional(Type.Array(Type.String())),
   modelContextWindows: Type.Optional(Type.Record(Type.String(), Type.Number())),
@@ -112,11 +107,6 @@ export const ConfiguredProvider = Type.Object({
     Type.String({ description: 'The model its cloned voices have to be made for.' }),
   ),
   capabilities: CapabilityModels,
-  unsupportedCapabilities: Type.Optional(
-    Type.Array(ProviderCapability, {
-      description: 'What the account behind the key does not have, as its vendor reported.',
-    }),
-  ),
   key: Type.Optional(
     Type.Object(
       {
@@ -287,15 +277,9 @@ export type ProviderModels = Static<typeof ProviderModels>;
 
 export const CheckProviderBody = Type.Object(
   {
-    capability: Type.Union(
-      [
-        Type.Literal('chat'),
-        Type.Literal('image'),
-        Type.Literal('video'),
-        Type.Literal('document'),
-      ],
-      { description: 'Speech is checked by using it: see `synthesizeSpeech` and `transcribe`.' },
-    ),
+    capability: Type.Union([Type.Literal('chat'), Type.Literal('document')], {
+      description: 'Speech is checked by using it: see `synthesizeSpeech` and `transcribe`.',
+    }),
     model: Type.Optional(Type.String({ minLength: 1, description: 'Required for `chat`.' })),
   },
   { additionalProperties: false },
@@ -307,47 +291,3 @@ export const ProviderCheck = Type.Object({
   reply: Type.Optional(Type.String({ description: 'What a language model answered.' })),
 });
 export type ProviderCheck = Static<typeof ProviderCheck>;
-
-export const PlanQuota = Type.Union(
-  [
-    Type.Object({
-      status: Type.Literal('available'),
-      windows: Type.Array(
-        Type.Object({
-          category: Type.Optional(Type.String()),
-          period: Type.Union([Type.Literal('hours'), Type.Literal('week'), Type.Literal('month')]),
-          hours: Type.Optional(Type.Number()),
-          remainingPercent: Type.Optional(Type.Number()),
-          used: Type.Optional(Type.Number()),
-          total: Type.Optional(Type.Number()),
-          unlimited: Type.Optional(Type.Boolean()),
-          resetsAt: Type.Optional(Type.String({ description: 'ISO 8601.' })),
-        }),
-      ),
-      balances: Type.Array(
-        Type.Object({
-          currency: Type.String(),
-          amount: Type.String({ description: 'A decimal number, as the vendor writes it.' }),
-        }),
-      ),
-    }),
-    Type.Object({
-      status: Type.Literal('credits'),
-      week: Type.Object({
-        remaining: Type.String(),
-        limit: Type.String(),
-        resetsAt: Type.Optional(Type.String({ description: 'ISO 8601.' })),
-      }),
-      extra: Type.Optional(Type.String()),
-    }),
-    Type.Object({
-      status: Type.Union([
-        Type.Literal('no-subscription'),
-        Type.Literal('expired'),
-        Type.Literal('unavailable'),
-      ]),
-    }),
-  ],
-  { description: 'What is left of the plan behind a provider, as its vendor reports it.' },
-);
-export type PlanQuota = Static<typeof PlanQuota>;

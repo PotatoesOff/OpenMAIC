@@ -2,7 +2,8 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import nextVitals from 'eslint-config-next/core-web-vitals';
 import nextTs from 'eslint-config-next/typescript';
 
-// The AI SDK must be reached only through callLLM / streamLLM in lib/ai/llm.ts
+// The model-call layer (lib/ai/core, which replaced the AI SDK) must be reached
+// only through callLLM / streamLLM in lib/ai/llm.ts
 // (#1003). Static and namespace imports are handled by
 // @typescript-eslint/no-restricted-imports further down; a DYNAMIC import is an
 // ImportExpression, which no-restricted-imports cannot see, so it needs
@@ -11,6 +12,16 @@ import nextTs from 'eslint-config-next/typescript';
 // every block that sets the key, instead of one repo-wide block that would
 // silently drop those blocks' own module boundaries.
 const AI_SDK_DYNAMIC_IMPORT_BAN = [
+  {
+    selector: "ImportExpression > Literal[value='@/lib/ai/core']",
+    message:
+      'Call the model through callLLM / streamLLM in @/lib/ai/llm instead of importing @/lib/ai/core dynamically: that skips usage accounting, the LLM_THINKING_DISABLED kill switch and per-provider thinking resolution.',
+  },
+  {
+    selector: "ImportExpression > TemplateLiteral > TemplateElement[value.cooked='@/lib/ai/core']",
+    message:
+      'Call the model through callLLM / streamLLM in @/lib/ai/llm instead of importing @/lib/ai/core dynamically (template-literal form of the same bypass).',
+  },
   {
     selector: "ImportExpression > Literal[value='ai']",
     message:
@@ -627,6 +638,12 @@ const eslintConfig = defineConfig([
         'error',
         {
           paths: [
+            {
+              name: '@/lib/ai/core',
+              importNames: ['generateText', 'streamText'],
+              message:
+                'Call the model through callLLM / streamLLM in @/lib/ai/llm instead of @/lib/ai/core directly — that is where usage accounting, the LLM_THINKING_DISABLED kill switch, and per-provider thinking resolution are applied. Both wrappers pass every option straight through, and take an optional per-call thinking config.',
+            },
             {
               name: 'ai',
               importNames: ['generateText', 'streamText'],

@@ -28,14 +28,12 @@ import {
   FileText,
   Send,
   Download,
-  ExternalLink,
 } from 'lucide-react';
 import { useI18n } from '@/lib/hooks/use-i18n';
 import { PROVIDERS, type ProviderId } from '@/lib/ai/providers';
 import type { CatalogueModel } from '@/lib/config/provider-presets';
 import { listProviderModels, testProvider } from '@/lib/model-settings/provider-checks';
 import { formatContextWindow } from './utils';
-import { PROVIDER_SIGNUP_LINKS } from './provider-links';
 import { ModelEditDialog } from './model-edit-dialog';
 import {
   ProviderFailure,
@@ -57,7 +55,6 @@ export function ProviderConfigPanel({ view, apply, entry }: ServicePanelProps) {
   const { t } = useI18n();
   const registry = PROVIDERS[entry.registryId as ProviderId];
   const provider = entry.provider;
-  const signupLinks = PROVIDER_SIGNUP_LINKS[entry.id];
   const editable = entry.state === 'workspace' || entry.state === 'available';
   const serverConfigured = entry.state === 'deployment';
 
@@ -166,30 +163,6 @@ export function ProviderConfigPanel({ view, apply, entry }: ServicePanelProps) {
           are neither shown nor editable here. */}
       {editable && (
         <>
-          {/* 推广位（如 Kimi）：获取 API key 的国内/海外双链接。 */}
-          {signupLinks && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-              <span className="text-muted-foreground">{t('settings.providerLinks.getApiKey')}</span>
-              <a
-                href={signupLinks.domestic}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-sm text-primary underline-offset-2 hover:underline"
-              >
-                {t('settings.providerLinks.domestic')}
-                <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
-              </a>
-              <a
-                href={signupLinks.international}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-sm text-primary underline-offset-2 hover:underline"
-              >
-                {t('settings.providerLinks.international')}
-                <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
-              </a>
-            </div>
-          )}
           {/* API Key */}
           <div className="space-y-2">
             <Label>{t('settings.apiSecret')}</Label>
@@ -286,23 +259,7 @@ export function ProviderConfigPanel({ view, apply, entry }: ServicePanelProps) {
               {(() => {
                 const effectiveBaseUrl = baseUrl || registry?.defaultBaseUrl || '';
                 if (!effectiveBaseUrl) return null;
-                let endpointPath = '';
-                switch (registry?.type) {
-                  case 'openai':
-                    endpointPath = '/chat/completions';
-                    break;
-                  case 'azure':
-                    endpointPath = '/v1/responses?api-version=v1';
-                    break;
-                  case 'anthropic':
-                    endpointPath = '/messages';
-                    break;
-                  case 'google':
-                    endpointPath = '/models/[model]';
-                    break;
-                  default:
-                    endpointPath = '';
-                }
+                const endpointPath = registry?.type === 'openai' ? '/chat/completions' : '';
                 return (
                   <p className="text-xs text-muted-foreground break-all">
                     {t('settings.requestUrl')}: {effectiveBaseUrl + endpointPath}

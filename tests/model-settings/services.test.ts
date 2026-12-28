@@ -125,7 +125,7 @@ describe('flipSwitch', () => {
     const result = await flipSwitch(
       async () => ({ ok: true, view }),
       view,
-      view.slots.find((slot) => slot.slot === 'image')!,
+      view.slots.find((slot) => slot.slot === 'webSearch')!,
       true,
       new Map(),
     );

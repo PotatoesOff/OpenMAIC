@@ -35,7 +35,6 @@ const TTS_PROVIDER_NAME_KEYS: Record<string, string> = {
   'minimax-tts': 'settings.providerMiniMaxTTS',
   'xiaomi-tts': 'settings.providerXiaomiTTS',
   'deepseek-tts': 'settings.providerDeepSeekTTS',
-  'olive-tts': 'settings.providerNames.olive',
   'google-tts': 'settings.providerGoogleTTS',
   'lemonade-tts': 'settings.providerLemonadeTTS',
   'browser-native-tts': 'settings.providerBrowserNativeTTS',

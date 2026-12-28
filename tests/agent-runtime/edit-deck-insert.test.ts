@@ -8,11 +8,7 @@ import {
   type CourseStore,
 } from '@/lib/server/agent-runtime/course-tools';
 import { buildCourseAudioAndDeckTools } from '@/lib/server/agent-runtime/course-edit/tools';
-import {
-  clearPendingMediaTasks,
-  registerPendingMedia,
-  settlePendingMedia,
-} from '@/lib/server/agent-runtime/pending-media';
+import { clearPendingMediaTasks } from '@/lib/server/agent-runtime/pending-media';
 import type { StageAccess } from '@/lib/server/agent-runtime/curriculum-tools';
 import type {
   InteractiveContent,
@@ -395,24 +391,7 @@ describe('edit_deck op="insert" with initial content and actions', () => {
     expect(inserted.actions?.[1]).not.toHaveProperty('audioId');
   });
 
-  it('accepts shorthand slide canvas fields and reconciles already-settled video placeholders', async () => {
-    registerPendingMedia({
-      ref: 'gen_vid_settled',
-      type: 'video',
-      stageId: 'stage-test',
-    });
-    settlePendingMedia('gen_vid_settled', {
-      status: 'done',
-      src: 'ast_video_ready',
-      mime: 'video/mp4',
-      poster: 'ast_poster_ready',
-    });
-    registerPendingMedia({
-      ref: 'gen_vid_inflight',
-      type: 'video',
-      stageId: 'stage-test',
-    });
-
+  it('accepts shorthand slide canvas fields and keeps video elements as written', async () => {
     const current = makeState(makeCourse([]));
     const { execute } = getEditDeck(current.store);
     const response = await execute({
@@ -427,7 +406,7 @@ describe('edit_deck op="insert" with initial content and actions', () => {
             top: 80,
             width: 800,
             height: 450,
-            mediaRef: 'gen_vid_settled',
+            mediaRef: 'ast_video_ready',
           },
           {
             type: 'video',
@@ -452,9 +431,7 @@ describe('edit_deck op="insert" with initial content and actions', () => {
     expect(settledVideo).toMatchObject({
       type: 'video',
       autoplay: false,
-      src: 'ast_video_ready',
       mediaRef: 'ast_video_ready',
-      poster: 'ast_poster_ready',
     });
     expect(inflightVideo).toMatchObject({
       type: 'video',

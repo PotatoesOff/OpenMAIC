@@ -18,7 +18,7 @@ export async function searchWeb(params: {
   apiKey?: string;
   maxResults?: number;
   baseUrl?: string;
-  claudeModelId?: string;
+  searchModelId?: string;
   /** Return each result's page content where the provider can (see WebSearchRequest). */
   fullContent?: boolean;
   signal?: AbortSignal;
@@ -34,7 +34,7 @@ export async function searchWeb(params: {
       apiKey: params.apiKey ?? '',
       maxResults: params.maxResults,
       baseUrl: params.baseUrl,
-      modelId: params.claudeModelId,
+      modelId: params.searchModelId,
       ...(params.fullContent ? { fullContent: true } : {}),
       ...(params.signal ? { signal: params.signal } : {}),
     }),

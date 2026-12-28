@@ -4,31 +4,25 @@
  * The media-only runs of a course no generation run produced (generated in the
  * browser by an older version, or copied with failed media).
  *
- * Retry on a failed image or video starts such a run, or continues the one
- * that already holds the element, and the classroom shows it exactly as it
- * shows the media of an ordinary run. The runs that still have something to
- * show are found again after a reload. The course stays editable throughout.
+ * AI image and video generation were removed, so no new such run starts:
+ * the classroom still shows what the runs an earlier version started report,
+ * and places what they stored. The course stays editable throughout.
  */
 import { useEffect, useState } from 'react';
-import { toast } from 'sonner';
 
 import { useMayGenerateForStage } from '@/lib/classroom/generation-permission';
-import { getClientTranslation } from '@/lib/i18n';
 import { createLogger } from '@/lib/logger';
-import { useModelCapabilities } from '@/lib/model-settings/use-model-settings';
 import { hasUnsavedSceneEdit, useStageStore } from '@/lib/store/stage';
 import type { Scene } from '@/lib/types/stage';
 import { fetchScenesByIds, fetchStageManifest } from '@/lib/workbench/stage-freshness';
 
-import { listCourseMediaRuns, RunApiError, runErrorText } from './api';
-import { generateCourseMedia } from './commands';
+import { listCourseMediaRuns } from './api';
 import { runIsMoving } from './follower';
 import { runIdOfCourse } from './run-id';
 import { RunCourseSceneSync } from './run-course';
-import { registerRunMediaRetry } from './run-media';
 import type { RunView } from './types';
 import { followRun } from './use-generation-run';
-import { mirrorRunMedia, sceneHoldingElement } from './use-run-course';
+import { mirrorRunMedia } from './use-run-course';
 
 const log = createLogger('CourseMediaRuns');
 
@@ -74,14 +68,11 @@ export function useCourseMediaRuns(input: { classroomId: string; ready: boolean 
     (s) => runIdOfCourse(s.outlineProducer, s.outlineProducerRef) !== null,
   );
   const enabled = input.ready && loadedId === stageId && mayGenerate && !produced;
-  const capabilities = useModelCapabilities();
   const [followed, setFollowed] = useState<{
     media: RunView['media'];
     placed: Record<string, string>;
     sync: RunCourseSceneSync;
   } | null>(null);
-  const image = !!capabilities.image;
-  const video = !!capabilities.video;
 
   useEffect(() => {
     if (!enabled) return;
@@ -144,33 +135,8 @@ export function useCourseMediaRuns(input: { classroomId: string; ready: boolean 
     };
     void list(0);
 
-    const unregister = registerRunMediaRetry(stageId, async (elementId) => {
-      try {
-        // The last run decides, as in `mediaOfRuns`.
-        const failures = [...views].flatMap(([runId, view]) => {
-          const state = view?.media[elementId];
-          return state ? [{ runId, seq: state.seq }] : [];
-        });
-        const runId = await generateCourseMedia(stageId, elementId, failures.at(-1));
-        if (!closed) follow(runId);
-      } catch (error) {
-        // The course may not wait for it any more: another tab was first.
-        const sceneId = sceneHoldingElement(elementId);
-        if (error instanceof RunApiError && error.status === 409 && sceneId && !closed) {
-          sync.markChanged([sceneId]);
-          void sync.sync();
-        } else {
-          toast.error(
-            runErrorText(error, getClientTranslation, 'generation.mediaGenerationFailed'),
-          );
-        }
-        throw error;
-      }
-    });
-
     return () => {
       closed = true;
-      unregister();
       if (listTimer) clearTimeout(listTimer);
       for (const follower of followers.values()) follower.close();
       sync.close();
@@ -180,6 +146,12 @@ export function useCourseMediaRuns(input: { classroomId: string; ready: boolean 
 
   useEffect(() => {
     if (!followed) return;
-    mirrorRunMedia(stageId, followed.media, { image, video }, followed.placed, followed.sync);
-  }, [followed, stageId, image, video]);
+    mirrorRunMedia(
+      stageId,
+      followed.media,
+      { image: false, video: false },
+      followed.placed,
+      followed.sync,
+    );
+  }, [followed, stageId]);
 }

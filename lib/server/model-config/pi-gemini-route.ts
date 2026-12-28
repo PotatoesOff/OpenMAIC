@@ -18,7 +18,7 @@ export function isPiGeminiCompatibleRoute(
 export class PiGeminiNativeRequiredError extends Error {
   constructor() {
     super(
-      'Pi classroom interaction with Gemini requires Google native. Add Google in Settings → Model Services using the google preset, then select it for Classroom Interaction in Course Model Config, or contact your administrator if this configuration is managed.',
+      "Gemini's OpenAI-compatible endpoint cannot run classroom interaction. Reach Gemini through OpenRouter instead: add OpenRouter in Settings → Model Services and select it for Classroom Interaction in Course Model Config, or contact your administrator if this configuration is managed.",
     );
     this.name = 'PiGeminiNativeRequiredError';
   }

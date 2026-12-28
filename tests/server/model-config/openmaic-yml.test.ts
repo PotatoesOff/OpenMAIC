@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { resolveSlot } from '@/lib/server/model-config/resolve-slot';
 import {
   type ConfigEnv,
   ModelConfigError,
@@ -24,7 +25,10 @@ function issuesOf(text: string, overrides: ConfigEnv = env): readonly string[] {
 const EXAMPLE = `
 providers:
   minimax:
-    preset: minimax
+    preset: openrouter
+    apiKey: \${MINIMAX_API_KEY}
+  voice:
+    preset: minimax-tts
     apiKey: \${MINIMAX_API_KEY}
   local:
     preset: openai-compatible
@@ -37,10 +41,10 @@ slots:
     thinking: { enabled: false }
     fallback: minimax:MiniMax-M2.7
   classroom: local:qwen3:8b
-  tts: minimax:speech-2.8-turbo
-  video: null
+  tts: voice:speech-2.8-turbo
+  asr: null
 
-lock: [tts, video]
+lock: [tts, asr]
 allowUserKeys: false
 `;
 
@@ -57,29 +61,29 @@ describe('parseModelConfig', () => {
   it('accepts the RFC example and interpolates secrets', () => {
     const config = parseModelConfig(EXAMPLE, { env });
     expect(config.providers?.minimax.apiKey).toBe('sk-test');
-    expect(config.slots?.video).toBeNull();
+    expect(config.slots?.asr).toBeNull();
     expect(config.slots?.classroom).toBe('local:qwen3:8b');
-    expect(config.lock).toEqual(['tts', 'video']);
+    expect(config.lock).toEqual(['tts', 'asr']);
     expect(config.allowUserKeys).toBe(false);
   });
 
   it('leaves lock and allowUserKeys out when the file does not set them', () => {
-    const config = parseModelConfig('slots:\n  video: null\n', { env });
-    expect(config).toEqual({ slots: { video: null } });
+    const config = parseModelConfig('slots:\n  asr: null\n', { env });
+    expect(config).toEqual({ slots: { asr: null } });
   });
 
   it('accepts lock: all, and a locked slot written as null', () => {
     expect(parseModelConfig('lock: all\n', { env })).toEqual({ lock: 'all' });
-    expect(parseModelConfig('slots:\n  video: null\nlock: [video]\n', { env }).lock).toEqual([
-      'video',
-    ]);
+    expect(parseModelConfig('slots:\n  asr: null\nlock: [asr]\n', { env }).lock).toEqual(['asr']);
   });
 
   it('refuses locking an unknown slot or one not written under slots, by position', () => {
-    expect(issuesOf('slots:\n  video: null\nlock: [video, course.summary, image]\n')).toEqual([
+    expect(issuesOf('slots:\n  asr: null\nlock: [asr, course.summary, tts]\n')).toEqual([
       'lock.1: unknown slot "course.summary"',
-      'lock.2: image is locked but not written under slots; give it its value there (null keeps it off)',
+      'lock.2: tts is locked but not written under slots; give it its value there (null keeps it off)',
     ]);
+    // The image and video slots of earlier versions are gone like any other.
+    expect(issuesOf('slots:\n  video: null\n')).toEqual(['slots.video: unknown slot']);
     expect(issuesOf('lock: everything\n')).toEqual(['lock: expected "all" or a list of slots']);
   });
 
@@ -115,19 +119,10 @@ describe('parseModelConfig', () => {
     ]);
   });
 
-  it('keeps loading a provider whose preset was retired (veo) and the slots naming it', () => {
-    // Google shut down the Veo provider's last models (#1940). A file written
-    // for an earlier version must not stop the server; the deployment layer
-    // leaves the provider unused and says so.
-    expect(
-      parseModelConfig(
-        'providers:\n  veo:\n    preset: veo\n    apiKey: k\nslots:\n  video: veo:veo-3.1-generate-preview\n',
-        { env },
-      ),
-    ).toEqual({
-      providers: { veo: { preset: 'veo', apiKey: 'k' } },
-      slots: { video: 'veo:veo-3.1-generate-preview' },
-    });
+  it('refuses a provider whose preset was removed (veo)', () => {
+    expect(issuesOf('providers:\n  veo:\n    preset: veo\n    apiKey: k\n')).toEqual([
+      'providers.veo.preset: unknown preset "veo"',
+    ]);
   });
 
   it('refuses an OpenAI-compatible provider without a base URL', () => {
@@ -141,9 +136,9 @@ describe('parseModelConfig', () => {
       'slots.llm: provider "ghost" is not declared under providers',
     ]);
     const kimi =
-      'providers:\n  kimi:\n    preset: kimi-coding-plan\n    apiKey: k\nslots:\n  tts: kimi:voice\n';
+      'providers:\n  kimi:\n    preset: kimi\n    apiKey: k\nslots:\n  tts: kimi:voice\n';
     expect(issuesOf(kimi)).toEqual([
-      'slots.tts: provider "kimi" (preset "kimi-coding-plan") does not offer tts',
+      'slots.tts: provider "kimi" (preset "kimi") does not offer tts',
     ]);
   });
 
@@ -155,8 +150,8 @@ describe('parseModelConfig', () => {
   });
 
   it('refuses a fallback on every slot whose calls never use one', () => {
-    const base = 'providers:\n  m:\n    preset: minimax\n    apiKey: k\nslots:\n';
-    for (const slot of ['tts', 'asr', 'image', 'video', 'webSearch', 'webFetch', 'document']) {
+    const base = 'providers:\n  m:\n    preset: openrouter\n    apiKey: k\nslots:\n';
+    for (const slot of ['tts', 'asr', 'webSearch', 'webFetch', 'document']) {
       expect(issuesOf(`${base}  ${slot}:\n    model: m\n    fallback: m\n`)).toContain(
         `slots.${slot}.fallback: only language model slots use a fallback`,
       );
@@ -164,7 +159,7 @@ describe('parseModelConfig', () => {
   });
 
   it('keeps agent driver parameters on the agent slot', () => {
-    const base = 'providers:\n  m:\n    preset: minimax\n    apiKey: k\nslots:\n';
+    const base = 'providers:\n  m:\n    preset: openrouter\n    apiKey: k\nslots:\n';
     expect(() =>
       parseModelConfig(
         `${base}  agent:\n    model: m:MiniMax-M3\n    api: openai-completions\n    contextWindow: 128000\n`,
@@ -179,7 +174,7 @@ describe('parseModelConfig', () => {
   });
 
   it('refuses a thinking effort on the agent slot but not its other thinking settings', () => {
-    const base = 'providers:\n  m:\n    preset: minimax\n    apiKey: k\nslots:\n';
+    const base = 'providers:\n  m:\n    preset: openrouter\n    apiKey: k\nslots:\n';
     expect(
       issuesOf(`${base}  agent:\n    model: m:MiniMax-M3\n    thinking: { effort: high }\n`),
     ).toEqual([
@@ -213,7 +208,7 @@ describe('parseModelConfig', () => {
       'slots.llm: provider "constructor" is not declared under providers',
     ]);
     const fallback =
-      'providers:\n  m:\n    preset: minimax\n    apiKey: k\nslots:\n  llm:\n    model: m:MiniMax-M3\n    fallback: constructor:x\n';
+      'providers:\n  m:\n    preset: openrouter\n    apiKey: k\nslots:\n  llm:\n    model: m:MiniMax-M3\n    fallback: constructor:x\n';
     expect(issuesOf(fallback)).toEqual([
       'slots.llm.fallback: provider "constructor" is not declared under providers',
     ]);
@@ -234,20 +229,20 @@ describe('parseModelConfig', () => {
   });
 
   it('accepts lowercase variable names and keeps secrets that contain "${"', () => {
-    const text = 'providers:\n  m:\n    preset: minimax\n    apiKey: ${lower_key}\n';
+    const text = 'providers:\n  m:\n    preset: openrouter\n    apiKey: ${lower_key}\n';
     const config = parseModelConfig(text, { env: { lower_key: 'a${b}c' } });
     expect(config.providers?.m.apiKey).toBe('a${b}c');
   });
 
   it('refuses a placeholder with no closing brace', () => {
-    const text = 'providers:\n  m:\n    preset: minimax\n    apiKey: "${SECRET"\n';
+    const text = 'providers:\n  m:\n    preset: openrouter\n    apiKey: "${SECRET"\n';
     expect(issuesOf(text, { SECRET: 'x' })).toEqual([
       'providers.m.apiKey: "${" has no closing "}"',
     ]);
   });
 
   it('only reads variables the environment really has', () => {
-    const text = 'providers:\n  m:\n    preset: minimax\n    apiKey: ${constructor}\n';
+    const text = 'providers:\n  m:\n    preset: openrouter\n    apiKey: ${constructor}\n';
     expect(issuesOf(text, {})).toEqual([
       'providers.m.apiKey: environment variable constructor is not set',
     ]);
@@ -255,7 +250,7 @@ describe('parseModelConfig', () => {
     // An inherited string value is not a variable of this environment either.
     const inherited = Object.create({ INHERITED: 'from-prototype' }) as Record<string, string>;
     expect(
-      issuesOf('providers:\n  m:\n    preset: minimax\n    apiKey: ${INHERITED}\n', inherited),
+      issuesOf('providers:\n  m:\n    preset: openrouter\n    apiKey: ${INHERITED}\n', inherited),
     ).toEqual(['providers.m.apiKey: environment variable INHERITED is not set']);
   });
 
@@ -272,7 +267,7 @@ describe('parseModelConfig', () => {
 
   it('checks references only after the document itself is valid', () => {
     const text =
-      'providers:\n  a:\n    preset: nope\n  b:\n    preset: minimax\n    extra: 1\nslots:\n  llm:\n    model: ghost:m\n    thinking: { mode: wrong }\n  course.summary: 123\n';
+      'providers:\n  a:\n    preset: nope\n  b:\n    preset: openrouter\n    extra: 1\nslots:\n  llm:\n    model: ghost:m\n    thinking: { mode: wrong }\n  course.summary: 123\n';
     const issues = issuesOf(text);
     expect(issues).toContainEqual('providers.b: Unrecognized key: "extra"');
     expect(issues).toContainEqual('slots.course.summary: unknown slot');
@@ -289,7 +284,7 @@ describe('parseModelConfig', () => {
 
   it('refuses __proto__ as a slot or provider id', () => {
     expect(issuesOf('slots:\n  __proto__: null\n')).toEqual(['slots.__proto__: unknown slot']);
-    expect(issuesOf('providers:\n  __proto__:\n    preset: minimax\n')).toContainEqual(
+    expect(issuesOf('providers:\n  __proto__:\n    preset: openrouter\n')).toContainEqual(
       'providers.__proto__: invalid provider id',
     );
   });
@@ -314,7 +309,7 @@ describe('parseModelConfig', () => {
 
   it.each([
     ['searxng', 'webSearch'],
-    ['azure', 'chat'],
+    ['openai-compatible', 'chat'],
     ['mineru', 'document'],
   ])('requires a baseUrl for %s', (preset) => {
     expect(issuesOf(`providers:\n  p:\n    preset: ${preset}\n`)).toEqual([
@@ -340,7 +335,7 @@ describe('provider-only references', () => {
   it('are refused for a chat slot', () => {
     expect(() =>
       parseModelConfig(
-        'providers:\n  mm:\n    preset: minimax\n    apiKey: k\nslots:\n  llm: mm\n',
+        'providers:\n  mm:\n    preset: openrouter\n    apiKey: k\nslots:\n  llm: mm\n',
         { env: {} },
       ),
     ).toThrow('slots.llm: a chat model needs "providerId:modelId"');
@@ -370,8 +365,8 @@ describe('loadModelConfigFile', () => {
 
   it('reads the file named by OPENMAIC_CONFIG, and refuses a missing one', () => {
     const dir = tempDir();
-    fs.writeFileSync(path.join(dir, 'models.yml'), 'slots:\n  video: null\n');
-    expect(loadModelConfigFile({ OPENMAIC_CONFIG: 'models.yml' }, dir)?.slots?.video).toBeNull();
+    fs.writeFileSync(path.join(dir, 'models.yml'), 'slots:\n  asr: null\n');
+    expect(loadModelConfigFile({ OPENMAIC_CONFIG: 'models.yml' }, dir)?.slots?.asr).toBeNull();
     expect(() => loadModelConfigFile({ OPENMAIC_CONFIG: 'missing.yml' }, dir)).toThrow(
       ModelConfigError,
     );
@@ -470,6 +465,39 @@ describe('declared model vision', () => {
       ),
     ).toContainEqual(
       'providers.fc.modelVision: only chat providers support declared vision capabilities',
+    );
+  });
+});
+
+describe('compat settings of a chat provider', () => {
+  const base =
+    'providers:\n  local:\n    preset: openai-compatible\n    baseUrl: http://llm.internal/v1\n';
+
+  it("keeps pi-ai's openai-completions compat settings for the chat it serves", () => {
+    const config = parseModelConfig(
+      `${base}    compat:\n      supportsUsageInStreaming: false\n      thinkingFormat: qwen\n      maxTokensField: max_tokens\nslots:\n  llm: local:qwen3\n`,
+      { env },
+    );
+    expect(config.providers?.local?.compat).toEqual({
+      supportsUsageInStreaming: false,
+      thinkingFormat: 'qwen',
+      maxTokensField: 'max_tokens',
+    });
+    expect(resolveSlot('llm', [{ source: 'deployment', config }])).toMatchObject({
+      status: 'assigned',
+      compat: { thinkingFormat: 'qwen' },
+    });
+  });
+
+  it('refuses a setting pi-ai does not know, or a value it does not take, by name', () => {
+    const issues = issuesOf(
+      `${base}    compat:\n      supportsUsage: false\n      thinkingFormat: sometimes\n`,
+    );
+    expect(issues).toContainEqual(
+      expect.stringMatching(/^providers\.local\.compat\.supportsUsage: unknown compat setting/),
+    );
+    expect(issues).toContain(
+      'providers.local.compat.thinkingFormat: not a value this setting takes',
     );
   });
 });
