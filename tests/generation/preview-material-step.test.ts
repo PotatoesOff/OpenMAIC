@@ -74,9 +74,9 @@ function render(view: RunView, webSearch = false): string {
   return renderToStaticMarkup(createElement(GenerationPreviewPage));
 }
 
-/** The progress dots: one per step the preview lists. */
+/** The step list: one row per step the preview lists. */
 function stepDots(markup: string): number {
-  return (markup.match(/h-1\.5 rounded-full transition-all/g) ?? []).length;
+  return (markup.match(/<li data-state=/g) ?? []).length;
 }
 
 describe('the generation preview of a run with materials', () => {

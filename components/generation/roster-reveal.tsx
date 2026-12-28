@@ -89,7 +89,7 @@ export function RosterRevealVisualizer({ agents }: { readonly agents: readonly R
       className="flex w-full flex-col items-center"
     >
       <motion.h2
-        className="mb-6 text-2xl font-bold text-zinc-800 drop-shadow-sm dark:text-white dark:drop-shadow-lg"
+        className="mb-6 text-2xl font-bold text-zinc-800 dark:text-white"
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.1, duration: 0.4 }}

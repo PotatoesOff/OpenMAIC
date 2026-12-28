@@ -86,13 +86,13 @@ export function WebSearchVisualizer({
     <div className="size-56 relative flex items-center justify-center">
       {/* Background glow */}
       <motion.div
-        className="absolute inset-0 blur-3xl rounded-full bg-teal-500/8"
+        className="hidden"
         animate={{ scale: [1, 1.15, 1], opacity: [0.3, 0.5, 0.3] }}
         transition={{ duration: 3.5, repeat: Infinity }}
       />
 
       {/* Search results card */}
-      <div className="w-44 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden relative">
+      <div className="w-44 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden relative">
         {/* Search bar header */}
         <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-700 flex items-center gap-2">
           <Search className="size-3 text-teal-500 shrink-0" />
@@ -185,7 +185,7 @@ export function WebSearchVisualizer({
 
         {/* Scanning beam */}
         <motion.div
-          className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/20 dark:via-white/5 to-transparent -skew-x-12 pointer-events-none"
+          className="hidden"
           initial={{ left: '-150%' }}
           animate={{ left: '200%' }}
           transition={{
@@ -203,7 +203,7 @@ export function WebSearchVisualizer({
           initial={{ scale: 0 }}
           animate={{ scale: 1 }}
           transition={{ type: 'spring', stiffness: 400, damping: 15 }}
-          className="absolute -top-2 -right-2 h-6 px-2 rounded-full bg-teal-500 text-white text-[10px] font-bold flex items-center justify-center shadow-lg shadow-teal-500/25 z-20 gap-0.5"
+          className="absolute -top-2 -right-2 h-6 px-2 rounded-full bg-teal-500 text-white text-[10px] font-bold flex items-center justify-center z-20 gap-0.5"
         >
           <Globe className="size-2.5" />
           {sources.length}
@@ -284,11 +284,11 @@ function ScrollingSources({ sources }: { sources: Array<{ title: string; url: st
     // The count badge sits on the card's own corner, so it centres with it.
     <div className="relative w-80 max-w-full">
       <motion.div
-        className="absolute -inset-6 blur-3xl rounded-full bg-teal-500/8"
+        className="hidden"
         animate={{ scale: [1, 1.15, 1], opacity: [0.3, 0.5, 0.3] }}
         transition={{ duration: 3.5, repeat: Infinity }}
       />
-      <div className="w-full bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden relative text-left">
+      <div className="w-full bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden relative text-left">
         <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-700 flex items-center gap-2">
           <Search className="size-3.5 text-teal-500 shrink-0" />
           <div className="flex-1 h-5 bg-slate-50 dark:bg-slate-700/50 rounded-full overflow-hidden flex items-center px-2">
@@ -344,7 +344,7 @@ function ScrollingSources({ sources }: { sources: Array<{ title: string; url: st
         initial={{ scale: 0 }}
         animate={{ scale: 1 }}
         transition={{ type: 'spring', stiffness: 400, damping: 15 }}
-        className="absolute -top-2 -right-2 h-6 px-2 rounded-full bg-teal-500 text-white text-[10px] font-bold flex items-center justify-center shadow-lg shadow-teal-500/25 z-20 gap-0.5"
+        className="absolute -top-2 -right-2 h-6 px-2 rounded-full bg-teal-500 text-white text-[10px] font-bold flex items-center justify-center z-20 gap-0.5"
       >
         <Globe className="size-2.5" />
         {sources.length}
@@ -390,11 +390,11 @@ export function StreamingOutlineVisualizer({
       onKeyDown={handleKeyDown}
       style={{ transformOrigin: 'center center' }}
       className={cn(
-        'group/outline-card relative h-52 w-44 overflow-hidden rounded-2xl border p-3 text-left',
-        'bg-white/90 shadow-xl shadow-slate-900/10 backdrop-blur',
+       'group/outline-card relative h-52 w-44 overflow-hidden rounded-lg border p-3 text-left',
+       'bg-white/90',
         'dark:bg-slate-900/80',
         isInteractive
-          ? 'cursor-pointer border-blue-400/40 shadow-blue-500/10 transition-shadow hover:border-blue-500/60 hover:shadow-2xl hover:shadow-blue-500/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 dark:border-blue-400/30 dark:hover:border-blue-400/50'
+          ?'cursor-pointer border-blue-400/40 transition-shadow hover:border-blue-500/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 dark:border-blue-400/30 dark:hover:border-blue-400/50'
           : 'border-slate-200/70 dark:border-white/10',
       )}
     >
@@ -419,7 +419,7 @@ export function StreamingOutlineVisualizer({
                   animate={{ opacity: [0.35, 0.75, 0.35] }}
                   transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.16 }}
                 >
-                  <div className="absolute -left-[15px] top-0.5 size-2 rounded-full border border-blue-300 bg-white dark:bg-slate-900" />
+                  <div className="absolute -left-[15px] top-0.5 size-2 rounded-full border border-blue-300 bg-background" />
                   <div
                     className="h-2 rounded-full bg-slate-100 dark:bg-slate-800"
                     style={{ width: `${w}%` }}
@@ -437,7 +437,7 @@ export function StreamingOutlineVisualizer({
                   transition={{ type: 'spring', stiffness: 420, damping: 34 }}
                   className="relative mb-3"
                 >
-                  <div className="absolute -left-[15px] top-0.5 size-2 rounded-full border border-blue-300 bg-white shadow-sm shadow-blue-500/20 dark:bg-slate-900" />
+                  <div className="absolute -left-[15px] top-0.5 size-2 rounded-full border border-blue-300 bg-background" />
                   <div className="truncate text-[9px] font-semibold leading-tight text-slate-700 dark:text-slate-200">
                     {i + 1}. {outline.title}
                   </div>
@@ -460,7 +460,7 @@ export function StreamingOutlineVisualizer({
       </div>
 
       <motion.div
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-0 h-10 bg-gradient-to-t from-white via-white/80 to-transparent dark:from-slate-900 dark:via-slate-900/80"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-0 h-10 bg-gradient-to-t from-n-side to-transparent"
         aria-hidden
       />
 
@@ -468,7 +468,7 @@ export function StreamingOutlineVisualizer({
       {isInteractive && (
         <div className="pointer-events-none absolute inset-x-0 bottom-2 z-20 flex items-center justify-center px-2">
           <motion.span
-            className="inline-flex items-center gap-1 rounded-full bg-blue-500 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-white shadow-lg shadow-blue-500/50 backdrop-blur"
+            className="inline-flex items-center gap-1 rounded-full bg-blue-500 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-white"
             animate={{ y: [0, -1.5, 0] }}
             transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
           >
@@ -501,7 +501,7 @@ export function AgentGenerationVisualizer() {
         {[0, 1, 2].map((i) => (
           <motion.div
             key={i}
-            className="w-14 h-20 rounded-lg bg-gradient-to-br from-purple-400 to-blue-500 dark:from-purple-600 dark:to-blue-700 shadow-lg"
+            className="w-14 h-20 rounded-lg bg-n-gray-bg border border-n-line"
             animate={{ y: [0, -8, 0], rotateZ: [0, 3, -3, 0] }}
             transition={{
               duration: 1.5,
@@ -585,7 +585,7 @@ export function ContentVisualizer() {
       <motion.div
         key={`glow-${index}`}
         className={cn(
-          'absolute inset-0 blur-3xl rounded-full transition-colors duration-1000',
+          'hidden',
           theme.color === 'blue' && 'bg-blue-500/10',
           theme.color === 'purple' && 'bg-purple-500/10',
           theme.color === 'amber' && 'bg-amber-500/10',
@@ -632,7 +632,7 @@ export function ContentVisualizer() {
             exit="exit"
             transition={{ type: 'spring', stiffness: 80, damping: 16 }}
             className={cn(
-              'absolute inset-0 bg-white dark:bg-slate-800 rounded-xl border shadow-xl overflow-hidden flex flex-col p-3 origin-center',
+             'absolute inset-0 bg-white dark:bg-slate-800 rounded-xl border overflow-hidden flex flex-col p-3 origin-center',
               theme.color === 'blue' && 'border-blue-200 dark:border-blue-900/30',
               theme.color === 'purple' && 'border-purple-200 dark:border-purple-900/30',
               theme.color === 'amber' && 'border-amber-200 dark:border-amber-900/30',
@@ -645,7 +645,7 @@ export function ContentVisualizer() {
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.1 }}
               className={cn(
-                'absolute top-1.5 right-1.5 z-20 px-1.5 py-0.5 rounded text-[8px] font-bold uppercase tracking-wider border backdrop-blur-md shadow-sm',
+               'absolute top-1.5 right-1.5 z-20 px-1.5 py-0.5 rounded text-[8px] font-bold uppercase tracking-wider border',
                 theme.badge,
               )}
             >
@@ -753,7 +753,7 @@ export function ContentVisualizer() {
                       {[0, 1].map((card) => (
                         <div
                           key={card}
-                          className="h-3 w-full bg-white dark:bg-slate-600 rounded border border-slate-100 dark:border-slate-500 shadow-sm"
+                          className="h-3 w-full bg-white dark:bg-slate-600 rounded border border-slate-100 dark:border-slate-500"
                         />
                       ))}
                     </motion.div>
@@ -805,7 +805,7 @@ export function ContentVisualizer() {
 
             {/* Scanning beam (shared) */}
             <motion.div
-              className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/30 dark:via-white/10 to-transparent -skew-x-12 pointer-events-none"
+              className="hidden"
               initial={{ left: '-150%' }}
               animate={{ left: '200%' }}
               transition={{
@@ -879,13 +879,13 @@ export function ActionsVisualizer() {
     <div className="size-56 relative flex items-center justify-center">
       {/* Background pulse */}
       <motion.div
-        className="absolute inset-0 blur-3xl rounded-full bg-violet-500/8"
+        className="hidden"
         animate={{ scale: [1, 1.15, 1], opacity: [0.3, 0.5, 0.3] }}
         transition={{ duration: 3.5, repeat: Infinity }}
       />
 
       {/* Timeline card */}
-      <div className="w-44 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden relative">
+      <div className="w-44 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden relative">
         {/* Header */}
         <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-700 flex items-center gap-2">
           <Clapperboard className="size-3 text-violet-500" />
