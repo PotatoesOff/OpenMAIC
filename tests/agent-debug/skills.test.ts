@@ -53,7 +53,7 @@ describe('skill loader (Pi 1.12 rules)', () => {
       'broken/SKILL.md': '---\nname: broken\n---\nNo description',
     });
     expect(skills).toEqual([]);
-    expect(diagnostics.map((d) => d.path.endsWith('broken/SKILL.md'))).toEqual([true]);
+    expect(diagnostics.map((d) => d.path.replace(/\\/g, '/').endsWith('broken/SKILL.md'))).toEqual([true]);
   });
 
   it('reads the spec fields license, compatibility and metadata', async () => {
