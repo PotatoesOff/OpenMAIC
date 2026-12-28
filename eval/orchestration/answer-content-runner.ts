@@ -54,7 +54,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import type { LanguageModel } from 'ai';
+import type { LanguageModel } from '@/lib/ai/core';
 import type { AgentTurnSummary } from '@/lib/orchestration/types';
 import type { StatelessChatRequest } from '@/lib/types/chat';
 import { resolveEvalModel } from '../shared/resolve-model';

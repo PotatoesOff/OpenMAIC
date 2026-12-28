@@ -21,8 +21,8 @@
  * out of client bundles.
  */
 
-import { APICallError, RetryError } from 'ai';
-import type { LanguageModel } from 'ai';
+import { APICallError, RetryError } from '@/lib/ai/core';
+import type { LanguageModel } from '@/lib/ai/core';
 import { createLogger } from '@/lib/logger';
 import { isUpstreamQuotaExhausted, providerActionRequired } from '@/lib/server/llm-error-response';
 import {

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { LanguageModel } from 'ai';
+import type { LanguageModel } from '@/lib/ai/core';
 import type { DirectorToolTraceEntry } from '@/lib/chat/pi/types';
 import type { StatelessEvent } from '@/lib/types/chat';
 

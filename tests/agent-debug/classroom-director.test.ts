@@ -3,7 +3,7 @@
  * (teacher, classmates) run on pi; only their model calls come from recorded traces,
  * one per source, through the loop's own `streamFnFactory` seam. No network, no key.
  */
-import type { LanguageModel } from 'ai';
+import type { LanguageModel } from '@/lib/ai/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StreamFn } from '@earendil-works/pi-agent-core';
 import { runPiClassroomRequest, scenarioAgentConfig } from '@/eval/orchestration/pi-harness';

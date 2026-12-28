@@ -15,7 +15,7 @@
  * mirroring eval/outline-language/judge.ts.
  */
 
-import { generateText, type LanguageModel } from 'ai';
+import { generateText, type LanguageModel } from '@/lib/ai/core';
 
 /** Accept only a real boolean or the exact strings "true"/"false" (case-insensitive).
  * Anything else (e.g. a stray string, number, undefined) returns null so the caller

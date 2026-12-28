@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MockLanguageModelV3, simulateReadableStream } from 'ai/test';
+import { MockLanguageModelV3, simulateReadableStream } from '@/tests/helpers/mock-model';
 
 const usageMock = vi.hoisted(() => ({ recordUsage: vi.fn(async () => undefined) }));
 vi.mock('@/lib/server/usage-storage', () => usageMock);
 
-import { APICallError, stepCountIs, tool } from 'ai';
+import { APICallError, stepCountIs, tool } from '@/lib/ai/core';
 import { z } from 'zod';
 import { streamLLM } from '@/lib/ai/llm';
 import { attachModelFallback } from '@/lib/ai/model-fallbacks';

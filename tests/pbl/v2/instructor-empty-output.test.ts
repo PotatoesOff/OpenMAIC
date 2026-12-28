@@ -16,7 +16,7 @@
  * would drop that patch on the client, so it is emitted after project patches.
  */
 import { describe, expect, it } from 'vitest';
-import { MockLanguageModelV3, convertArrayToReadableStream } from 'ai/test';
+import { MockLanguageModelV3, convertArrayToReadableStream } from '@/tests/helpers/mock-model';
 
 import { runInstructorTurn } from '@/lib/pbl/v2/agents/instructor';
 import type { PBLProjectV2 } from '@/lib/pbl/v2/types';

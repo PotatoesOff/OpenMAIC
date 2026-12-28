@@ -10,7 +10,7 @@ import {
 import { HttpRuntimeStore, HttpRuntimeStoreError } from '@openmaic/storage/runtime/http';
 import { createStorageHttpHandler } from '@openmaic/storage/server';
 import type { RuntimeRecord } from '@openmaic/dsl';
-import type { UIMessage } from 'ai';
+import type { UIMessage } from '@/lib/ai/core';
 
 import { configureRuntimeStorage, resetRuntimeStorageForTests } from '@/lib/runtime/config';
 import { getLearnerKey } from '@/lib/runtime/learner-key';

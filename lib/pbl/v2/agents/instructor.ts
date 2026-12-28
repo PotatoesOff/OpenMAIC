@@ -11,8 +11,8 @@
  * owned by the right-side submission/evaluation flow, not by chat.
  */
 
-import { tool, stepCountIs } from 'ai';
-import type { LanguageModel, ModelMessage } from 'ai';
+import { tool, stepCountIs } from '@/lib/ai/core';
+import type { LanguageModel, ModelMessage } from '@/lib/ai/core';
 import { HOST_STATE_TAIL_RULES, hostStateTailMessage } from '@/lib/ai/request-state-tail';
 
 import { createLogger } from '@/lib/logger';

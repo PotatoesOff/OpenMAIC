@@ -24,7 +24,7 @@ import {
 import type { DiscussionRequest } from '@/components/roundtable';
 import type { Action } from '@/lib/types/action';
 import type { Stage } from '@/lib/types/stage';
-import type { UIMessage } from 'ai';
+import type { UIMessage } from '@/lib/ai/core';
 import { useStageStore } from '@/lib/store';
 import { useCanvasStore } from '@/lib/store/canvas';
 import { useSettingsStore } from '@/lib/store/settings';

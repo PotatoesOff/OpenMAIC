@@ -12,8 +12,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import { constants as zlibConstants, createBrotliCompress, createGzip } from 'node:zlib';
 
-import { createOpenAI } from '@ai-sdk/openai';
-import { generateText } from 'ai';
+import { createOpenAI } from '@/tests/helpers/openai-model';
+import { generateText } from '@/lib/ai/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { DownloadSizeLimitError, limitResponseBody } from '@/lib/media/bounded-download';

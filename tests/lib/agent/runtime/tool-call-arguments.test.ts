@@ -127,7 +127,8 @@ describe('stream-fn tool-call arguments', () => {
 
     // The next turn replays a plain object, never the raw string.
     const replayed = toModelMessages([partial]);
-    const part = (replayed[0] as { content: Array<Record<string, unknown>> }).content[0]!;
+    const part = (replayed[0] as unknown as { content: Array<Record<string, unknown>> })
+      .content[0]!;
     expect(part).toMatchObject({ type: 'tool-call', toolCallId: 'c1', input: {} });
   });
 
@@ -140,7 +141,8 @@ describe('stream-fn tool-call arguments', () => {
       arguments: '{"stageId":"s1"}' as unknown as JsonObject,
     });
     const replayed = toModelMessages([partial]);
-    const part = (replayed[0] as { content: Array<Record<string, unknown>> }).content[0]!;
+    const part = (replayed[0] as unknown as { content: Array<Record<string, unknown>> })
+      .content[0]!;
     expect(part.input).toEqual({ stageId: 's1' });
   });
 });

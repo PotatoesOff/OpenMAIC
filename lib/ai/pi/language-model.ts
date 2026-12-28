@@ -8,8 +8,8 @@
  * request on the wire is pi-ai's `openai-completions`, with the provider's
  * compat settings. It goes once every call site speaks pi itself.
  */
-import { APICallError } from 'ai';
-import type { LanguageModel } from 'ai';
+import { APICallError } from '@/lib/ai/core';
+import type { LanguageModel } from '@/lib/ai/core';
 import type {
   AssistantMessage,
   AssistantMessageEvent,
@@ -32,6 +32,9 @@ type LanguageModelV3CallOptions = Parameters<LanguageModelV3['doStream']>[0];
 type StreamResult = Awaited<ReturnType<LanguageModelV3['doStream']>>;
 type GenerateResult = Awaited<ReturnType<LanguageModelV3['doGenerate']>>;
 type StreamPart = StreamResult['stream'] extends ReadableStream<infer P> ? P : never;
+
+/** The longest stream line read as a possible error frame. */
+const MAX_ERROR_FRAME = 64 * 1024;
 type Prompt = LanguageModelV3CallOptions['prompt'];
 type ToolResultOutput = Extract<Prompt[number], { role: 'tool' }>['content'][number] extends infer R
   ? R extends { type: 'tool-result'; output: infer O }
@@ -344,6 +347,7 @@ export function piLanguageModel(target: PiChatTarget, providerLabel: string): La
     // The body of a refused request, which pi-ai's client reduces to its
     // message: the AI SDK kept it, and quota and refusal checks read it.
     let errorBody: string | undefined;
+    let bodyError: unknown;
     const send: typeof fetch = async (input, init) => {
       let response: Response;
       try {
@@ -352,7 +356,65 @@ export function piLanguageModel(target: PiChatTarget, providerLabel: string): La
         fetchError = error;
         throw error;
       }
-      if (response.ok || !response.body) return response;
+      if (!response.body) return response;
+      if (response.ok) {
+        // An answer that fails while it is read (the transport's size limit,
+        // say) fails with its own error, which pi-ai's client reduces to text.
+        const reader = response.body.getReader();
+        // An error frame inside the stream (`data: {"error": ...}`) keeps its
+        // payload as the error's body, as a refused request's body is kept:
+        // the quota and refusal checks read its code.
+        const decoder = new TextDecoder();
+        let partial = '';
+        // A line longer than any error frame (a large answer on one line) is
+        // skipped up to its end instead of being joined chunk after chunk.
+        let skipping = false;
+        const scan = (text: string) => {
+          if (errorBody !== undefined) return;
+          if (skipping) {
+            const end = text.indexOf('\n');
+            if (end < 0) return;
+            skipping = false;
+            text = text.slice(end + 1);
+          }
+          const lines = (partial + text).split(/\r?\n/);
+          partial = lines.pop() ?? '';
+          if (partial.length > MAX_ERROR_FRAME) {
+            partial = '';
+            skipping = true;
+          }
+          for (const line of lines) {
+            const match = /^data:\s*(\{[\s\S]*\})\s*$/.exec(line);
+            if (match && /"error"\s*:/.test(match[1])) {
+              errorBody = match[1];
+              return;
+            }
+          }
+        };
+        const body = new ReadableStream<Uint8Array>({
+          async pull(controller) {
+            try {
+              const { done, value } = await reader.read();
+              if (done) controller.close();
+              else {
+                scan(decoder.decode(value, { stream: true }));
+                controller.enqueue(value);
+              }
+            } catch (error) {
+              bodyError = error;
+              controller.error(error);
+            }
+          },
+          cancel(reason) {
+            return reader.cancel(reason);
+          },
+        });
+        return new Response(body, {
+          status: response.status,
+          statusText: response.statusText,
+          headers: response.headers,
+        });
+      }
       errorBody = await response.text().catch(() => undefined);
       return new Response(errorBody ?? null, {
         status: response.status,
@@ -361,6 +423,9 @@ export function piLanguageModel(target: PiChatTarget, providerLabel: string): La
       });
     };
     const failure = (raw: string) => {
+      if (bodyError !== undefined && !(bodyError instanceof TypeError) && !isAbort(bodyError)) {
+        return bodyError;
+      }
       if (status === undefined && fetchError !== undefined) {
         if (isAbort(fetchError)) return fetchError;
         if (fetchError instanceof TypeError || APICallError.isInstance(fetchError)) {

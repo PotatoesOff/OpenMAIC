@@ -5,8 +5,8 @@
  * SDK retry layer then stops at the first request. The provider is real; only
  * its HTTP transport is replaced.
  */
-import { createOpenAI } from '@ai-sdk/openai';
-import { APICallError } from 'ai';
+import { createOpenAI } from '@/tests/helpers/openai-model';
+import { APICallError } from '@/lib/ai/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { callLLM, streamLLM } from '@/lib/ai/llm';
@@ -283,17 +283,17 @@ describe('the SDK retry layer and a host failure', () => {
       baseURL: 'https://primary.example.test/v1',
       fetch: (async () =>
         new Response(
-          JSON.stringify({
+          `data: ${JSON.stringify({
             id: 'c1',
-            object: 'chat.completion',
+            object: 'chat.completion.chunk',
             created: 0,
             model: 'gpt-4o-mini',
             choices: [
-              { index: 0, message: { role: 'assistant', content: '' }, finish_reason: 'stop' },
+              { index: 0, delta: { role: 'assistant', content: '' }, finish_reason: 'stop' },
             ],
             usage: { prompt_tokens: 1, completion_tokens: 0, total_tokens: 1 },
-          }),
-          { status: 200, headers: { 'content-type': 'application/json' } },
+          })}\n\ndata: [DONE]\n\n`,
+          { status: 200, headers: { 'content-type': 'text/event-stream' } },
         )) as typeof fetch,
     }).chat('gpt-4o-mini');
     attachModelFallback(empty, async () => ({

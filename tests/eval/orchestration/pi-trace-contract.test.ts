@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { LanguageModel } from 'ai';
+import type { LanguageModel } from '@/lib/ai/core';
+import { createAssistantMessageEventStream } from '@earendil-works/pi-ai';
 
 // The scoring contract of the Pi orchestration evals rests on what the real
 // director loop records. These tests run the real runPiDirectorLoop, buildAgent

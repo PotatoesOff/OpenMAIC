@@ -68,7 +68,6 @@ const IN_BROWSER = 'runs in the browser, or reads what the page holds';
 const SENDERS: Record<string, string> = {
   'app/api/proxy-media/route.ts': 'relays a media file to the page',
   'lib/ai/providers.ts': 'model adapters: `languageModelFor` puts the hook around their transport',
-  'lib/audio/asr-providers.ts': 'the SDK sends through `createAudioProviderFetch`',
   'lib/classroom/stage-meta-client.ts': IN_BROWSER,
   'lib/course-library-client.ts': IN_BROWSER,
   'lib/course-saving/course-saver.ts': IN_BROWSER,

@@ -1,6 +1,6 @@
-import { createOpenAI } from '@ai-sdk/openai';
-import { APICallError, type LanguageModel } from 'ai';
-import { MockLanguageModelV3 } from 'ai/test';
+import { createOpenAI } from '@/tests/helpers/openai-model';
+import { APICallError, type LanguageModel } from '@/lib/ai/core';
+import { MockLanguageModelV3 } from '@/tests/helpers/mock-model';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { callLLM, streamLLM } from '@/lib/ai/llm';
@@ -31,19 +31,13 @@ function refusal(code: string | undefined = quota, status = 429) {
     },
   );
 }
-function success(text = 'ok', stream = false) {
+/** A successful answer, streamed: pi-ai streams every chat request. */
+function success(text = 'ok', _stream = true) {
   const choice = { index: 0, finish_reason: 'stop' };
-  return stream
-    ? new Response(
-        `data: ${JSON.stringify({ id: 'test', created: 0, model: 'test', choices: [{ ...choice, delta: { content: text } }] })}\n\ndata: [DONE]\n\n`,
-        { headers: { 'content-type': 'text/event-stream' } },
-      )
-    : Response.json({
-        id: 'test',
-        created: 0,
-        model: 'test',
-        choices: [{ ...choice, message: { role: 'assistant', content: text } }],
-      });
+  return new Response(
+    `data: ${JSON.stringify({ id: 'test', created: 0, model: 'test', choices: [{ ...choice, delta: { content: text } }] })}\n\ndata: [DONE]\n\n`,
+    { headers: { 'content-type': 'text/event-stream' } },
+  );
 }
 function provider(answer: () => Response, responses = false) {
   const fetch = vi.fn(async () => answer());
@@ -258,20 +252,6 @@ describe('explicit provider quota stops retries', () => {
 
   const streamErrors = [
     ['chat', false, { error: { message: 'No credit', code: quota, type: quota } }],
-    [
-      'responses error',
-      true,
-      { type: 'error', sequence_number: 0, message: 'No credit', code: quota, param: null },
-    ],
-    [
-      'responses failed',
-      true,
-      {
-        type: 'response.failed',
-        sequence_number: 0,
-        response: { error: { message: 'No credit', code: quota } },
-      },
-    ],
   ] as const;
   it.each(streamErrors)(
     'handles a quota refusal sent inside a %s stream',

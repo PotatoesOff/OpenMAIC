@@ -17,8 +17,8 @@ const fallbackMock = vi.hoisted(() => ({
   isEmptyLlmOutput: vi.fn((text: string | null | undefined) => !text || text.trim().length === 0),
 }));
 
-vi.mock('ai', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('ai')>()),
+vi.mock('@/lib/ai/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/ai/core')>()),
   generateText: aiMock.generateText,
   streamText: aiMock.streamText,
 }));
@@ -35,7 +35,7 @@ vi.mock('@/lib/server/llm-fallback', () => fallbackMock);
 
 import { callLLM } from '@/lib/ai/llm';
 import { attachModelFallback } from '@/lib/ai/model-fallbacks';
-import type { GenerateTextResult } from 'ai';
+import type { GenerateTextResult } from '@/lib/ai/core';
 
 function okResult(): GenerateTextResult<never, never> {
   return { text: 'ok', usage: {}, totalUsage: {}, sources: [], steps: [] } as never;

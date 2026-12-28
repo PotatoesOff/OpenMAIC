@@ -1,6 +1,6 @@
 import { AudioProviderError } from '@/lib/audio/provider-error';
 import { QwenVoiceCloneError } from '@/lib/audio/qwen-voice-clone';
-import { APICallError, RetryError } from 'ai';
+import { APICallError, RetryError } from '@/lib/ai/core';
 import { describe, expect, it } from 'vitest';
 
 import {

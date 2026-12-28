@@ -19,7 +19,8 @@ const usageMock = vi.hoisted(() => ({
   recordUsage: vi.fn(async () => undefined),
 }));
 
-vi.mock('ai', () => ({
+vi.mock('@/lib/ai/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/ai/core')>()),
   generateText: aiMock.generateText,
   streamText: aiMock.streamText,
 }));

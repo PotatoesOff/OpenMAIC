@@ -9,7 +9,7 @@
  * full parse → hydrate → normalize path without a live LLM.
  */
 import { describe, it, expect } from 'vitest';
-import { MockLanguageModelV3 } from 'ai/test';
+import { MockLanguageModelV3 } from '@/tests/helpers/mock-model';
 
 import { callLLM } from '@/lib/ai/llm';
 import { generatePBLV2ProjectSingleCall as generatePBLV2ProjectSingleCallPackage } from '@/lib/pbl/v2/agents/planner-single-call';

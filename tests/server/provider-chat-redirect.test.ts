@@ -7,7 +7,7 @@
  * asked to open.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { generateText } from 'ai';
+import { generateText } from '@/lib/ai/core';
 
 const { lookupMock } = vi.hoisted(() => ({
   lookupMock: vi.fn(),

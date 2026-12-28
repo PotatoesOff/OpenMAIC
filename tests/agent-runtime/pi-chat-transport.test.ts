@@ -272,7 +272,7 @@ describe('chat through pi-ai', () => {
 
 describe('AI SDK calls on a model pi-ai serves', () => {
   it('runs a tool loop: the call, its result sent back, then the answer', async () => {
-    const { generateText, stepCountIs, tool } = await import('ai');
+    const { generateText, stepCountIs, tool } = await import('@/lib/ai/core');
     const { z } = await import('zod');
     answers.push(() =>
       sse([
@@ -321,22 +321,5 @@ describe('AI SDK calls on a model pi-ai serves', () => {
     expect(
       (sent[0]!.body.tools as Array<{ function: { parameters: object } }>)[0]!.function,
     ).toMatchObject({ name: 'lookup', parameters: { type: 'object' } });
-  });
-
-  it('asks for JSON in the shape a structured output wants', async () => {
-    const { generateText, Output } = await import('ai');
-    const { z } = await import('zod');
-    answers.push(() => sse([chunk({ role: 'assistant', content: '{"title":"Leaves"}' }, 'stop')]));
-    const result = await generateText({
-      model: model('openai', { baseUrl: 'http://llm.internal/v1' }),
-      prompt: 'Title this',
-      output: Output.object({ schema: z.object({ title: z.string() }) }),
-      maxRetries: 0,
-    });
-    expect(result.output).toEqual({ title: 'Leaves' });
-    expect(sent[0]!.body.response_format).toMatchObject({
-      type: 'json_schema',
-      json_schema: { schema: { type: 'object' } },
-    });
   });
 });

@@ -6,7 +6,7 @@
  * retries on the right fallback without each call site passing it along; a
  * model with nothing attached is on the older request path.
  */
-import type { LanguageModel } from 'ai';
+import type { LanguageModel } from '@/lib/ai/core';
 
 export interface FallbackModel {
   model: LanguageModel;

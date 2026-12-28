@@ -1,4 +1,4 @@
-import { createOpenAI } from '@ai-sdk/openai';
+import { createOpenAI } from '@/tests/helpers/openai-model';
 import { describe, expect, it } from 'vitest';
 
 import { runFailureText } from '@/lib/generation-run-client/failure-message';

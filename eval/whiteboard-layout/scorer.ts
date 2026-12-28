@@ -10,7 +10,7 @@
  */
 
 import { readFileSync } from 'fs';
-import { generateText } from 'ai';
+import { generateText } from '@/lib/ai/core';
 import { languageModelFor } from '@/lib/server/model-config/llm';
 import { savedProviderTarget } from '@/lib/server/model-config/runtime';
 import type { VlmScore } from './types';

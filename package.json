@@ -45,11 +45,6 @@
     "sandbox:preview": "node --env-file=.env.local scripts/sandbox-preview-gateway.mjs"
   },
   "dependencies": {
-    "@ai-sdk/amazon-bedrock": "^4.0.103",
-    "@ai-sdk/anthropic": "^3.0.71",
-    "@ai-sdk/azure": "^3.0.88",
-    "@ai-sdk/google": "^3.0.64",
-    "@ai-sdk/openai": "^3.0.84",
     "@alicloud/docmind-api20220711": "^1.4.15",
     "@alicloud/openapi-client": "^0.4.15",
     "@alicloud/tea-util": "^1.4.11",
@@ -92,7 +87,6 @@
     "@xterm/addon-fit": "^0.10.0",
     "@xterm/xterm": "^5.5.0",
     "acorn": "^8.16.0",
-    "ai": "^6.0.168",
     "animate.css": "^4.1.1",
     "chart.js": "4.4.8",
     "class-variance-authority": "^0.7.1",

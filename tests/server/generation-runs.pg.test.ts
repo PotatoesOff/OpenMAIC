@@ -11,7 +11,7 @@ import { ProviderActionRequiredError } from '@/lib/server/provider-action';
 import { ProviderQuotaExhaustedError } from '@/lib/server/provider-quota';
 import { createHash } from 'node:crypto';
 
-import { createOpenAI } from '@ai-sdk/openai';
+import { createOpenAI } from '@/tests/helpers/openai-model';
 import { Pool } from 'pg';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';

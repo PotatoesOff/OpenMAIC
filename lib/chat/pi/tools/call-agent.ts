@@ -9,7 +9,7 @@ import { formatChildResult } from './child-result';
 import { createAbortableSend } from '../send';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 import { Type, type Static } from 'typebox';
-import type { LanguageModel } from 'ai';
+import type { LanguageModel } from '@/lib/ai/core';
 import { nanoid } from 'nanoid';
 import {
   getAgentToolAttemptKey,

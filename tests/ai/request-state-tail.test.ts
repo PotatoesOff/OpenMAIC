@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateText } from 'ai';
+import { generateText } from '@/lib/ai/core';
 import { getModel } from '@/lib/ai/providers';
 import {
   HOST_STATE_START,

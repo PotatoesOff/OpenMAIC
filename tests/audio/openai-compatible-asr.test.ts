@@ -147,10 +147,10 @@ describe('OpenAI-compatible transcription response format', () => {
     (baseUrl) => {
       it.each([
         [undefined, 'gpt-4o-mini-transcribe', 'json'],
-        ['whisper-1', 'whisper-1', 'verbose_json'],
+        ['whisper-1', 'whisper-1', 'json'],
         ['gpt-4o-transcribe', 'gpt-4o-transcribe', 'json'],
         ['gpt-4o-mini-transcribe', 'gpt-4o-mini-transcribe', 'json'],
-      ])('preserves SDK behavior for model %s', async (modelId, expectedModel, format) => {
+      ])('asks model %s for a plain JSON transcript', async (modelId, expectedModel, format) => {
         mockFetch.mockResolvedValueOnce(success());
         await transcribeAudio({ ...baseConfig, baseUrl, modelId, language: 'en' }, audio);
         expect(mockFetch).toHaveBeenCalledTimes(1);

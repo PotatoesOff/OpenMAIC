@@ -41,7 +41,7 @@
  * persist).
  */
 
-import type { LanguageModel } from 'ai';
+import type { LanguageModel } from '@/lib/ai/core';
 
 import { createLogger } from '@/lib/logger';
 import { streamLLM } from '@/lib/ai/llm';

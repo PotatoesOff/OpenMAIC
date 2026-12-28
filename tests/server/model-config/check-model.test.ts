@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { APICallError } from 'ai';
+import { APICallError } from '@/lib/ai/core';
 
 import { callModelSettings } from '@/tests/helpers/model-settings-handlers';
 

@@ -38,7 +38,7 @@ import {
   type LanguageModel,
   type ModelMessage,
   type ToolSet,
-} from 'ai';
+} from '@/lib/ai/core';
 import { recordModelCallUsage, streamLLM } from '@/lib/ai/llm';
 import { attachedModelFallback } from '@/lib/ai/model-fallbacks';
 import { piErrorMessage, piTransportMessages, streamPiChat } from '@/lib/ai/pi/chat';

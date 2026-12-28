@@ -14,7 +14,7 @@
  */
 import type { ServerResponse } from 'node:http';
 
-import { generateText, streamText } from 'ai';
+import { generateText, streamText } from '@/lib/ai/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { resolveModel } from '@/lib/server/resolve-model';

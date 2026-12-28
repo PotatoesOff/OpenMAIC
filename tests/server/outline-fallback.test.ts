@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { APICallError } from 'ai';
+import { APICallError } from '@/lib/ai/core';
 
 import { attachModelFallback } from '@/lib/ai/model-fallbacks';
 import { createLogger } from '@/lib/logger';

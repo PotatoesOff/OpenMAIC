@@ -16,7 +16,7 @@
 import type { OpenAICompletionsCompat } from '@earendil-works/pi-ai';
 import { piLanguageModel } from '@/lib/ai/pi/language-model';
 import { attachPiTarget, piChatModel, piTargetOf, type PiChatTarget } from '@/lib/ai/pi/target';
-import type { LanguageModel } from 'ai';
+import type { LanguageModel } from '@/lib/ai/core';
 import type {
   ProviderId,
   ProviderConfig,

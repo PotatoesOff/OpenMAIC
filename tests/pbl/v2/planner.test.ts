@@ -27,7 +27,7 @@ import {
   type PlannerV2Callbacks,
   type PlannerV2ProgressEvent,
 } from '@/lib/pbl/v2/agents/planner-core';
-import type { StepResult, ToolSet } from 'ai';
+import type { StepResult, ToolSet } from '@/lib/ai/core';
 
 describe('PBL v2 — scenario design block (free-first dialogue)', () => {
   const pblConfig = {

@@ -7,7 +7,7 @@ import type {
   RuntimeSession,
 } from '@openmaic/dsl';
 import type { RuntimeSessionInit } from '@openmaic/storage';
-import type { UIMessage } from 'ai';
+import type { UIMessage } from '@/lib/ai/core';
 import { isEqual } from 'lodash';
 
 import type { ChatMessageMetadata, ChatSession, SessionStatus } from '@/lib/types/chat';

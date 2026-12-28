@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { APICallError } from 'ai';
+import { APICallError } from '@/lib/ai/core';
 import type { NextRequest } from 'next/server';
 import type { StatelessChatRequest, StatelessEvent } from '@/lib/types/chat';
 import type { AgentConfig } from '@/lib/orchestration/registry/types';

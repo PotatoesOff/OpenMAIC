@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { LanguageModel } from 'ai';
+import type { LanguageModel } from '@/lib/ai/core';
 import { resolveAgentConfigs } from '@/lib/chat/pi/config';
 import type { StatelessChatRequest, StatelessEvent } from '@/lib/types/chat';
 
