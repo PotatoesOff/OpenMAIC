@@ -208,7 +208,23 @@ export interface QuizQuestion {
   commentPrompt?: string; // Grading guidance for text questions
   hasAnswer?: boolean; // Whether auto-grading is possible
   points?: number; // Points per question (default 1)
+  /**
+   * How a `short_answer` question is answered (default `written`):
+   * - `written`: an open answer in a few sentences.
+   * - `spoken`: the learner says it aloud; the app keeps the transcript, with
+   *   the long pauses it measured marked as `[pause 2.4s]`.
+   * - `plan`: the learner writes only the plan of an answer, its steps in
+   *   order, and is marked on where the plan is heading.
+   * Choice questions ignore it.
+   */
+  answerFormat?: QuizAnswerFormat;
 }
+
+/** How a `short_answer` question is answered. */
+export type QuizAnswerFormat = 'written' | 'spoken' | 'plan';
+
+/** The answer formats, for checking a value read from a model or a file. */
+export const QUIZ_ANSWER_FORMATS: readonly QuizAnswerFormat[] = ['written', 'spoken', 'plan'];
 
 /**
  * Quiz content - React component props/data.

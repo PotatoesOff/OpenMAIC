@@ -8,6 +8,14 @@ import { CheckCircle2, XCircle, RotateCcw, ChevronRight, Check, Loader2 } from '
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/hooks/use-i18n';
 import type { QuizQuestion } from '@/lib/types/stage';
+import type { QuizAnswerFormat } from '@openmaic/dsl';
+import { answerFormatOf } from '@/lib/quiz/answer-format';
+import {
+  PlanAnswerInput,
+  PlanReview,
+  SpokenAnswerInput,
+  SpokenTranscript,
+} from '@/components/scene-renderers/quiz-answer-formats';
 import { SpeechButton } from '@/components/audio/speech-button';
 import type { QuizResult } from '@/lib/quiz/attempts';
 import { quizScore } from '@/lib/quiz/attempts';
@@ -263,6 +271,7 @@ function ShortAnswerQuestion({
 }) {
   const isReview = !!result;
   const { t } = useI18n();
+  const format = answerFormatOf(question);
   // Ref to track latest value for voice transcription append
   const valueRef = useRef(value);
   useEffect(() => {
@@ -272,34 +281,46 @@ function ShortAnswerQuestion({
   return (
     <QuestionCard question={question} index={index} result={result}>
       {!isReview ? (
-        <div className="relative">
-          <textarea
-            value={value ?? ''}
-            onChange={(e) => onChange(e.target.value)}
-            maxLength={MAX_ANSWER_CHARS}
-            disabled={disabled}
-            placeholder={t('quiz.inputPlaceholder')}
-            className="w-full min-h-[120px] rounded-lg border border-n-line bg-background p-3 pb-10 text-base leading-7 text-n-ink resize-none placeholder:text-n-ink-3 focus:outline-none focus:border-n-blue focus:ring-2 focus:ring-n-blue/15 disabled:text-n-ink-2"
-          />
-          <SpeechButton
-            inCourse
-            size="sm"
-            disabled={disabled}
-            className="absolute bottom-3 left-3"
-            onTranscription={(text) => {
-              const cur = valueRef.current ?? '';
-              onChange((cur + (cur ? ' ' : '') + text).slice(0, MAX_ANSWER_CHARS));
-            }}
-          />
-          <span className="absolute bottom-3 right-3 text-xs text-n-ink-3">
-            {(value ?? '').length} {t('quiz.charCount')}
-          </span>
-        </div>
+        format === 'spoken' ? (
+          <SpokenAnswerInput value={value} onChange={onChange} disabled={disabled} />
+        ) : format === 'plan' ? (
+          <PlanAnswerInput value={value} onChange={onChange} disabled={disabled} />
+        ) : (
+          <div className="relative">
+            <textarea
+              value={value ?? ''}
+              onChange={(e) => onChange(e.target.value)}
+              maxLength={MAX_ANSWER_CHARS}
+              disabled={disabled}
+              placeholder={t('quiz.inputPlaceholder')}
+              className="w-full min-h-[120px] rounded-lg border border-n-line bg-background p-3 pb-10 text-base leading-7 text-n-ink resize-none placeholder:text-n-ink-3 focus:outline-none focus:border-n-blue focus:ring-2 focus:ring-n-blue/15 disabled:text-n-ink-2"
+            />
+            <SpeechButton
+              inCourse
+              size="sm"
+              disabled={disabled}
+              className="absolute bottom-3 left-3"
+              onTranscription={(text) => {
+                const cur = valueRef.current ?? '';
+                onChange((cur + (cur ? ' ' : '') + text).slice(0, MAX_ANSWER_CHARS));
+              }}
+            />
+            <span className="absolute bottom-3 right-3 text-xs text-n-ink-3">
+              {(value ?? '').length} {t('quiz.charCount')}
+            </span>
+          </div>
+        )
       ) : (
         <div className="space-y-3">
           <div className="rounded-lg border border-n-line p-3 text-base leading-7 text-n-ink">
-            <p className="mb-1 text-xs font-medium text-n-ink-2">{t('quiz.yourAnswer')}</p>
-            {value ? (
+            <p className="mb-1 text-xs font-medium text-n-ink-2">
+              {format === 'plan' ? t('quiz.yourPlan') : t('quiz.yourAnswer')}
+            </p>
+            {value && format === 'spoken' ? (
+              <SpokenTranscript answer={value} />
+            ) : value && format === 'plan' ? (
+              <PlanReview answer={value} />
+            ) : value ? (
               <QuizMathText text={value} />
             ) : (
               <span className="text-n-ink-2">{t('quiz.notAnswered')}</span>
@@ -308,7 +329,9 @@ function ShortAnswerQuestion({
           {result.comment && (
             <div className="flex items-start gap-3 rounded-md border border-n-line px-3 py-2.5">
               <div className="min-w-0 flex-1">
-                <p className="mb-0.5 text-xs font-medium text-n-ink-2">{t('quiz.aiComment')}</p>
+                <p className="mb-0.5 text-xs font-medium text-n-ink-2">
+                  {format === 'plan' ? t('quiz.wherePlanLeads') : t('quiz.aiComment')}
+                </p>
                 <p className="text-sm leading-6 text-n-ink">
                   <QuizMathText text={result.comment} />
                 </p>
@@ -324,6 +347,19 @@ function ShortAnswerQuestion({
     </QuestionCard>
   );
 }
+
+/** A text question's label by its format (one with no format is an open question). */
+const FORMAT_LABEL: Record<QuizAnswerFormat, (t: (key: string) => string) => string> = {
+  written: (t) => t('quiz.openQuestion'),
+  spoken: (t) => t('quiz.spokenAnswer'),
+  plan: (t) => t('quiz.planAnswer'),
+};
+
+const FORMAT_HINT: Record<QuizAnswerFormat, (t: (key: string) => string) => string> = {
+  written: (t) => t('quiz.writtenHint'),
+  spoken: (t) => t('quiz.spokenHint'),
+  plan: (t) => t('quiz.planHint'),
+};
 
 function QuestionCard({
   question,
@@ -349,7 +385,7 @@ function QuestionCard({
             ? t('quiz.singleChoice')
             : question.type === 'multiple'
               ? t('quiz.multipleChoice')
-              : t('quiz.shortAnswer')}
+              : FORMAT_LABEL[answerFormatOf(question)](t)}
           {' · '}
           {pts} {t('quiz.pointsSuffix')}
         </p>
@@ -367,6 +403,9 @@ function QuestionCard({
           </span>
         )}
       </div>
+      {question.type === 'short_answer' && !isReview && question.answerFormat && (
+        <p className="-mb-1 text-sm text-n-ink-2">{FORMAT_HINT[question.answerFormat](t)}</p>
+      )}
       <div className="text-lg font-semibold leading-7 text-n-ink">
         <QuizMathText text={question.question} allowDisplayMode />
       </div>
